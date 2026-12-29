@@ -177,18 +177,16 @@ class MainActivity : Activity() {
         fun moveButton(label: String, dx: Float, dz: Float) {
             val repeatHandler = Handler(Looper.getMainLooper())
             var held = false
-            var repeated = false
-            fun moveOnce(step: Float): Boolean {
+            fun moveOnce(step: Float) {
                 // Movement buttons recover if a save was paused in editor mode.
                 if (!renderer.playing) renderer.togglePlay()
-                return renderer.movePlayer(dx * step, dz * step)
+                val moved = renderer.movePlayer(dx * step, dz * step)
+                refresh(if (moved) null else "CANNOT MOVE HERE")
             }
             val repeatMove = object : Runnable {
                 override fun run() {
                     if (!held) return
-                    repeated = true
-                    val moved = moveOnce(0.12f)
-                    refresh(if (moved) null else "CANNOT MOVE HERE")
+                    moveOnce(0.12f)
                     repeatHandler.postDelayed(this, 85L)
                 }
             }
@@ -196,27 +194,24 @@ class MainActivity : Activity() {
                 text = label
                 isAllCaps = false
                 minWidth = 62
-                setOnClickListener {
-                    if (!repeated) {
-                        val moved = moveOnce(0.35f)
-                        refresh(if (moved) null else "CANNOT MOVE HERE")
-                    }
-                    repeated = false
-                }
+                // Consume the complete touch sequence ourselves. This avoids relying on
+                // Button's click synthesis while a long press is driving continuous movement.
                 setOnTouchListener { _, event ->
-                    when (event.action) {
+                    when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             held = true
-                            repeated = false
-                            repeatHandler.postDelayed(repeatMove, 220L)
-                            false
+                            moveOnce(0.18f)
+                            repeatHandler.removeCallbacks(repeatMove)
+                            repeatHandler.postDelayed(repeatMove, 180L)
+                            true
                         }
+                        MotionEvent.ACTION_MOVE -> true
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             held = false
                             repeatHandler.removeCallbacks(repeatMove)
-                            false
+                            true
                         }
-                        else -> false
+                        else -> true
                     }
                 }
             }, LinearLayout.LayoutParams(0, -2, 1f))
