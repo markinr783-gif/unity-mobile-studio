@@ -67,10 +67,11 @@ namespace LastDays
                 controller.SimpleMove(Vector3.zero);
             }
 
-            if (distance <= 1.45f && Time.time >= attackTimer)
+            if (distance <= 1.45f && Time.time >= attackTimer &&
+                GameBootstrap.Instance.PlayerStats != null)
             {
-                attackTimer = Time.time + 1.45f;
-                GameBootstrap.Instance.PlayerStats.TakeDamage(8f);
+                attackTimer = Time.time + 1.65f;
+                GameBootstrap.Instance.PlayerStats.TakeDamage(7f);
             }
 
             if (hurtUntil > 0f && Time.time >= hurtUntil)
