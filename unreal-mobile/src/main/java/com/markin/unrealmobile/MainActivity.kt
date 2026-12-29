@@ -76,7 +76,7 @@ class MainActivity : Activity() {
             addView(tools)
         }
         fun refresh(message: String? = null) {
-            title.text = "UNREAL MOBILE  /  " + (message ?: renderer.statusText())
+            title.text = "BAD THEF AUTO  /  " + (message ?: renderer.statusText())
         }
         fun tool(label: String, action: () -> Unit) {
             tools.addView(Button(this).apply {
@@ -90,6 +90,8 @@ class MainActivity : Activity() {
         tool("Add Coin") { renderer.addActor(2); refresh() }
         tool("Add Enemy") { renderer.addActor(3); refresh() }
         tool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
+        tool("City World") { renderer.buildCityKit(); refresh("CITY WORLD LOADED") }
+        tool("Drive") { refresh(if (renderer.toggleVehicle()) "DRIVING MODE" else "ON FOOT") }
         tool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -142,7 +144,7 @@ class MainActivity : Activity() {
             val message = renderer.executeCommands(script)
             getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                 .putString("level", renderer.save()).apply()
-            title.text = "UNREAL MOBILE  /  SHARED AI: $message"
+            title.text = "BAD THEF AUTO  /  SHARED AI: $message"
             Toast.makeText(this, "AI Bridge: $message", Toast.LENGTH_LONG).show()
         } catch (error: Exception) {
             Toast.makeText(this, "AI Bridge: " + error.message, Toast.LENGTH_LONG).show()
@@ -187,7 +189,7 @@ class MainActivity : Activity() {
                     val message = renderer.executeCommands(editor.text.toString())
                     getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                         .putString("level", renderer.save()).apply()
-                    title.text = "UNREAL MOBILE  /  AI: $message"
+                    title.text = "BAD THEF AUTO  /  AI: $message"
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                     dialog.dismiss()
                 } catch (error: Exception) {
@@ -208,7 +210,7 @@ class MainActivity : Activity() {
                     val source = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
                     val imported = renderer.importObj(source)
                     Toast.makeText(this, if (imported) "3D model imported into the level" else "Could not read this OBJ model", Toast.LENGTH_LONG).show()
-                    title.text = "UNREAL MOBILE  /  " + renderer.statusText()
+                    title.text = "BAD THEF AUTO  /  " + renderer.statusText()
                 } catch (error: Exception) {
                     Toast.makeText(this, "Import failed: " + error.message, Toast.LENGTH_LONG).show()
                 }
@@ -248,6 +250,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var playerX = 0f
     private var playerZ = 1.8f
     private var score = 0
+    @Volatile private var driving = false
     private var coinTarget = 0
     private var program = 0
     private var positionHandle = 0
@@ -279,6 +282,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerX = 0f
         playerZ = 1.8f
         score = 0
+        driving = false
         coinTarget = 3
         playing = false
     }
@@ -405,6 +409,93 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         angleY = 18f
     }
 
+    private fun mergeCityMeshes(vararg pieces: FloatArray): FloatArray {
+        val merged = ArrayList<Float>(pieces.sumOf { it.size })
+        pieces.forEach { piece -> piece.forEach { merged.add(it) } }
+        return merged.toFloatArray()
+    }
+
+    private fun addCityBuilding(x: Float, z: Float, width: Float, depth: Float, height: Float) {
+        actors.add(WorldActor(17, x, z, bankBox(0f, -0.62f + height * 0.45f, 0f, width, height, depth)))
+        val windows = ArrayList<FloatArray>()
+        for (level in 0..3) {
+            val y = -0.62f + height * (0.18f + level * 0.19f)
+            for (column in -1..1) {
+                val wx = column * width * 0.22f
+                windows.add(bankBox(wx, y, depth * 0.40f, 0.16f, 0.16f, 0.035f))
+                windows.add(bankBox(wx, y, -depth * 0.40f, 0.16f, 0.16f, 0.035f))
+            }
+        }
+        actors.add(WorldActor(18, x, z, mergeCityMeshes(*windows.toTypedArray())))
+    }
+
+    private fun addCityCar(x: Float, z: Float) {
+        val car = mergeCityMeshes(
+            bankBox(0f, -0.36f, 0f, 0.76f, 0.32f, 1.25f),
+            bankBox(0f, -0.08f, -0.12f, 0.43f, 0.28f, 0.62f)
+        )
+        actors.add(WorldActor(19, x, z, car))
+    }
+
+    @Synchronized
+    fun buildCityKit() {
+        actors.clear()
+        bankPart(5, bankBox(0f, -0.66f, 0f, 18f, 0.08f, 18f))
+        bankPart(14,
+            bankBox(0f, -0.575f, 0f, 2.8f, 0.035f, 17f),
+            bankBox(0f, -0.575f, 0f, 17f, 0.035f, 2.8f),
+            bankBox(-7.0f, -0.575f, 0f, 1.7f, 0.035f, 17f),
+            bankBox(7.0f, -0.575f, 0f, 1.7f, 0.035f, 17f))
+        bankPart(15,
+            bankBox(-1.75f, -0.54f, 0f, 0.75f, 0.055f, 17f),
+            bankBox(1.75f, -0.54f, 0f, 0.75f, 0.055f, 17f),
+            bankBox(0f, -0.54f, -1.75f, 17f, 0.055f, 0.75f),
+            bankBox(0f, -0.54f, 1.75f, 17f, 0.055f, 0.75f))
+        val laneMarks = ArrayList<FloatArray>()
+        for (z in -6..6 step 2) laneMarks.add(bankBox(0f, -0.525f, z.toFloat(), 0.055f, 0.012f, 0.62f))
+        for (x in -6..6 step 2) laneMarks.add(bankBox(x.toFloat(), -0.525f, 0f, 0.62f, 0.012f, 0.055f))
+        bankPart(16, *laneMarks.toTypedArray())
+
+        addCityBuilding(-4.8f, -4.8f, 2.7f, 2.7f, 3.1f)
+        addCityBuilding(4.8f, -4.8f, 2.7f, 2.7f, 2.4f)
+        addCityBuilding(-4.8f, 4.8f, 2.7f, 2.7f, 2.7f)
+        addCityBuilding(4.8f, 4.8f, 2.7f, 2.7f, 3.4f)
+        addCityBuilding(-7.8f, -4.8f, 1.8f, 2.4f, 1.9f)
+        addCityBuilding(7.8f, 4.8f, 1.8f, 2.4f, 2.1f)
+
+        addCityCar(-0.88f, -4.2f)
+        addCityCar(0.88f, 4.2f)
+        addCityCar(-4.2f, 0.88f)
+        addCityCar(4.2f, -0.88f)
+
+        for ((x, z) in listOf(
+            Pair(-2.45f, -3.0f), Pair(2.45f, -3.0f),
+            Pair(-2.45f, 3.0f), Pair(2.45f, 3.0f)
+        )) {
+            actors.add(WorldActor(20, x, z, bankSphere(0f, 0.12f, 0f, 0.48f, 0.52f, 0.48f)))
+            actors.add(WorldActor(21, x, z, bankBox(0f, -0.34f, 0f, 0.16f, 0.62f, 0.16f)))
+        }
+        actors.add(WorldActor(2, -2.35f, -5.7f))
+        actors.add(WorldActor(2, 2.35f, -5.7f))
+        actors.add(WorldActor(2, -2.35f, 5.7f))
+        actors.add(WorldActor(2, 2.35f, 5.7f))
+
+        playerX = 0f
+        playerZ = 5.2f
+        score = 0
+        coinTarget = 4
+        driving = false
+        playing = false
+        showGrid = false
+        angleX = -32f
+        angleY = 18f
+    }
+
+    fun toggleVehicle(): Boolean {
+        driving = !driving
+        return driving
+    }
+
     fun toggleGrid() {
         showGrid = !showGrid
     }
@@ -426,25 +517,32 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun statusText(): String {
         return if (playing) {
-            "PLAY MODE  /  COINS " + score + " OF " + coinTarget
+            (if (driving) "DRIVING" else "ON FOOT") + "  /  COINS " + score + " OF " + coinTarget
         } else {
-            "LEVEL EDITOR  /  " + actors.size + " ACTORS  /  IMPORT OBJ TO ADD MODELS"
+            "CITY EDITOR  /  " + actors.size + " OBJECTS  /  CITY WORLD BUILDER"
         }
     }
 
     @Synchronized
     fun movePlayer(dx: Float, dz: Float): Boolean {
         if (!playing) return false
-        val nextX = (playerX + dx).coerceIn(-3.1f, 3.1f)
-        val nextZ = (playerZ + dz).coerceIn(-3.1f, 3.1f)
-        val blocked = actors.any { it.kind == 1 && distance(nextX, nextZ, it.x, it.z) < 0.68f }
+        val speed = if (driving) 2.0f else 1.0f
+        val nextX = (playerX + dx * speed).coerceIn(-8.2f, 8.2f)
+        val nextZ = (playerZ + dz * speed).coerceIn(-8.2f, 8.2f)
+        val blocked = actors.any {
+            (it.kind == 1 && distance(nextX, nextZ, it.x, it.z) < 0.68f) ||
+            (it.kind == 17 && distance(nextX, nextZ, it.x, it.z) < 1.45f) ||
+            (it.kind == 19 && !driving && distance(nextX, nextZ, it.x, it.z) < 0.95f) ||
+            (it.kind == 21 && distance(nextX, nextZ, it.x, it.z) < 0.52f)
+        }
         if (blocked) return true
         playerX = nextX
         playerZ = nextZ
         val enemyHit = actors.any { it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 0.62f }
         if (enemyHit) {
             playerX = 0f
-            playerZ = 1.8f
+            playerZ = 5.2f
+            driving = false
             return true
         }
         val found = actors.filter { it.kind == 2 && distance(playerX, playerZ, it.x, it.z) < 0.58f }
@@ -498,7 +596,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 13),
+                    item.optInt("kind", 1).coerceIn(1, 21),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh
@@ -593,7 +691,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; else -> "ceiling_lights" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; else -> "tree_trunk" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("vertices", actor.mesh?.size?.div(3) ?: 0))
@@ -679,14 +777,16 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         else GLES20.glClearColor(0.018f, 0.023f, 0.035f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
+        val snapshot = synchronized(this) {
+            Triple(actors.map { it.copy(mesh = it.mesh?.copyOf()) }, playerX, playerZ)
+        }
+        Matrix.setLookAtM(view, 0, snapshot.second, 2.6f, snapshot.third + 6.4f,
+            snapshot.second, 0f, snapshot.third, 0f, 1f, 0f)
+        Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
         Matrix.setIdentityM(model, 0)
         Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
         Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
         if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, floatArrayOf(0.20f, 0.25f, 0.32f, 1f), model)
-
-        val snapshot = synchronized(this) {
-            Triple(actors.map { it.copy(mesh = it.mesh?.copyOf()) }, playerX, playerZ)
-        }
         snapshot.first.forEach { actor ->
             Matrix.setIdentityM(itemMatrix, 0)
             when (actor.kind) {
@@ -706,7 +806,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     Matrix.scaleM(itemMatrix, 0, 0.62f, 0.62f, 0.62f)
                     draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.92f, 0.18f, 0.24f, 1f), combine(itemMatrix))
                 }
-                in 4..13 -> {
+                in 4..21 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = buffer(actor.mesh ?: FloatArray(0))
                     val tint = when (actor.kind) {
@@ -719,17 +819,45 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         11 -> floatArrayOf(0.14f, 0.27f, 0.43f, 1f)
                         12 -> floatArrayOf(0.58f, 0.62f, 0.67f, 1f)
                         13 -> floatArrayOf(0.94f, 0.83f, 0.55f, 1f)
-                        else -> floatArrayOf(0.62f, 0.50f, 0.92f, 1f)
+                        14 -> floatArrayOf(0.12f, 0.14f, 0.17f, 1f)
+                        15 -> floatArrayOf(0.62f, 0.64f, 0.66f, 1f)
+                        16 -> floatArrayOf(0.94f, 0.88f, 0.62f, 1f)
+                        17 -> floatArrayOf(0.26f, 0.34f, 0.46f, 1f)
+                        18 -> floatArrayOf(0.34f, 0.72f, 0.84f, 1f)
+                        19 -> floatArrayOf(0.82f, 0.22f, 0.17f, 1f)
+                        20 -> floatArrayOf(0.16f, 0.48f, 0.27f, 1f)
+                        else -> floatArrayOf(0.32f, 0.20f, 0.12f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
                 }
             }
         }
 
-        Matrix.setIdentityM(itemMatrix, 0)
-        Matrix.translateM(itemMatrix, 0, snapshot.second, -0.28f, snapshot.third)
-        Matrix.scaleM(itemMatrix, 0, 0.72f, 0.72f, 0.72f)
-        draw(cube, GLES20.GL_TRIANGLES, 36, if (playing) floatArrayOf(0.22f, 0.92f, 0.48f, 1f) else floatArrayOf(0.18f, 0.72f, 0.48f, 1f), combine(itemMatrix))
+        if (driving) {
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, snapshot.second, -0.34f, snapshot.third)
+            Matrix.scaleM(itemMatrix, 0, 0.92f, 0.34f, 1.45f)
+            draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.86f, 0.18f, 0.13f, 1f), combine(itemMatrix))
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, snapshot.second, -0.02f, snapshot.third - 0.12f)
+            Matrix.scaleM(itemMatrix, 0, 0.48f, 0.34f, 0.62f)
+            draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.20f, 0.48f, 0.58f, 1f), combine(itemMatrix))
+            for (wheelX in listOf(-0.76f, 0.76f)) for (wheelZ in listOf(-0.92f, 0.92f)) {
+                Matrix.setIdentityM(itemMatrix, 0)
+                Matrix.translateM(itemMatrix, 0, snapshot.second + wheelX, -0.48f, snapshot.third + wheelZ)
+                Matrix.scaleM(itemMatrix, 0, 0.22f, 0.22f, 0.22f)
+                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(0.055f, 0.06f, 0.07f, 1f), combine(itemMatrix))
+            }
+        } else {
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, snapshot.second, -0.10f, snapshot.third)
+            Matrix.scaleM(itemMatrix, 0, 0.38f, 0.58f, 0.30f)
+            draw(cube, GLES20.GL_TRIANGLES, 36, if (playing) floatArrayOf(0.22f, 0.92f, 0.48f, 1f) else floatArrayOf(0.18f, 0.72f, 0.48f, 1f), combine(itemMatrix))
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, snapshot.second, 0.38f, snapshot.third)
+            Matrix.scaleM(itemMatrix, 0, 0.24f, 0.24f, 0.24f)
+            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(0.82f, 0.63f, 0.46f, 1f), combine(itemMatrix))
+        }
     }
 
     private fun combine(local: FloatArray): FloatArray {
