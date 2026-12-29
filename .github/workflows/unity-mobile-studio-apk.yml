@@ -3,6 +3,8 @@ name: Unity Mobile Studio APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - ".ai-bridge/**"
   workflow_dispatch:
 
 permissions:
