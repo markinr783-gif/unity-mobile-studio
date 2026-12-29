@@ -403,6 +403,11 @@ namespace LastDays
                     break;
             }
 
+            if (IsFreeRoam)
+            {
+                CurrentObjective = "СВОБОДНЫЙ РЕЖИМ • Исследуй Ривертон, собирай припасы и выживай.";
+                return;
+            }
             if (radioReached) return;
             if (hasFood && hasWater)
                 CurrentObjective = "Доберитесь до радиостанции на востоке (у высокой вышки).";
