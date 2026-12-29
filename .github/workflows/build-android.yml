@@ -1,36 +1,30 @@
-name: Build Unity Mobile Studio APK
+name: Build Blender and Unreal Android APKs
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-debug-apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -38,29 +32,20 @@ jobs:
           yes | sdkmanager --licenses >/dev/null
           set -o pipefail
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Rebuild project source archive
+      - name: Build both editors
+        run: gradle --no-daemon clean :blender-mobile:assembleDebug :unreal-mobile:assembleDebug --stacktrace
+      - name: Prepare APK files
         shell: bash
         run: |
-          cat .build/source-*.b64 | tr -d '\r\n' | base64 --decode > /tmp/ums-source.zip
-          unzip -t /tmp/ums-source.zip
-          unzip -q /tmp/ums-source.zip -d .
-          mkdir -p UnityMobileStudio/app/src/main
-          if [ -f UnityMobileStudio/app/AndroidManifest.xml ]; then
-            mv UnityMobileStudio/app/AndroidManifest.xml UnityMobileStudio/app/src/main/AndroidManifest.xml
-          fi
-          test -f UnityMobileStudio/app/src/main/AndroidManifest.xml
-
-      - name: Build debug APK
-        run: gradle --no-daemon -p UnityMobileStudio clean assembleDebug --stacktrace
-
-      - name: Verify APK exists
-        run: test -s UnityMobileStudio/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload installable debug APK
+          mkdir -p artifacts
+          cp blender-mobile/build/outputs/apk/debug/blender-mobile-debug.apk artifacts/Blender-Mobile-debug.apk 2>/dev/null || cp blender-mobile/build/outputs/apk/debug/*.apk artifacts/Blender-Mobile-debug.apk
+          cp unreal-mobile/build/outputs/apk/debug/unreal-mobile-debug.apk artifacts/Unreal-Mobile-debug.apk 2>/dev/null || cp unreal-mobile/build/outputs/apk/debug/*.apk artifacts/Unreal-Mobile-debug.apk
+          test -s artifacts/Blender-Mobile-debug.apk
+          test -s artifacts/Unreal-Mobile-debug.apk
+      - name: Upload installable APKs
         uses: actions/upload-artifact@v4
         with:
-          name: UnityMobileStudio-debug-apk
-          path: UnityMobileStudio/app/build/outputs/apk/debug/app-debug.apk
+          name: Blender-Unreal-Android-APKs
+          path: artifacts/*.apk
           if-no-files-found: error
           retention-days: 30
