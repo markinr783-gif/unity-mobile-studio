@@ -64,12 +64,19 @@ namespace LastDays
             canvasObject.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
             canvasObject.GetComponent<CanvasScaler>().matchWidthOrHeight = 0.5f;
             canvasObject.AddComponent<GraphicRaycaster>();
-            if (FindObjectOfType<EventSystem>() == null)
+            EventSystem eventSystem = FindObjectOfType<EventSystem>();
+            if (eventSystem == null)
             {
                 GameObject es = new GameObject("EventSystem");
-                es.AddComponent<EventSystem>();
-                es.AddComponent<StandaloneInputModule>();
+                eventSystem = es.AddComponent<EventSystem>();
             }
+
+            // Always provide an enabled legacy touch module. The project does not
+            // include the new Input System package, so this is the reliable Android path.
+            StandaloneInputModule touchModule = eventSystem.GetComponent<StandaloneInputModule>();
+            if (touchModule == null)
+                touchModule = eventSystem.gameObject.AddComponent<StandaloneInputModule>();
+            touchModule.enabled = true;
 
             statusText = MakeText(canvas.transform, "STATUS", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -25), new Vector2(560, 210), 28, TextAnchor.UpperLeft);
             objectiveText = MakeText(canvas.transform, "OBJECTIVE", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(900, 125), 28, TextAnchor.UpperCenter);
@@ -390,7 +397,12 @@ namespace LastDays
             knob = knobObject.AddComponent<RectTransform>();
             knob.sizeDelta = new Vector2(105, 105);
             knob.anchorMin = knob.anchorMax = new Vector2(0.5f, 0.5f);
-            Image image = knobObject.AddComponent<Image>(); image.color = new Color(0.8f, 0.86f, 0.88f, 0.72f);
+            Image image = knobObject.AddComponent<Image>();
+            image.color = new Color(0.8f, 0.86f, 0.88f, 0.72f);
+            // The background owns pointer events; the knob is visual only.
+            image.raycastTarget = false;
+            Image backgroundImage = GetComponent<Image>();
+            if (backgroundImage != null) backgroundImage.raycastTarget = true;
         }
         public void OnPointerDown(PointerEventData eventData)
         {
@@ -401,9 +413,35 @@ namespace LastDays
         public void OnDrag(PointerEventData eventData)
         {
             if (eventData.pointerId != activePointerId) return;
+            ApplyScreenPosition(eventData.position, eventData.pressEventCamera);
+        }
+
+        private void Update()
+        {
+            // Poll the owning finger as a fallback for Android devices that stop
+            // sending UI drag callbacks after a focus or multi-touch transition.
+            if (activePointerId == int.MinValue || background == null) return;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                if (touch.fingerId != activePointerId) continue;
+                if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                {
+                    ResetPointer();
+                    return;
+                }
+                ApplyScreenPosition(touch.position, null);
+                return;
+            }
+        }
+
+        private void ApplyScreenPosition(Vector2 screenPosition, Camera eventCamera)
+        {
+            if (background == null || knob == null) return;
             Vector2 local;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(background, eventData.position, eventData.pressEventCamera, out local);
-            float radius = background.sizeDelta.x * 0.36f;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(background, screenPosition, eventCamera, out local))
+                return;
+            float radius = Mathf.Min(background.rect.width, background.rect.height) * 0.36f;
             Vector2 clamped = Vector2.ClampMagnitude(local, radius);
             knob.anchoredPosition = clamped;
             MobileHUD.SetMove(clamped / Mathf.Max(1f, radius));
