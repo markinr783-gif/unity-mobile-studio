@@ -368,8 +368,8 @@ namespace LastDays
             float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.755f, width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
             if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.825f, width - 48f, 26f), "Громкость", label);
-            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.875f, width - 48f, 22f), AudioListener.volume, 0f, 1f);
+            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.755f, width - 48f, 26f), "Громкость", label);
+            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.805f, width - 48f, 22f), AudioListener.volume, 0f, 1f);
             AudioListener.volume = volume;
             PlayerPrefs.SetFloat("LastDays.Volume", volume);
 
