@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private var pendingExport = ""
     private var vertexMoveEnabled = false
     private var faceSelectEnabled = false
+    private var edgeSelectEnabled = false
     private val exportRequest = 41
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,6 +69,9 @@ class MainActivity : Activity() {
                         if (faceSelectEnabled) {
                             val face = renderer.pickFace(event.x, event.y)
                             if (face >= 0) title.text = "BLENDER MOBILE  /  FACE $face SELECTED  /  " + renderer.sceneSummary()
+                        } else if (edgeSelectEnabled) {
+                            val edge = renderer.pickEdge(event.x, event.y)
+                            if (edge >= 0) title.text = "BLENDER MOBILE  /  EDGE $edge SELECTED  /  " + renderer.sceneSummary()
                         } else {
                             val vertex = renderer.pickVertex(event.x, event.y)
                             if (vertex >= 0) title.text = "BLENDER MOBILE  /  VERTEX $vertex SELECTED  /  " + renderer.sceneSummary()
@@ -108,9 +112,19 @@ class MainActivity : Activity() {
         tool("Edit Vertex") { showVertexDialog() }
         tool("Select Face") {
             faceSelectEnabled = !faceSelectEnabled
+            if (faceSelectEnabled) edgeSelectEnabled = false
             renderer.setFaceSelectMode(faceSelectEnabled)
+            renderer.setEdgeSelectMode(edgeSelectEnabled)
             refresh(if (faceSelectEnabled) "FACE SELECTION ON" else "FACE SELECTION OFF")
             Toast.makeText(this, if (faceSelectEnabled) "Коснись треугольной грани модели" else "Выбор граней выключен", Toast.LENGTH_SHORT).show()
+        }
+        tool("Select Edge") {
+            edgeSelectEnabled = !edgeSelectEnabled
+            if (edgeSelectEnabled) faceSelectEnabled = false
+            renderer.setFaceSelectMode(faceSelectEnabled)
+            renderer.setEdgeSelectMode(edgeSelectEnabled)
+            refresh(if (edgeSelectEnabled) "EDGE SELECTION ON" else "EDGE SELECTION OFF")
+            Toast.makeText(this, if (edgeSelectEnabled) "Коснись ребра модели" else "Выбор рёбер выключен", Toast.LENGTH_SHORT).show()
         }
         tool("Move Vertex") {
             vertexMoveEnabled = !vertexMoveEnabled
@@ -339,6 +353,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     @Volatile private var vertexMoveMode = false
     @Volatile private var faceSelectMode = false
     @Volatile private var selectedFace = -1
+    @Volatile private var edgeSelectMode = false
+    @Volatile private var selectedEdgeA = -1
+    @Volatile private var selectedEdgeB = -1
     @Volatile private var viewportWidth = 1
     @Volatile private var viewportHeight = 1
     private var program = 0
@@ -464,7 +481,22 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     fun setFaceSelectMode(enabled: Boolean) {
         faceSelectMode = enabled
         selectedFace = -1
-        if (enabled) selectedVertex = -1
+        if (enabled) {
+            selectedVertex = -1
+            selectedEdgeA = -1
+            selectedEdgeB = -1
+        }
+    }
+
+    @Synchronized
+    fun setEdgeSelectMode(enabled: Boolean) {
+        edgeSelectMode = enabled
+        selectedEdgeA = -1
+        selectedEdgeB = -1
+        if (enabled) {
+            selectedVertex = -1
+            selectedFace = -1
+        }
     }
 
     @Synchronized
@@ -515,6 +547,73 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun pickEdge(screenX: Float, screenY: Float): Int {
+        if (gestureMoved) {
+            gestureMoved = false
+            return -1
+        }
+        val item = objects.getOrNull(selected) ?: return -1
+        val vertices = meshVertices(item)
+        val pickModel = FloatArray(16)
+        val pickMvp = FloatArray(16)
+        Matrix.setIdentityM(pickModel, 0)
+        Matrix.rotateM(pickModel, 0, angleX, 1f, 0f, 0f)
+        Matrix.rotateM(pickModel, 0, angleY, 0f, 1f, 0f)
+        Matrix.translateM(pickModel, 0, item.x, item.y, item.z)
+        Matrix.rotateM(pickModel, 0, item.rotX, 1f, 0f, 0f)
+        Matrix.rotateM(pickModel, 0, item.rotY, 0f, 1f, 0f)
+        Matrix.rotateM(pickModel, 0, item.rotZ, 0f, 0f, 1f)
+        Matrix.scaleM(pickModel, 0, item.scale, item.scale, item.scale)
+        Matrix.multiplyMM(pickMvp, 0, vp, 0, pickModel, 0)
+        val points = ArrayList<Pair<Float, Float>>(vertices.size / 3)
+        val projected = FloatArray(4)
+        for (i in vertices.indices step 3) {
+            val p = floatArrayOf(vertices[i], vertices[i + 1], vertices[i + 2], 1f)
+            Matrix.multiplyMV(projected, 0, pickMvp, 0, p, 0)
+            if (projected[3] <= 0.001f) points.add(Pair(Float.NaN, Float.NaN))
+            else points.add(Pair(
+                (projected[0] / projected[3] + 1f) * 0.5f * viewportWidth,
+                (1f - projected[1] / projected[3]) * 0.5f * viewportHeight
+            ))
+        }
+        var bestDistance = 14f * 14f
+        var bestA = -1
+        var bestB = -1
+        var edgeIndex = -1
+        var currentEdge = 0
+        for (triangle in 0 until vertices.size / 9) {
+            val base = triangle * 3
+            for (pair in arrayOf(intArrayOf(base, base + 1), intArrayOf(base + 1, base + 2), intArrayOf(base + 2, base))) {
+                val a = points[pair[0]]
+                val b = points[pair[1]]
+                if (a.first.isFinite() && b.first.isFinite()) {
+                    val dx = b.first - a.first
+                    val dy = b.second - a.second
+                    val lengthSquared = dx * dx + dy * dy
+                    val t = if (lengthSquared > 0.0001f) (((screenX - a.first) * dx + (screenY - a.second) * dy) / lengthSquared).coerceIn(0f, 1f) else 0f
+                    val nearX = a.first + t * dx
+                    val nearY = a.second + t * dy
+                    val ex = screenX - nearX
+                    val ey = screenY - nearY
+                    val distance = ex * ex + ey * ey
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        bestA = pair[0]
+                        bestB = pair[1]
+                        edgeIndex = currentEdge
+                    }
+                }
+                currentEdge++
+            }
+        }
+        selectedEdgeA = bestA
+        selectedEdgeB = bestB
+        selectedFace = -1
+        selectedVertex = -1
+        return edgeIndex
+    }
+
+    @Synchronized
     fun pickVertex(screenX: Float, screenY: Float): Int {
         if (gestureMoved) {
             gestureMoved = false
@@ -558,6 +657,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         }
         selectedVertex = bestIndex
         selectedFace = -1
+        selectedEdgeA = -1
+        selectedEdgeB = -1
         return bestIndex
     }
 
@@ -576,6 +677,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         selected = objects.lastIndex
         selectedVertex = -1
         selectedFace = -1
+        selectedEdgeA = -1
+        selectedEdgeB = -1
     }
 
     @Synchronized
@@ -585,6 +688,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         selected = objects.lastIndex
         selectedVertex = -1
         selectedFace = -1
+        selectedEdgeA = -1
+        selectedEdgeB = -1
     }
 
     @Synchronized
@@ -854,6 +959,15 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
                     GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
                 }
+            }
+            if (index == selected && selectedEdgeA >= 0 && selectedEdgeB >= 0 && selectedEdgeA * 3 + 2 < mesh.capacity() && selectedEdgeB * 3 + 2 < mesh.capacity()) {
+                val edgeVertices = buffer(floatArrayOf(
+                    mesh.get(selectedEdgeA * 3), mesh.get(selectedEdgeA * 3 + 1), mesh.get(selectedEdgeA * 3 + 2),
+                    mesh.get(selectedEdgeB * 3), mesh.get(selectedEdgeB * 3 + 1), mesh.get(selectedEdgeB * 3 + 2)
+                ))
+                GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(0.08f, 0.95f, 1f, 1f), 0)
+                GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, edgeVertices)
+                GLES20.glDrawArrays(GLES20.GL_LINES, 0, 2)
             }
             if (index == selected && selectedVertex in 0 until mesh.capacity() / 3) {
                 GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(1f, 0.12f, 0.08f, 1f), 0)
