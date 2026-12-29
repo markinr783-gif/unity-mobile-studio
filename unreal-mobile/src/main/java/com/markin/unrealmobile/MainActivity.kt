@@ -2387,6 +2387,33 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
+                    if (actor.kind == 19 || actor.kind == 22) {
+                        // Low-poly vehicle details are drawn in actor-local space so
+                        // wheels and lights stay attached while the vehicle moves.
+                        val detailMatrix = FloatArray(16)
+                        val rubber = floatArrayOf(0.035f, 0.04f, 0.045f, 1f)
+                        val glass = floatArrayOf(0.10f, 0.24f, 0.31f, 1f)
+                        val lamp = floatArrayOf(1f, 0.88f, 0.54f, 1f)
+                        for (wheelX in listOf(-0.37f, 0.37f)) {
+                            for (wheelZ in listOf(-0.76f, 0.76f)) {
+                                Matrix.setIdentityM(detailMatrix, 0)
+                                Matrix.translateM(detailMatrix, 0, actor.x + wheelX, -0.36f, actor.z + wheelZ)
+                                Matrix.scaleM(detailMatrix, 0, 0.14f, 0.14f, 0.11f)
+                                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, rubber, combine(detailMatrix))
+                            }
+                        }
+                        // Front lamps and a broad windshield give the car a readable front.
+                        for (lampX in listOf(-0.25f, 0.25f)) {
+                            Matrix.setIdentityM(detailMatrix, 0)
+                            Matrix.translateM(detailMatrix, 0, actor.x + lampX, -0.20f, actor.z + 1.245f)
+                            Matrix.scaleM(detailMatrix, 0, 0.085f, 0.065f, 0.035f)
+                            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, lamp, combine(detailMatrix))
+                        }
+                        Matrix.setIdentityM(detailMatrix, 0)
+                        Matrix.translateM(detailMatrix, 0, actor.x, 0.03f, actor.z + 0.205f)
+                        Matrix.scaleM(detailMatrix, 0, 0.32f, 0.15f, 0.025f)
+                        draw(cube, GLES20.GL_TRIANGLES, 36, glass, combine(detailMatrix))
+                    }
                     if (actor.kind == 22) {
                         // Alternating red/blue roof beacons make active pursuit readable.
                         val redPhase = (frameNowNanos / 220_000_000L) % 2L == 0L
