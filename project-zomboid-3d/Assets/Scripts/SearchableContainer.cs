@@ -7,6 +7,7 @@ namespace LastDays
         public static SearchableContainer Nearby { get; private set; }
         private PickupType loot;
         private bool searched;
+        private string persistenceKey;
 
         public string DisplayName => gameObject.name;
 
@@ -15,9 +16,10 @@ namespace LastDays
             Nearby = null;
         }
 
-        public void Initialize(PickupType containedLoot)
+        public void Initialize(PickupType containedLoot, string key)
         {
             loot = containedLoot;
+            persistenceKey = key;
         }
 
         private void OnTriggerEnter(Collider other)
@@ -61,6 +63,11 @@ namespace LastDays
             }
 
             container.searched = true;
+            if (!string.IsNullOrEmpty(container.persistenceKey))
+            {
+                PlayerPrefs.SetInt(container.persistenceKey, 1);
+                PlayerPrefs.Save();
+            }
             Nearby = null;
             game.Collect(container.loot);
             Destroy(container.gameObject);
