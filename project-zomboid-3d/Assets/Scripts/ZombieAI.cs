@@ -10,10 +10,11 @@ namespace LastDays
         [SerializeField] private float detectionRange = 19f;
         private CharacterController controller;
         private Transform target;
-        private Renderer bodyRenderer;
+        private Renderer[] visualRenderers;
         private MaterialPropertyBlock propertyBlock;
-        private Color originalColor;
+        private Color[] originalColors;
         private int colorProperty;
+        private int baseColorProperty;
         private Vector3 spawnPosition;
         private Vector3 wanderTarget;
         private float nextWanderTime;
@@ -24,13 +25,19 @@ namespace LastDays
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
-            bodyRenderer = GetComponent<Renderer>();
+            // The root capsule renderer is intentionally hidden; the visible
+            // infected body is built from child renderers at runtime.
+            visualRenderers = GetComponentsInChildren<Renderer>(true);
             propertyBlock = new MaterialPropertyBlock();
             colorProperty = Shader.PropertyToID("_Color");
-            if (bodyRenderer != null && bodyRenderer.sharedMaterial != null)
-                originalColor = bodyRenderer.sharedMaterial.color;
-            else
-                originalColor = new Color(0.28f, 0.36f, 0.25f);
+            baseColorProperty = Shader.PropertyToID("_BaseColor");
+            originalColors = new Color[visualRenderers.Length];
+            for (int i = 0; i < visualRenderers.Length; i++)
+            {
+                Material material = visualRenderers[i] != null ? visualRenderers[i].sharedMaterial : null;
+                originalColors[i] = material != null && material.HasProperty(colorProperty)
+                    ? material.color : new Color(0.28f, 0.36f, 0.25f);
+            }
 
             spawnPosition = transform.position;
             ChooseWanderTarget();
@@ -76,7 +83,7 @@ namespace LastDays
 
             if (hurtUntil > 0f && Time.time >= hurtUntil)
             {
-                ApplyColor(originalColor);
+                RestoreOriginalColors();
                 hurtUntil = 0f;
             }
         }
@@ -111,10 +118,30 @@ namespace LastDays
 
         private void ApplyColor(Color color)
         {
-            if (bodyRenderer == null) return;
-            bodyRenderer.GetPropertyBlock(propertyBlock);
-            propertyBlock.SetColor(colorProperty, color);
-            bodyRenderer.SetPropertyBlock(propertyBlock);
+            if (visualRenderers == null) return;
+            for (int i = 0; i < visualRenderers.Length; i++)
+            {
+                Renderer renderer = visualRenderers[i];
+                if (renderer == null) continue;
+                renderer.GetPropertyBlock(propertyBlock);
+                propertyBlock.SetColor(colorProperty, color);
+                propertyBlock.SetColor(baseColorProperty, color);
+                renderer.SetPropertyBlock(propertyBlock);
+            }
+        }
+
+        private void RestoreOriginalColors()
+        {
+            if (visualRenderers == null || originalColors == null) return;
+            for (int i = 0; i < visualRenderers.Length; i++)
+            {
+                Renderer renderer = visualRenderers[i];
+                if (renderer == null) continue;
+                renderer.GetPropertyBlock(propertyBlock);
+                propertyBlock.SetColor(colorProperty, originalColors[i]);
+                propertyBlock.SetColor(baseColorProperty, originalColors[i]);
+                renderer.SetPropertyBlock(propertyBlock);
+            }
         }
 
         public void TakeDamage(float amount)
