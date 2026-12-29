@@ -341,9 +341,14 @@ state_addition = r'''    val selected = remember(sceneRevision, selectedId) { sc
         }
     }
 '''
-if state_anchor not in main:
-    raise SystemExit("MainActivity state anchor not found")
-main = main.replace(state_anchor, state_addition, 1)
+if state_anchor in main:
+    main = main.replace(state_anchor, state_addition, 1)
+else:
+    theme_position = main.find('    MaterialTheme(colorScheme = darkColorScheme(')
+    if theme_position < 0:
+        raise SystemExit("MainActivity insertion point not found")
+    extra_state = state_addition.replace(state_anchor, "", 1)
+    main = main[:theme_position] + extra_state + "\\n" + main[theme_position:]
 
 top_call = '''            TopBar(
                 playing = playing,'''
