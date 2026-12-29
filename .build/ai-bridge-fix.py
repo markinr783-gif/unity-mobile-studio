@@ -355,6 +355,21 @@ state_addition = r'''    val selected = remember(sceneRevision, selectedId) { sc
             delay(8_000)
         }
     }
+
+    // Debounce and publish local edits as well as remote command results.
+    val bridgeSceneSnapshot = scene.toList()
+    LaunchedEffect(bridgeConfig, bridgeSceneSnapshot, selectedId) {
+        val config = bridgeConfig ?: return@LaunchedEffect
+        delay(500)
+        try {
+            val report = makeDeviceReport("local_scene_update", "Сцена синхронизирована")
+            withContext(Dispatchers.IO) {
+                GitHubDeveloperBridge.publishDeviceState(config, report)
+            }
+        } catch (error: Exception) {
+            bridgeStatus = "Синхронизация: " + (error.message ?: "ошибка")
+        }
+    }
 '''
 if "var sceneRevision by remember" not in main:
     state_addition = "    var sceneRevision by remember { mutableIntStateOf(0) }\n" + state_addition
@@ -479,8 +494,12 @@ manifest_path.write_text(manifest)
 
 # Keep the separate package identity from v0.6, bump its version for the bridge build.
 gradle = gradle_path.read_text()
-gradle = gradle.replace("versionCode = 2", "versionCode = 3")
-gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.7.0"')
+gradle = gradle.replace(
+    'applicationId = "com.unitymobilestudio.next"',
+    'applicationId = "com.unitymobilestudio.bridge"'
+)
+gradle = gradle.replace("versionCode = 2", "versionCode = 4")
+gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.7.1"')
 gradle_path.write_text(gradle)
 
 print("Applied AI Developer Bridge.")
