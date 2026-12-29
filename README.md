@@ -106,3 +106,14 @@ This build uses the distinct Android application ID `com.markin.badthefauto.city
 - Health, wanted level, vehicle state and city map are included in local saves.
 
 This remains a compact OpenGL ES prototype; NPC and police behaviour is deliberately lightweight and the city is still a small blockout.
+
+
+## Bad Thef Auto 0.4.0 — expanded city and vehicle interaction
+
+- City map expanded with an outer ring of additional blocks, buildings, streets and sidewalks.
+- Added extra parked cars and pickups across the outer district.
+- **Drive** enters the nearest parked car when the player is close and exits the current car when pressed again.
+- The occupied parked-car mesh follows the player while driving; pedestrian movement is blocked by nearby parked cars.
+- Two traffic cars cruise along the central avenue and loop at the map edges.
+- Higher wanted levels call in up to three pursuing police cars.
+- The Android package ID remains `com.markin.badthefauto.city` so this version updates the previous 0.3.x app.
