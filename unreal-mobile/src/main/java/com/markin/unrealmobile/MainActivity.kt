@@ -70,6 +70,7 @@ class MainActivity : Activity() {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> { renderer.touch(event.x, event.y, true); true }
                     MotionEvent.ACTION_MOVE -> { renderer.touch(event.x, event.y, false); true }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { renderer.endTouch(); true }
                     else -> true
                 }
             }
@@ -681,8 +682,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         prologueComplete = false
         chargePlaced = false
         trevorReturning = false
+        ambushStartNanos = 0L
+        ambushResolved = false
         selectedHero = 0
         cash = 300
+        health = 100
+        wantedLevel = 0
+        medkitInventory = 0
+        sprinting = false
+        magazineAmmo = 12
+        reserveAmmo = 60
+        lastWeaponFireNanos = 0L
+        lastShotNanos = 0L
+        lastPlayerMoveNanos = 0L
+        lastAiUpdateNanos = 0L
+        lastPoliceImpactNanos = 0L
+        lastProloguePoliceShotNanos = 0L
+        wantedEscapeStartNanos = 0L
 
         // Snow-covered streets and the Ludendorff bank lobby.
         bankPart(5, bankBox(0f, -0.66f, 0f, 36f, 0.08f, 36f))
@@ -1903,6 +1919,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         return true
     }
 
+    @Synchronized
     fun touch(x: Float, y: Float, down: Boolean) {
         if (down || !dragging) {
             lastX = x
@@ -1910,10 +1927,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             dragging = true
             return
         }
-        angleY += (x - lastX) * 0.6f
-        angleX += (y - lastY) * 0.6f
+        angleY = (angleY + (x - lastX) * 0.6f) % 360f
+        angleX = (angleX + (y - lastY) * 0.6f).coerceIn(-78f, 35f)
         lastX = x
         lastY = y
+    }
+
+    @Synchronized
+    fun endTouch() {
+        dragging = false
     }
 
 
