@@ -436,6 +436,10 @@ namespace LastDays
                 return;
             }
 
+            // Negative pointer IDs are mouse pointers; let EventSystem drive them
+            // in the Editor instead of clearing them through the touch-only poller.
+            if (activePointerId < 0) return;
+
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch touch = Input.GetTouch(i);
