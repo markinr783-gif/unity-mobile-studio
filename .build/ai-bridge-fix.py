@@ -57,30 +57,38 @@ object GitHubDeveloperBridge {
 
     fun initialize(context: Context, config: Config) {
         require(config.repository.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) {
-            "Укажи репозиторий в формате owner/name"
+            "Проверка формата: укажи owner/name"
         }
-        val repositoryInfo = requestJson(API + "/repos/" + config.repository, "GET", config.token)
-        require(repositoryInfo.optBoolean("private")) {
-            "Для безопасности нужен приватный GitHub-репозиторий: снимок сцены будет сохранён в нём."
-        }
-        val commandUrl = API + "/repos/" + config.repository + "/contents/" + COMMAND_PATH
-        val commandFile = try {
-            requestJson(commandUrl + "?ref=" + config.branch, "GET", config.token)
+        var stage = "1/4: проверка токена и доступа к репозиторию"
+        try {
+            val repositoryInfo = requestJson(API + "/repos/" + config.repository, "GET", config.token)
+            require(repositoryInfo.optBoolean("private")) {
+                "Репозиторий найден, но он не приватный."
+            }
+            stage = "2/4: чтение .ai-bridge/command.json"
+            val commandUrl = API + "/repos/" + config.repository + "/contents/" + COMMAND_PATH
+            val commandFile = try {
+                requestJson(commandUrl + "?ref=" + config.branch, "GET", config.token)
+            } catch (error: Exception) {
+                if (error.message?.contains("404") != true) throw error
+                stage = "3/4: создание .ai-bridge/command.json (нужен Contents: Read and write)"
+                val bootstrap = JSONObject()
+                    .put("id", "bridge-bootstrap")
+                    .put("action", "ping")
+                    .put("args", JSONObject())
+                val createBody = JSONObject()
+                    .put("message", "Initialize AI developer bridge command file")
+                    .put("content", Base64.encodeToString(bootstrap.toString(2).toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+                    .put("branch", config.branch)
+                requestJson(commandUrl, "PUT", config.token, createBody)
+                stage = "4/4: повторное чтение созданной команды"
+                requestJson(commandUrl + "?ref=" + config.branch, "GET", config.token)
+            }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("last_command_sha", commandFile.optString("sha")).apply()
         } catch (error: Exception) {
-            if (error.message?.contains("404") != true) throw error
-            val bootstrap = JSONObject()
-                .put("id", "bridge-bootstrap")
-                .put("action", "ping")
-                .put("args", JSONObject())
-            val createBody = JSONObject()
-                .put("message", "Initialize AI developer bridge command file")
-                .put("content", Base64.encodeToString(bootstrap.toString(2).toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
-                .put("branch", config.branch)
-            requestJson(commandUrl, "PUT", config.token, createBody)
-            requestJson(commandUrl + "?ref=" + config.branch, "GET", config.token)
+            throw IOException("Диагностика, " + stage + ": " + (error.message ?: error.javaClass.simpleName), error)
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("last_command_sha", commandFile.optString("sha")).apply()
     }
 
     fun pollCommand(context: Context, config: Config): JSONObject? {
