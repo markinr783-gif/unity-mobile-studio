@@ -59,8 +59,12 @@ object GitHubDeveloperBridge {
         require(config.repository.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) {
             "Проверка формата: укажи owner/name"
         }
-        var stage = "1/4: проверка токена и доступа к репозиторию"
+        var stage = "1/4a: проверка действительности токена через GitHub"
+        var authenticatedLogin = "не определён"
         try {
+            val authenticatedUser = requestJson(API + "/user", "GET", config.token)
+            authenticatedLogin = authenticatedUser.optString("login", "не определён")
+            stage = "1/4b: проверка доступа аккаунта @" + authenticatedLogin + " к репозиторию"
             val repositoryInfo = requestJson(API + "/repos/" + config.repository, "GET", config.token)
             require(repositoryInfo.optBoolean("private")) {
                 "Репозиторий найден, но он не приватный."
@@ -87,7 +91,8 @@ object GitHubDeveloperBridge {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString("last_command_sha", commandFile.optString("sha")).apply()
         } catch (error: Exception) {
-            throw IOException("Диагностика, " + stage + ": " + (error.message ?: error.javaClass.simpleName), error)
+            val accountHint = if (stage.contains("1/4b")) " (токен действителен; GitHub распознал аккаунт @" + authenticatedLogin + ", но не открыл ему этот репозиторий)" else ""
+            throw IOException("Диагностика, " + stage + accountHint + ": " + (error.message ?: error.javaClass.simpleName), error)
         }
     }
 
