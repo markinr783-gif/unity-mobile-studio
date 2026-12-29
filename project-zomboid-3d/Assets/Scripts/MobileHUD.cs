@@ -23,6 +23,7 @@ namespace LastDays
         private bool menuVisible;
         private bool settingsVisible;
         private bool minimapVisible = true;
+        private bool inventoryVisible;
         private Transform canvasRoot;
 
         public static Vector2 ConsumeLookDelta()
@@ -214,7 +215,8 @@ namespace LastDays
         {
             GUI.depth = 5;
             if (GUI.Button(new Rect(Screen.width - 92f, 174f, 78f, 48f), "НАСТР.")) settingsVisible = !settingsVisible;
-            if (GUI.Button(new Rect(Screen.width - 220f, 174f, 118f, 42f), minimapVisible ? "КАРТА" : "КАРТА")) minimapVisible = !minimapVisible;
+            if (GUI.Button(new Rect(Screen.width - 220f, 174f, 118f, 42f), "КАРТА")) minimapVisible = !minimapVisible;
+            if (GUI.Button(new Rect(Screen.width - 340f, 174f, 108f, 42f), inventoryVisible ? "ЗАКРЫТЬ" : "РЮКЗАК")) inventoryVisible = !inventoryVisible;
             if (minimapVisible && GameBootstrap.Instance != null && GameBootstrap.Instance.Player != null)
             {
                 Rect map = new Rect(Screen.width - 220f, 18f, 200f, 150f);
@@ -227,6 +229,27 @@ namespace LastDays
                 Vector2 radio = WorldToMap(GameBootstrap.Instance.RadioStationPosition, map);
                 GUI.color = new Color(1f, 0.72f, 0.18f, 1f); GUI.DrawTexture(new Rect(radio.x - 4, radio.y - 4, 8, 8), Texture2D.whiteTexture);
                 GUI.color = Color.white; GUI.Label(new Rect(map.x + 8, map.y + 5, map.width - 16, 20), "РИВЕРТОН");
+            }
+            if (inventoryVisible)
+            {
+                SurvivalStats inventory = GameBootstrap.Instance != null ? GameBootstrap.Instance.PlayerStats : null;
+                Rect panel = new Rect(Screen.width * 0.5f - 230f, Screen.height * 0.5f - 190f, 460f, 380f);
+                GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.97f);
+                GUI.DrawTexture(panel, Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                GUIStyle heading = new GUIStyle(GUI.skin.label) { fontSize = 25, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+                GUIStyle row = new GUIStyle(GUI.skin.label) { fontSize = 20, normal = { textColor = new Color(0.82f, 0.88f, 0.84f) } };
+                GUI.Label(new Rect(panel.x + 24f, panel.y + 18f, 410f, 36f), "РЮКЗАК • СНАРЯЖЕНИЕ", heading);
+                if (inventory != null)
+                {
+                    GUI.Label(new Rect(panel.x + 28f, panel.y + 78f, 400f, 30f), "Консервы: " + inventory.FoodItems, row);
+                    GUI.Label(new Rect(panel.x + 28f, panel.y + 118f, 400f, 30f), "Бутылки воды: " + inventory.WaterBottles, row);
+                    GUI.Label(new Rect(panel.x + 28f, panel.y + 158f, 400f, 30f), "Аптечки: " + inventory.Medkits, row);
+                    GUI.Label(new Rect(panel.x + 28f, panel.y + 198f, 400f, 30f), "Коробки патронов: " + inventory.AmmoBoxes, row);
+                    GUI.Label(new Rect(panel.x + 28f, panel.y + 246f, 400f, 28f), "Предметов: " + (inventory.FoodItems + inventory.WaterBottles + inventory.Medkits + inventory.AmmoBoxes), row);
+                }
+                GUI.Label(new Rect(panel.x + 28f, panel.y + 286f, 400f, 46f), "Используй кнопки ЕДА, ВОДА и АПТЕЧКА на экране.", row);
+                if (GUI.Button(new Rect(panel.x + 145f, panel.y + 330f, 170f, 38f), "ЗАКРЫТЬ")) inventoryVisible = false;
             }
             if (settingsVisible)
             {
