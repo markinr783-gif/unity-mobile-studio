@@ -907,14 +907,27 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             val scene = root.optJSONObject("scene") ?: root
             val array = scene.getJSONArray("objects")
             require(array.length() <= MAX_SCENE_OBJECTS) { "Слишком много объектов в проекте" }
-            objects.clear()
+            // Parse into a temporary list. A damaged or oversized file must never
+            // erase the currently open scene or leave it half-imported.
+            val loadedObjects = ArrayList<SceneObject>(array.length())
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
                 fun safeFloat(key: String, default: Float, minimum: Float, maximum: Float): Float {
                     val parsed = item.optDouble(key, default.toDouble()).toFloat()
                     return if (parsed.isFinite()) parsed.coerceIn(minimum, maximum) else default
                 }
-                objects.add(SceneObject(
+                val loadedMesh = item.optJSONArray("mesh")?.let { meshArray ->
+                    // Each editable mesh is a triangle soup: 9 floats per face.
+                    require(meshArray.length() in 9..MAX_MESH_FLOATS && meshArray.length() % 9 == 0) {
+                        "Некорректный размер сетки объекта ${i + 1}"
+                    }
+                    val parsed = FloatArray(meshArray.length()) {
+                        meshArray.optDouble(it, Double.NaN).toFloat()
+                    }
+                    require(parsed.all { it.isFinite() }) { "Некорректные координаты сетки объекта ${i + 1}" }
+                    FloatArray(parsed.size) { parsed[it].coerceIn(-100f, 100f) }
+                }
+                loadedObjects.add(SceneObject(
                     item.optInt("type", 0).coerceIn(0, 3),
                     safeFloat("x", 0f, -100f, 100f),
                     safeFloat("y", 0f, -100f, 100f),
@@ -924,31 +937,22 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     safeFloat("rotX", 0f, -360000f, 360000f) % 360f,
                     safeFloat("rotY", 0f, -360000f, 360000f) % 360f,
                     safeFloat("rotZ", 0f, -360000f, 360000f) % 360f,
-                    item.optJSONArray("mesh")?.let { meshArray ->
-                        // Each editable mesh is a triangle soup: 9 floats per face.
-                        if (meshArray.length() >= 9 && meshArray.length() <= MAX_MESH_FLOATS && meshArray.length() % 9 == 0) {
-                            val parsed = FloatArray(meshArray.length()) {
-                                meshArray.optDouble(it, Double.NaN).toFloat()
-                            }
-                            if (parsed.all { it.isFinite() }) {
-                                FloatArray(parsed.size) { parsed[it].coerceIn(-100f, 100f) }
-                            } else null
-                        } else null
-                    }
+                    loadedMesh
                 ))
             }
-            if (objects.isEmpty()) objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
-            selected = scene.optInt("selected", objects.lastIndex).coerceIn(0, objects.lastIndex)
-        } catch (_: Exception) {
+            if (loadedObjects.isEmpty()) loadedObjects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
+            val loadedSelection = scene.optInt("selected", loadedObjects.lastIndex).coerceIn(0, loadedObjects.lastIndex)
             objects.clear()
-            objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
-            selected = 0
-        } finally {
+            objects.addAll(loadedObjects)
+            selected = loadedSelection
             // Imported scenes invalidate all component indices from the old mesh.
             selectedVertex = -1
             selectedFace = -1
             selectedEdgeA = -1
             selectedEdgeB = -1
+            customMeshBuffers.clear()
+        } catch (_: Exception) {
+            // Keep the previous scene intact when a project cannot be loaded.
         }
     }
 
