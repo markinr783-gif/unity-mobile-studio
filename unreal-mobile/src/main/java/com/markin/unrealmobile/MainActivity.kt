@@ -131,6 +131,28 @@ class MainActivity : Activity() {
         root.addView(pad)
         setContentView(root)
         refresh()
+        handleIncomingBridgeIntent(intent)
+    }
+
+    private fun handleIncomingBridgeIntent(incoming: Intent?) {
+        if (incoming?.action != Intent.ACTION_SEND || incoming.type != "text/plain") return
+        val script = incoming.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return
+        if (!script.startsWith("{")) return
+        try {
+            val message = renderer.executeCommands(script)
+            getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
+                .putString("level", renderer.save()).apply()
+            title.text = "UNREAL MOBILE  /  SHARED AI: $message"
+            Toast.makeText(this, "AI Bridge: $message", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "AI Bridge: " + error.message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onNewIntent(incoming: Intent) {
+        super.onNewIntent(incoming)
+        setIntent(incoming)
+        handleIncomingBridgeIntent(incoming)
     }
 
 
