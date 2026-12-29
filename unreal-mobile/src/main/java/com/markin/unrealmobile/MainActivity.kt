@@ -2220,7 +2220,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     val y = parts[2].toFloatOrNull()
                     val z = parts[3].toFloatOrNull()
                     if (x != null && y != null && z != null &&
-                        x.isFinite() && y.isFinite() && z.isFinite()) {
+                        x.isFinite() && y.isFinite() && z.isFinite() &&
+                        kotlin.math.abs(x) <= 10_000f &&
+                        kotlin.math.abs(y) <= 10_000f &&
+                        kotlin.math.abs(z) <= 10_000f) {
+                        // Keep imported coordinates inside the same safe bounds used by
+                        // save loading; extreme finite values can still overflow centering.
                         vertices.add(floatArrayOf(x, y, z))
                     }
                 }
@@ -2255,9 +2260,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             minY = minOf(minY, v[1]); maxY = maxOf(maxY, v[1])
             minZ = minOf(minZ, v[2]); maxZ = maxOf(maxZ, v[2])
         }
-        val size = maxOf(maxX - minX, maxY - minY, maxZ - minZ).coerceAtLeast(0.001f)
+        val size = maxOf(maxX - minX, maxY - minY, maxZ - minZ)
+        if (!size.isFinite() || size <= 0f) return false
         val targetSize = if (size > 3.0f) 3.2f else 1.15f
         val scale = targetSize / size
+        if (!scale.isFinite()) return false
         val centerX = (minX + maxX) * 0.5f
         val centerZ = (minZ + maxZ) * 0.5f
         val out = ArrayList<Float>(triangles.size * 3)
