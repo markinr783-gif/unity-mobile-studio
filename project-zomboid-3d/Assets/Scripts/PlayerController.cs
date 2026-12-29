@@ -111,7 +111,9 @@ namespace LastDays
                 direction = cameraYaw * new Vector3(input.x, 0f, input.y);
             }
             direction = Vector3.ClampMagnitude(direction, 1f);
-            bool wantsSprint = MobileHUD.SprintHeld && GameBootstrap.Instance.PlayerStats.CanSprint && input.sqrMagnitude > 0.05f;
+            SurvivalStats stats = GameBootstrap.Instance.PlayerStats;
+            bool canSprint = stats != null && stats.CanSprint;
+            bool wantsSprint = MobileHUD.SprintHeld && canSprint && input.sqrMagnitude > 0.05f;
             IsSprinting = wantsSprint;
             float speed = wantsSprint ? runSpeed : walkSpeed;
 
