@@ -94,3 +94,15 @@ The launcher now starts directly in a playable city session on first launch, rat
 ## Bad Thef Auto 0.2.3 — isolated Android package
 
 This build uses the distinct Android application ID `com.markin.badthefauto.city`, allowing it to be installed alongside earlier prototype packages without an update/signature collision.
+
+
+## Bad Thef Auto 0.3.0 — city activity update
+
+- Populated the starter city with civilian pedestrians, street-threat targets and a patrol car.
+- Civilians move slowly around nearby sidewalks.
+- Clearing a nearby threat with **Fire** raises the wanted level (up to five stars).
+- The patrol car follows the player while wanted; close contact drains health and respawns the player when health reaches zero.
+- HUD displays health, wanted level and collectible progress.
+- Health, wanted level, vehicle state and city map are included in local saves.
+
+This remains a compact OpenGL ES prototype; NPC and police behaviour is deliberately lightweight and the city is still a small blockout.
