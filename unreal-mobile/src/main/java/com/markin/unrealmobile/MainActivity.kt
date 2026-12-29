@@ -2084,34 +2084,69 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun load(data: String) {
         try {
+            // Saved projects may contain imported geometry. Bound every untrusted collection
+            // before allocating arrays so a damaged/hand-edited save cannot exhaust phone RAM.
+            require(data.length <= 8_000_000) { "Save file is too large" }
             val root = JSONObject(data)
             val array = root.getJSONArray("actors")
+            require(array.length() <= 4_096) { "Save contains too many objects" }
+
             actors.clear()
             synchronized(meshBuffers) { meshBuffers.clear() }
+            var totalMeshFloats = 0
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
+                val actorX = item.optDouble("x", 0.0)
+                val actorZ = item.optDouble("z", 0.0)
+                // Ignore invalid placements rather than poisoning the complete scene matrix.
+                if (!actorX.isFinite() || !actorZ.isFinite() ||
+                    kotlin.math.abs(actorX) > 10_000.0 || kotlin.math.abs(actorZ) > 10_000.0) {
+                    continue
+                }
+
                 var mesh: FloatArray? = null
                 val meshJson = item.optJSONArray("mesh")
                 if (meshJson != null) {
-                    mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
+                    val meshLength = meshJson.length()
+                    require(meshLength <= 300_000) { "Object mesh is too large" }
+                    require(meshLength % 3 == 0) { "Object mesh has incomplete vertices" }
+                    totalMeshFloats += meshLength
+                    require(totalMeshFloats <= 900_000) { "Saved geometry exceeds memory limit" }
+                    mesh = FloatArray(meshLength) { index ->
+                        val component = meshJson.getDouble(index)
+                        require(component.isFinite() && kotlin.math.abs(component) <= 10_000.0) {
+                            "Object mesh contains invalid coordinates"
+                        }
+                        component.toFloat()
+                    }
                 }
                 actors.add(WorldActor(
                     item.optInt("kind", 1).coerceIn(1, 36),
-                    item.optDouble("x", 0.0).toFloat(),
-                    item.optDouble("z", 0.0).toFloat(),
+                    actorX.toFloat(),
+                    actorZ.toFloat(),
                     mesh,
                     item.optInt("paint", 0).coerceIn(0, 4),
                     item.optInt("style", 0).coerceIn(0, 10)
                 ))
             }
-            if (actors.isEmpty()) resetLevelData()
-            playerX = root.optDouble("playerX", 0.0).toFloat()
-            playerZ = root.optDouble("playerZ", 1.8).toFloat()
-            coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 })
+            if (actors.isEmpty()) {
+                resetLevelData()
+                return
+            }
+
+            val savedPlayerX = root.optDouble("playerX", 0.0)
+            val savedPlayerZ = root.optDouble("playerZ", 1.8)
+            require(savedPlayerX.isFinite() && savedPlayerZ.isFinite() &&
+                kotlin.math.abs(savedPlayerX) <= 1_000.0 && kotlin.math.abs(savedPlayerZ) <= 1_000.0) {
+                "Saved player position is invalid"
+            }
+            playerX = savedPlayerX.toFloat()
+            playerZ = savedPlayerZ.toFloat()
+            coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 }).coerceIn(0, 100_000)
             cityWorld = root.optString("worldMode", "custom") == "city"
             health = root.optInt("health", 100).coerceIn(1, 100)
             wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
-            score = root.optInt("score", 0).coerceAtLeast(0)
+            score = root.optInt("score", 0).coerceIn(0, 1_000_000)
             medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
             sprinting = root.optBoolean("sprinting", false)
             bright = root.optBoolean("bright", true)
@@ -2123,7 +2158,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             ambushResolved = root.optBoolean("ambushResolved", false)
             ambushStartNanos = 0L
             selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
-            cash = root.optInt("cash", 300).coerceAtLeast(0)
+            cash = root.optInt("cash", 300).coerceIn(0, 1_000_000_000)
             magazineAmmo = root.optInt("magazineAmmo", 12).coerceIn(0, 12)
             reserveAmmo = root.optInt("reserveAmmo", 60).coerceIn(0, 240)
             if (cityWorld && root.optInt("storyVersion", 0) < 4) {
@@ -2159,6 +2194,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             drivingVehicle = null
             playing = root.optBoolean("playing", false) && cityWorld
         } catch (_: Exception) {
+            // Fall back to a clean editor scene if the save cannot be safely restored.
             resetLevelData()
         }
     }
