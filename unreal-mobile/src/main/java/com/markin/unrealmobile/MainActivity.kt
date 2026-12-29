@@ -1751,6 +1751,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (station == null || distance(playerX, playerZ, station.x, station.z) > 3.4f) {
             return "DRIVE TO THE GARAGE BAY"
         }
+        if (missionStage == 7) {
+            missionStage = 8
+            cash += 500
+            return "МАСТЕРСКАЯ: проверка завершена. Машина проходила через закрытую сеть перепродаж. / МИССИЯ 3 ЗАВЕРШЕНА / CASH +500"
+        }
         if (cash < 400) return "PAINT COSTS 400"
         cash -= 400
         car.paint = (car.paint + 1) % 5
@@ -1803,7 +1808,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             3 -> "ПОСЛЕ ПОГОНИ — ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nИзбавившись от полиции, Франклин должен вернуться к Ламару и обсудить странности с угнанной машиной.\n\nЗАДАНИЕ: найди Ламара и поговори с ним."
             4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nФранклин должен найти три копии файлов.\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
             5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nВсе носители собраны. Вернись к Ламару, чтобы завершить дело.\n\nЗАДАНИЕ: нажми TALK."
-            else -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин узнаёт, что обычный возврат автомобиля оказался частью опасной истории. ПРОДОЛЖЕНИЕ СЛЕДУЕТ."
+            6 -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин и Ламар выяснили, что автомобиль был связан с чужой сделкой. За работу заплачено, но файлы указывают на автомастерскую.\n\nЗАДАНИЕ: продолжение скоро."
+            7 -> "МИССИЯ 3 — СЛЕДЫ В МАСТЕРСКОЙ\n\nЛамар передал Франклину координаты мастерской. Нужно добраться туда и проверить автомобиль по найденным данным.\n\nЗАДАНИЕ: сядь в машину и доедь до гаража."
+            else -> "МИССИЯ 3 ЗАВЕРШЕНА — НОВЫЙ СЛЕД\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Франклин получил оплату и новую зацепку."
         }
     }
 
@@ -1834,7 +1841,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 3 -> "RETURN TO LAMAR AFTER THE CHASE"
                 4 -> "FIND DATA DRIVES $score/$coinTarget"
                 5 -> "RETURN TO LAMAR"
-                else -> "CHAPTER 1 COMPLETE"
+                6 -> "CHAPTER 1 COMPLETE"
+                7 -> "DRIVE TO THE GARAGE"
+                else -> "MISSION 3 COMPLETE"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "  /  HP " + health +
@@ -2116,9 +2125,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     actors.add(WorldActor(2, -6.0f, 12.2f))
                     return "ЛАМАР: \"Сначала разберёмся, что было в этой тачке. Проверь район — там могли остаться копии файлов.\""
                 }
-                missionStage = 6
+                missionStage = 7
                 cash += 800
-                return "ЛАМАР: \"Неплохо сработано. Теперь мы знаем, что это была не обычная тачка.\" / CASH +800"
+                return "ЛАМАР: \"Неплохо сработано. Эти файлы ведут к мастерской. Проверь там машину — я скину адрес.\" / CASH +800 / НОВАЯ МИССИЯ"
             }
         }
         return "NO STORY CHARACTER CLOSE ENOUGH"
@@ -2286,7 +2295,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
             sprinting = root.optBoolean("sprinting", false)
             bright = root.optBoolean("bright", true)
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 6)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 8)
             prologueComplete = root.optBoolean("prologueComplete", false)
             prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 15)
             chargePlaced = root.optBoolean("chargePlaced", false)
