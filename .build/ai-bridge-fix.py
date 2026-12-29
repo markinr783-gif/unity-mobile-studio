@@ -232,7 +232,7 @@ imports = [
     ("import androidx.compose.material.icons.filled.Add", "import androidx.compose.material.icons.filled.Add\nimport androidx.compose.material.icons.filled.CloudSync"),
     ("import androidx.compose.runtime.*", "import androidx.compose.runtime.*\nimport androidx.compose.runtime.rememberCoroutineScope"),
     ("import androidx.compose.ui.unit.sp", "import androidx.compose.ui.unit.sp\nimport androidx.compose.ui.text.input.PasswordVisualTransformation"),
-    ("import com.unitymobilestudio.engine.SceneObject", "import com.unitymobilestudio.engine.GitHubDeveloperBridge\nimport com.unitymobilestudio.engine.SceneObject"),
+    ("import com.unitymobilestudio.engine.SceneObject", "import com.unitymobilestudio.engine.GitHubDeveloperBridge\nimport com.unitymobilestudio.engine.SceneHistory\nimport com.unitymobilestudio.engine.SceneObject"),
     ("import com.unitymobilestudio.engine.ViewportView", "import com.unitymobilestudio.engine.ViewportView\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.delay\nimport kotlinx.coroutines.isActive\nimport kotlinx.coroutines.launch\nimport kotlinx.coroutines.withContext\nimport org.json.JSONObject")
 ]
 for old, new in imports:
@@ -518,7 +518,7 @@ gradle_path.write_text(gradle)
 print("Applied AI Developer Bridge.")
 
 
-// Undo/Redo history foundation for immutable scene snapshots.
+# Undo/Redo history foundation for immutable scene snapshots.
 history_path = root / "java/com/unitymobilestudio/engine/SceneHistory.kt"
 history_source = r"""
 package com.unitymobilestudio.engine
@@ -571,3 +571,114 @@ class SceneHistory(
 }
 """
 history_path.write_text(history_source)
+
+
+# Connect bounded scene history to the editor UI and all primary scene mutations.
+main = main_path.read_text()
+
+history_anchor = '    val selected = remember(sceneRevision, selectedId) { scene.firstOrNull { it.id == selectedId } }\n'
+history_ui = r'''    val sceneHistory = remember { SceneHistory(100) }
+    var historyRevision by remember { mutableIntStateOf(0) }
+    val canUndo = remember(historyRevision) { sceneHistory.canUndo() }
+    val canRedo = remember(historyRevision) { sceneHistory.canRedo() }
+
+    fun recordUndoPoint() {
+        sceneHistory.checkpoint(scene.toList(), selectedId)
+        historyRevision++
+    }
+
+    fun restoreHistory(snapshot: SceneHistory.Snapshot?) {
+        if (snapshot == null) return
+        scene.clear()
+        scene.addAll(snapshot.objects)
+        selectedId = snapshot.selectedId
+        sceneRevision++
+        historyRevision++
+        status = "История сцены восстановлена"
+    }
+
+    fun undoScene() {
+        restoreHistory(sceneHistory.undo(scene.toList(), selectedId))
+    }
+
+    fun redoScene() {
+        restoreHistory(sceneHistory.redo(scene.toList(), selectedId))
+    }
+'''
+if "val sceneHistory = remember" not in main:
+    if history_anchor not in main:
+        raise SystemExit("SceneHistory insertion anchor missing in MainActivity")
+    main = main.replace(history_anchor, history_anchor + history_ui, 1)
+
+bridge_call = '                onBridge = { showBridgeDialog = true },'
+history_call = '''                onBridge = { showBridgeDialog = true },
+                onUndo = { undoScene() },
+                onRedo = { redoScene() },
+                canUndo = canUndo,
+                canRedo = canRedo,'''
+if "onUndo = { undoScene() }" not in main:
+    if bridge_call not in main:
+        raise SystemExit("TopBar bridge callback anchor missing")
+    main = main.replace(bridge_call, history_call, 1)
+
+old_sig = 'private fun TopBar(playing: Boolean, onBridge: () -> Unit, onSave: () -> Unit, onLoad: () -> Unit, onPlay: () -> Unit) {'
+new_sig = 'private fun TopBar(playing: Boolean, onBridge: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, canUndo: Boolean, canRedo: Boolean, onSave: () -> Unit, onLoad: () -> Unit, onPlay: () -> Unit) {'
+if old_sig in main:
+    main = main.replace(old_sig,new_sig,1)
+elif new_sig not in main:
+    raise SystemExit("TopBar signature did not match the known source")
+load_button = '        IconButton(onClick = onLoad, modifier = Modifier.size(36.dp))'
+buttons = '''        IconButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.size(36.dp)) {
+            Text("↶", fontSize = 22.sp, color = if (canUndo) Color.White else Muted)
+        }
+        IconButton(onClick = onRedo, enabled = canRedo, modifier = Modifier.size(36.dp)) {
+            Text("↷", fontSize = 22.sp, color = if (canRedo) Color.White else Muted)
+        }
+''' + load_button
+if "onClick = onUndo" not in main:
+    if load_button not in main:
+        raise SystemExit("TopBar load button anchor missing")
+    main = main.replace(load_button,buttons,1)
+
+mutations = [
+(
+    '        scene.add(obj); sceneRevision++; selectedId = obj.id; playing = false',
+    '        recordUndoPoint()\n        scene.add(obj); sceneRevision++; selectedId = obj.id; playing = false',
+    "add primitive"
+),
+(
+    '        scene[currentIndex] = updated\n        sceneRevision++',
+    '        recordUndoPoint()\n        scene[currentIndex] = updated\n        sceneRevision++',
+    "transform object"
+),
+(
+    '                            scene.removeAt(index); sceneRevision++; selectedId = scene.firstOrNull { it.type == "Cube" }?.id ?: scene.firstOrNull()?.id.orEmpty()',
+    '                            recordUndoPoint()\n                            scene.removeAt(index); sceneRevision++; selectedId = scene.firstOrNull { it.type == "Cube" }?.id ?: scene.firstOrNull()?.id.orEmpty()',
+    "delete object"
+),
+(
+    '                    scene[index] = updated\n                    sceneRevision++',
+    '                    recordUndoPoint()\n                    scene[index] = updated\n                    sceneRevision++',
+    "AI Bridge transform"
+),
+(
+    '                    val removed = scene.removeAt(index)',
+    '                    recordUndoPoint()\n                    val removed = scene.removeAt(index)',
+    "AI Bridge delete"
+)
+]
+for old,new,label in mutations:
+    if old in main:
+        main = main.replace(old,new,1)
+    elif new not in main:
+        raise SystemExit("Mutation anchor missing: " + label)
+
+load_anchor = 'scene.clear(); scene.addAll(loaded); sceneRevision++; selectedId = scene.firstOrNull()?.id.orEmpty()'
+load_replacement = 'scene.clear(); scene.addAll(loaded); sceneHistory.clear(); historyRevision++; sceneRevision++; selectedId = scene.firstOrNull()?.id.orEmpty()'
+if load_anchor in main:
+    main = main.replace(load_anchor,load_replacement,1)
+elif load_replacement not in main:
+    raise SystemExit("Scene load anchor missing")
+
+main_path.write_text(main)
+print("Integrated Undo/Redo history into the Unity Mobile Studio editor.")
