@@ -22,6 +22,20 @@ The GitHub Actions workflow named **Build Blender and Unreal Android APKs** runs
 These are original Android prototypes built with Kotlin and OpenGL ES 2.0, not official ports of Blender or Unreal Engine. The OBJ pipeline currently transfers basic triangle geometry; advanced materials, textures, rigging, animation timelines, scripting graphs and production game packaging are not included yet.
 
 
+## Bank level workflow
+
+The editor apps now include a starter kit for the **Bad Thef Auto** bank prologue:
+1. In **Blender Mobile**, tap **Bank Props** to generate the lobby blockout: floor, walls, teller counters, glass, vault, benches, ATMs and simple character blockouts.
+2. Tap **Export OBJ** and save the kit.
+3. In **Unreal Mobile**, tap **Import OBJ** and select that file. Large OBJ kits are automatically fitted to the level viewport.
+4. You can also tap **Bank Scene** in Unreal Mobile to build a standalone low-poly bank blockout directly, without transferring a file.
+
+AI Bridge commands:
+- Blender: `{"version":1,"commands":[{"op":"build_bank_props"}]}`
+- Unreal: `{"version":1,"commands":[{"op":"build_bank"}]}`
+
+These are editable blockout assets made from the apps' built-in primitives, not final production-quality character or environment meshes.
+
 ## AI Bridge (copy/paste mode)
 
 Both apps include an **AI Bridge** panel. This first bridge works without an API key:
