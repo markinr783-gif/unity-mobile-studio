@@ -188,6 +188,8 @@ namespace LastDays
             else playerCamera.fieldOfView = 65f;
         }
 
+        public void RefreshAnimationRig() { CacheAnimationRig(); }
+
         private void CacheAnimationRig()
         {
             leftLegPivot = transform.Find("Animated Left Leg");

@@ -24,6 +24,7 @@ namespace LastDays
         private Text medkitLabel;
         private Text cameraModeLabel;
         private bool menuVisible;
+        private bool characterEditorVisible;
         private bool settingsVisible;
         private bool minimapVisible = true;
         private bool inventoryVisible;
@@ -32,6 +33,18 @@ namespace LastDays
         private int graphicsFps = 45;
         private int renderScaleIndex = 0;
         private static readonly float[] RenderScales = { 1f, 0.85f, 0.70f };
+        private Texture2D menuBackground;
+        private string survivorName = "Алекс Морозов";
+        private int skinToneIndex = 1;
+        private int hairStyleIndex;
+        private int hairColorIndex = 1;
+        private int jacketColorIndex;
+        private int pantsColorIndex;
+        private static readonly string[] SkinToneNames = { "СВЕТЛАЯ", "СРЕДНЯЯ", "ТЁМНАЯ", "ОЛИВКОВАЯ" };
+        private static readonly string[] HairStyleNames = { "КОРОТКАЯ", "ДЛИННАЯ", "ШАПКА" };
+        private static readonly string[] HairColorNames = { "ТЁМНЫЙ", "РУСЫЙ", "РЫЖИЙ", "СЕДОЙ" };
+        private static readonly string[] JacketColorNames = { "ОЛИВА", "СИНИЙ", "КОРИЧНЕВЫЙ", "СЕРЫЙ" };
+        private static readonly string[] PantsColorNames = { "ТЁМНЫЕ", "ПЕСОЧНЫЕ", "СЕРЫЕ" };
         private Transform canvasRoot;
 
         public static Vector2 ConsumeLookDelta()
@@ -66,6 +79,8 @@ namespace LastDays
             graphicsShadows = PlayerPrefs.GetInt("LastDays.GraphicsShadows", 1) != 0;
             graphicsFps = PlayerPrefs.GetInt("LastDays.GraphicsFPS", 45);
             renderScaleIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.RenderScale", 0), 0, 2);
+            LoadCharacterProfile();
+            menuBackground = Resources.Load<Texture2D>("LastDays/Menu/menu_background");
             ApplyGraphicsSettings();
             lookDelta = Vector2.zero;
             GameObject canvasObject = new GameObject("Mobile HUD Canvas");
@@ -183,81 +198,311 @@ namespace LastDays
             int previousDepth = GUI.depth;
             GUI.depth = -100;
             if (runtimeUiFont != null) GUI.skin.font = runtimeUiFont;
-
             DrawMenuBackground();
 
-            float scale = Mathf.Clamp(Screen.height / 900f, 0.55f, 1.15f);
-            float panelWidth = Mathf.Min(Screen.width * 0.90f, 760f * scale);
-            float panelHeight = Mathf.Min(Screen.height * 0.82f, 540f * scale);
-            Rect panel = new Rect((Screen.width - panelWidth) * 0.5f,
-                (Screen.height - panelHeight) * 0.5f, panelWidth, panelHeight);
-
-            GUI.color = new Color(0.035f, 0.055f, 0.06f, 0.99f);
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-
-            GUIStyle title = new GUIStyle(GUI.skin.label);
-            title.alignment = TextAnchor.MiddleCenter;
-            title.fontStyle = FontStyle.Bold;
-            title.fontSize = Mathf.Clamp(Mathf.RoundToInt(48f * scale), 24, 52);
-            title.wordWrap = true;
-            title.normal.textColor = new Color(0.96f, 0.97f, 0.93f);
-            title.font = GUI.skin.label.font;
-            title.clipping = TextClipping.Clip;
-
-            GUIStyle subtitle = new GUIStyle(title);
-            subtitle.fontSize = Mathf.Clamp(Mathf.RoundToInt(24f * scale), 15, 27);
-            subtitle.normal.textColor = new Color(0.72f, 0.82f, 0.78f);
-
-            GUIStyle body = new GUIStyle(title);
-            body.fontStyle = FontStyle.Normal;
-            body.fontSize = Mathf.Clamp(Mathf.RoundToInt(21f * scale), 14, 24);
-
-            GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.16f + 3f,
-                panelWidth - 48f, 75f * scale), "ПОСЛЕДНИЕ ДНИ", ShadowStyle(title));
-            GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.16f,
-                panelWidth - 48f, 75f * scale), "ПОСЛЕДНИЕ ДНИ", title);
-            GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.32f,
-                panelWidth - 48f, 42f * scale), "ЭПИДЕМИЯ • РИВЕРТОН", subtitle);
-            GUI.Label(new Rect(panel.x + 35f, panel.y + panelHeight * 0.47f,
-                panelWidth - 70f, 90f * scale),
-                "Собирай припасы. Избегай заражённых.\nНайди источник радиосигнала.", body);
-
-            float buttonWidth = Mathf.Min(panelWidth * 0.68f, 440f * scale);
-            float buttonHeight = Mathf.Max(54f, 76f * scale);
-            Rect buttonRect = new Rect(panel.center.x - buttonWidth * 0.5f,
-                panel.y + panelHeight * 0.70f, buttonWidth, buttonHeight);
-            GUIStyle buttonStyle = new GUIStyle(GUI.skin.button);
-            buttonStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(25f * scale), 16, 28);
-            buttonStyle.fontStyle = FontStyle.Bold;
-            if (GUI.Button(buttonRect, "СЮЖЕТ", buttonStyle)) { StartGame(false); GUI.color = previousColor; GUI.depth = previousDepth; return; }
-            Rect freeRect = new Rect(panel.center.x - buttonWidth * 0.5f, panel.y + panelHeight * 0.81f, buttonWidth, buttonHeight * 0.75f);
-            if (GUI.Button(freeRect, "СВОБОДНЫЙ РЕЖИМ", buttonStyle)) { StartGame(true); GUI.color = previousColor; GUI.depth = previousDepth; return; }
-
-            if (GameBootstrap.Instance != null && GameBootstrap.Instance.IsGameOver)
-            {
-                GUI.color = new Color(0.35f, 0.04f, 0.035f, 0.96f);
-                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-                GUI.color = Color.white;
-                GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.18f,
-                    panelWidth - 48f, 90f * scale), "ТЫ ПОГИБ", title);
-                GUI.Label(new Rect(panel.x + 30f, panel.y + panelHeight * 0.42f,
-                    panelWidth - 60f, 70f * scale), "Ривертон тебя не отпустил...", body);
-                if (GUI.Button(buttonRect, "ПОВТОРИТЬ", buttonStyle))
-                {
-                    Time.timeScale = 1f;
-                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-                }
-            }
-
-            Rect graphicsMenuRect = new Rect(panel.center.x - buttonWidth * 0.5f, panel.y + panelHeight * 0.89f, buttonWidth, buttonHeight * 0.58f);
-            if (GUI.Button(graphicsMenuRect, "НАСТРОЙКИ ГРАФИКИ", buttonStyle)) settingsVisible = !settingsVisible;
-            GUI.Label(new Rect(panel.x + 20f, panel.y + panelHeight * 0.96f,
-                panelWidth - 40f, 25f * scale), "МОБИЛЬНАЯ ВЕРСИЯ", subtitle);
-            if (settingsVisible) DrawGraphicsSettings();
+            if (characterEditorVisible && !showGameOver) DrawCharacterEditor();
+            else DrawMainMenu(showGameOver);
 
             GUI.color = previousColor;
             GUI.depth = previousDepth;
+        }
+
+        private void DrawMainMenu(bool showGameOver)
+        {
+            float scale = Mathf.Clamp(Screen.height / 900f, 0.55f, 1.15f);
+            float panelWidth = Mathf.Min(Screen.width * 0.49f, 520f * scale);
+            float panelHeight = Mathf.Min(Screen.height * 0.76f, 630f * scale);
+            Rect panel = new Rect(Screen.width * 0.035f,
+                Screen.height - panelHeight - Screen.height * 0.055f, panelWidth, panelHeight);
+
+            GUI.color = new Color(0.018f, 0.028f, 0.03f, 0.84f);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = new Color(0.72f, 0.31f, 0.14f, 0.92f);
+            GUI.DrawTexture(new Rect(panel.x, panel.y, 5f * scale, panel.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            GUIStyle title = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontStyle = FontStyle.Bold,
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(43f * scale), 23, 50),
+                wordWrap = true
+            };
+            title.normal.textColor = new Color(0.97f, 0.96f, 0.89f);
+            GUIStyle subtitle = new GUIStyle(title)
+            {
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(18f * scale), 13, 21),
+                fontStyle = FontStyle.Normal
+            };
+            subtitle.normal.textColor = new Color(0.78f, 0.77f, 0.69f);
+            GUIStyle buttonStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(22f * scale), 15, 25),
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft,
+                padding = new RectOffset(22, 12, 4, 4)
+            };
+
+            GUI.Label(new Rect(panel.x + 25f * scale, panel.y + 25f * scale,
+                panel.width - 45f * scale, 65f * scale),
+                showGameOver ? "ТЫ ПОГИБ" : "ПОСЛЕДНИЕ ДНИ", title);
+            GUI.Label(new Rect(panel.x + 27f * scale, panel.y + 88f * scale,
+                panel.width - 48f * scale, 36f * scale),
+                showGameOver ? "РИВЕРТОН НЕ ОТПУСКАЕТ" : "ЭПИДЕМИЯ  •  РИВЕРТОН", subtitle);
+            GUI.Label(new Rect(panel.x + 27f * scale, panel.y + 129f * scale,
+                panel.width - 48f * scale, 50f * scale),
+                "Выживай. Ищи припасы. Не доверяй тишине.", subtitle);
+
+            float buttonHeight = Mathf.Max(44f, 55f * scale);
+            float gap = Mathf.Max(7f, 10f * scale);
+            float buttonWidth = panel.width - 52f * scale;
+            float startY = panel.y + panel.height * 0.36f;
+
+            Rect newRect = new Rect(panel.x + 25f * scale, startY, buttonWidth, buttonHeight);
+            Rect continueRect = new Rect(panel.x + 25f * scale, startY + buttonHeight + gap, buttonWidth, buttonHeight);
+            Rect freeRect = new Rect(panel.x + 25f * scale, startY + 2f * (buttonHeight + gap), buttonWidth, buttonHeight);
+            Rect settingsRect = new Rect(panel.x + 25f * scale, startY + 3f * (buttonHeight + gap), buttonWidth, buttonHeight);
+
+            GUI.color = new Color(0.12f, 0.16f, 0.15f, 0.96f);
+            GUI.DrawTexture(newRect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            if (GUI.Button(newRect, showGameOver ? "НОВАЯ ПОПЫТКА" : "НОВАЯ ИГРА", buttonStyle))
+            {
+                LoadCharacterProfile();
+                characterEditorVisible = true;
+                settingsVisible = false;
+                return;
+            }
+
+            bool hasSave = GameBootstrap.Instance != null && GameBootstrap.Instance.HasSavedGame;
+            bool oldGuiEnabled = GUI.enabled;
+            GUI.enabled = oldGuiEnabled && hasSave;
+            GUI.color = hasSave ? new Color(0.10f, 0.13f, 0.13f, 0.94f) : new Color(0.09f, 0.10f, 0.10f, 0.68f);
+            GUI.DrawTexture(continueRect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            if (GUI.Button(continueRect, hasSave ? "ПРОДОЛЖИТЬ" : "ПРОДОЛЖИТЬ  •  НЕТ СОХРАНЕНИЯ", buttonStyle))
+            {
+                ResumeSavedGame();
+                GUI.enabled = oldGuiEnabled;
+                return;
+            }
+            GUI.enabled = oldGuiEnabled;
+
+            GUI.color = new Color(0.10f, 0.13f, 0.13f, 0.94f);
+            GUI.DrawTexture(freeRect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            if (GUI.Button(freeRect, "ФРИ-РУМ", buttonStyle))
+            {
+                StartGame(true);
+                return;
+            }
+
+            GUI.color = new Color(0.10f, 0.13f, 0.13f, 0.94f);
+            GUI.DrawTexture(settingsRect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            if (GUI.Button(settingsRect, "НАСТРОЙКИ", buttonStyle))
+            {
+                settingsVisible = !settingsVisible;
+                return;
+            }
+
+            GUI.Label(new Rect(panel.x + 26f * scale, panel.y + panel.height - 34f * scale,
+                panel.width - 50f * scale, 22f * scale), "МОБИЛЬНАЯ ВЕРСИЯ  •  0.1", subtitle);
+            if (settingsVisible) DrawGraphicsSettings();
+        }
+
+        private void DrawCharacterEditor()
+        {
+            float scale = Mathf.Clamp(Screen.height / 900f, 0.55f, 1.1f);
+            float width = Mathf.Min(Screen.width * 0.91f, 920f * scale);
+            float height = Mathf.Min(Screen.height * 0.89f, 740f * scale);
+            Rect panel = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+            GUI.color = new Color(0.018f, 0.027f, 0.029f, 0.95f);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            GUIStyle heading = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(32f * scale), 20, 36),
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft
+            };
+            heading.normal.textColor = Color.white;
+            GUIStyle label = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(18f * scale), 13, 21),
+                alignment = TextAnchor.MiddleLeft
+            };
+            label.normal.textColor = new Color(0.84f, 0.87f, 0.82f);
+            GUIStyle field = new GUIStyle(GUI.skin.textField)
+            {
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(20f * scale), 14, 22)
+            };
+            GUIStyle action = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(18f * scale), 13, 20),
+                fontStyle = FontStyle.Bold
+            };
+
+            GUI.Label(new Rect(panel.x + 28f * scale, panel.y + 22f * scale,
+                width - 56f * scale, 48f * scale), "СОЗДАНИЕ ВЫЖИВШЕГО", heading);
+            GUI.Label(new Rect(panel.x + 30f * scale, panel.y + 82f * scale,
+                width * 0.52f, 28f * scale), "ИМЯ ПЕРСОНАЖА", label);
+            GUI.SetNextControlName("LastDaysSurvivorName");
+            survivorName = GUI.TextField(new Rect(panel.x + 30f * scale, panel.y + 113f * scale,
+                width * 0.53f, 43f * scale), survivorName, 22, field);
+
+            float rowX = panel.x + 30f * scale;
+            float rowWidth = width * 0.57f;
+            float rowHeight = 48f * scale;
+            float rowGap = 9f * scale;
+            float rowY = panel.y + 178f * scale;
+            skinToneIndex = DrawChoiceRow(new Rect(rowX, rowY, rowWidth, rowHeight), "ЦВЕТ КОЖИ", SkinToneNames, skinToneIndex, scale, label, action);
+            rowY += rowHeight + rowGap;
+            hairStyleIndex = DrawChoiceRow(new Rect(rowX, rowY, rowWidth, rowHeight), "ПРИЧЁСКА", HairStyleNames, hairStyleIndex, scale, label, action);
+            rowY += rowHeight + rowGap;
+            hairColorIndex = DrawChoiceRow(new Rect(rowX, rowY, rowWidth, rowHeight), "ЦВЕТ ВОЛОС", HairColorNames, hairColorIndex, scale, label, action);
+            rowY += rowHeight + rowGap;
+            jacketColorIndex = DrawChoiceRow(new Rect(rowX, rowY, rowWidth, rowHeight), "КУРТКА", JacketColorNames, jacketColorIndex, scale, label, action);
+            rowY += rowHeight + rowGap;
+            pantsColorIndex = DrawChoiceRow(new Rect(rowX, rowY, rowWidth, rowHeight), "БРЮКИ", PantsColorNames, pantsColorIndex, scale, label, action);
+
+            DrawCharacterPreview(new Rect(panel.x + width * 0.67f, panel.y + height * 0.22f,
+                width * 0.27f, height * 0.56f), scale, label);
+            GUI.Label(new Rect(panel.x + 30f * scale, panel.y + height - 93f * scale,
+                width - 60f * scale, 26f * scale), "Внешность сохранится и будет применена к игровому персонажу.", label);
+
+            float backWidth = width * 0.26f;
+            float startWidth = width * 0.37f;
+            float buttonY = panel.y + height - 58f * scale;
+            if (GUI.Button(new Rect(panel.x + 28f * scale, buttonY, backWidth, 42f * scale), "НАЗАД", action))
+            {
+                characterEditorVisible = false;
+                return;
+            }
+            if (GUI.Button(new Rect(panel.x + width - startWidth - 28f * scale, buttonY,
+                startWidth, 42f * scale), "НАЧАТЬ ВЫЖИВАНИЕ", action))
+            {
+                SaveCharacterProfile();
+                characterEditorVisible = false;
+                StartGame(false);
+                return;
+            }
+        }
+
+        private int DrawChoiceRow(Rect area, string caption, string[] options, int selected, float scale, GUIStyle label, GUIStyle button)
+        {
+            GUI.Label(new Rect(area.x, area.y, area.width * 0.38f, area.height), caption, label);
+            float arrowWidth = Mathf.Max(32f, 42f * scale);
+            Rect left = new Rect(area.x + area.width * 0.39f, area.y + 2f * scale, arrowWidth, area.height - 4f * scale);
+            Rect right = new Rect(area.x + area.width - arrowWidth, left.y, arrowWidth, left.height);
+            float valueX = left.xMax + 5f * scale;
+            float valueWidth = Mathf.Max(55f, right.x - valueX - 5f * scale);
+            if (GUI.Button(left, "‹", button)) selected = (selected - 1 + options.Length) % options.Length;
+            GUI.Label(new Rect(valueX, area.y, valueWidth, area.height), options[selected], label);
+            if (GUI.Button(right, "›", button)) selected = (selected + 1) % options.Length;
+            return selected;
+        }
+
+        private void DrawCharacterPreview(Rect area, float scale, GUIStyle label)
+        {
+            GUI.color = new Color(0.06f, 0.08f, 0.075f, 0.95f);
+            GUI.DrawTexture(area, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUI.Label(new Rect(area.x + 8f * scale, area.y + 8f * scale,
+                area.width - 16f * scale, 28f * scale), "ПРЕДПРОСМОТР", label);
+
+            float cx = area.center.x;
+            float top = area.y + area.height * 0.17f;
+            Color[] skin = {
+                new Color(0.78f, 0.62f, 0.50f), new Color(0.56f, 0.43f, 0.34f),
+                new Color(0.35f, 0.25f, 0.20f), new Color(0.48f, 0.43f, 0.32f)
+            };
+            Color[] hair = {
+                new Color(0.10f, 0.08f, 0.07f), new Color(0.39f, 0.27f, 0.16f),
+                new Color(0.49f, 0.22f, 0.10f), new Color(0.53f, 0.53f, 0.48f)
+            };
+            Color[] jackets = {
+                new Color(0.28f, 0.34f, 0.20f), new Color(0.15f, 0.25f, 0.34f),
+                new Color(0.36f, 0.22f, 0.15f), new Color(0.35f, 0.37f, 0.35f)
+            };
+            Color[] pants = {
+                new Color(0.12f, 0.15f, 0.16f), new Color(0.43f, 0.36f, 0.25f),
+                new Color(0.29f, 0.30f, 0.30f)
+            };
+            GUI.color = hair[hairColorIndex];
+            GUI.DrawTexture(new Rect(cx - 36f * scale, top, 72f * scale, 27f * scale), Texture2D.whiteTexture);
+            GUI.color = skin[skinToneIndex];
+            GUI.DrawTexture(new Rect(cx - 31f * scale, top + 18f * scale, 62f * scale, 70f * scale), Texture2D.whiteTexture);
+            GUI.color = jackets[jacketColorIndex];
+            GUI.DrawTexture(new Rect(cx - 74f * scale, top + 90f * scale, 148f * scale, 124f * scale), Texture2D.whiteTexture);
+            GUI.color = pants[pantsColorIndex];
+            GUI.DrawTexture(new Rect(cx - 65f * scale, top + 214f * scale, 57f * scale, 125f * scale), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx + 8f * scale, top + 214f * scale, 57f * scale, 125f * scale), Texture2D.whiteTexture);
+            GUI.color = new Color(0.14f, 0.13f, 0.11f, 1f);
+            GUI.DrawTexture(new Rect(cx - 76f * scale, top + 330f * scale, 68f * scale, 22f * scale), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx + 8f * scale, top + 330f * scale, 68f * scale, 22f * scale), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+
+        private void LoadCharacterProfile()
+        {
+            survivorName = PlayerPrefs.GetString("LastDays.CharacterName", "Алекс Морозов");
+            skinToneIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SkinTone", 1), 0, SkinToneNames.Length - 1);
+            hairStyleIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.HairStyle", 0), 0, HairStyleNames.Length - 1);
+            hairColorIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.HairColor", 1), 0, HairColorNames.Length - 1);
+            jacketColorIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.JacketColor", 0), 0, JacketColorNames.Length - 1);
+            pantsColorIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.PantsColor", 0), 0, PantsColorNames.Length - 1);
+        }
+
+        private void SaveCharacterProfile()
+        {
+            survivorName = string.IsNullOrWhiteSpace(survivorName) ? "Алекс Морозов" : survivorName.Trim();
+            PlayerPrefs.SetString("LastDays.CharacterName", survivorName);
+            PlayerPrefs.SetInt("LastDays.SkinTone", skinToneIndex);
+            PlayerPrefs.SetInt("LastDays.HairStyle", hairStyleIndex);
+            PlayerPrefs.SetInt("LastDays.HairColor", hairColorIndex);
+            PlayerPrefs.SetInt("LastDays.JacketColor", jacketColorIndex);
+            PlayerPrefs.SetInt("LastDays.PantsColor", pantsColorIndex);
+            PlayerPrefs.Save();
+        }
+
+        private void ResumeSavedGame()
+        {
+            if (GameBootstrap.Instance == null || !GameBootstrap.Instance.LoadSavedGame())
+            {
+                SetMessage("СОХРАНЕНИЕ НЕ НАЙДЕНО");
+                return;
+            }
+            menuVisible = false;
+            characterEditorVisible = false;
+            settingsVisible = false;
+            Time.timeScale = 1f;
+            ResetTouchInput();
+            SetMessage("СОХРАНЕНИЕ ЗАГРУЖЕНО");
+            SetSubtitle("", 0f);
+        }
+
+        private void DrawMenuBackground()
+        {
+            Rect fullScreen = new Rect(0, 0, Screen.width, Screen.height);
+            if (menuBackground != null)
+            {
+                GUI.color = Color.white;
+                GUI.DrawTexture(fullScreen, menuBackground, ScaleMode.ScaleAndCrop, true);
+                GUI.color = new Color(0.015f, 0.02f, 0.025f, 0.22f);
+                GUI.DrawTexture(fullScreen, Texture2D.whiteTexture);
+            }
+            else
+            {
+                GUI.color = new Color(0.018f, 0.028f, 0.035f, 1f);
+                GUI.DrawTexture(fullScreen, Texture2D.whiteTexture);
+                GUI.color = new Color(0.12f, 0.17f, 0.17f, 0.55f);
+                GUI.DrawTexture(new Rect(0, Screen.height * 0.52f, Screen.width, Screen.height * 0.48f), Texture2D.whiteTexture);
+            }
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width * 0.62f, Screen.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
         }
 
         private void DrawGameplayOverlay()
@@ -444,11 +689,14 @@ namespace LastDays
 
         private void StartGame(bool freeRoam)
         {
+            SaveCharacterProfile();
+            GameBootstrap.Instance?.ApplyCharacterAppearance();
+            GameBootstrap.Instance?.StartNewGame(freeRoam);
             ResetTouchInput();
             menuVisible = false;
+            characterEditorVisible = false;
+            settingsVisible = false;
             Time.timeScale = 1f;
-            if (freeRoam) GameBootstrap.Instance?.EnableFreeRoam();
-            else GameBootstrap.Instance?.BeginStoryMode();
             SetMessage(freeRoam ? "СВОБОДНЫЙ РЕЖИМ\nИсследуй Ривертон и выживай." : "РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
             if (freeRoam) SetSubtitle("", 0f);
             else SetSubtitle("АЛЕКС: Ривертон молчит уже сутки. Нужно найти припасы и понять, кто ещё выжил.", 6f);

@@ -40,6 +40,33 @@ namespace LastDays
             }
         }
 
+        public void ResetForNewGame()
+        {
+            Health = 100f;
+            Hunger = 100f;
+            Thirst = 100f;
+            Stamina = 100f;
+            FoodItems = 0;
+            WaterBottles = 0;
+            Medkits = 0;
+            AmmoBoxes = 0;
+            staminaRecoveryAt = 0f;
+        }
+
+        public void Restore(float health, float hunger, float thirst, float stamina,
+            int food, int water, int medkits, int ammo)
+        {
+            Health = Mathf.Clamp(health, 0f, 100f);
+            Hunger = Mathf.Clamp(hunger, 0f, 100f);
+            Thirst = Mathf.Clamp(thirst, 0f, 100f);
+            Stamina = Mathf.Clamp(stamina, 0f, 100f);
+            FoodItems = Mathf.Clamp(food, 0, 99);
+            WaterBottles = Mathf.Clamp(water, 0, 99);
+            Medkits = Mathf.Clamp(medkits, 0, 99);
+            AmmoBoxes = Mathf.Clamp(ammo, 0, 99);
+            staminaRecoveryAt = Time.time;
+        }
+
         public void AddFoodItem() => FoodItems = Mathf.Min(99, FoodItems + 1);
         public void AddWaterItem() => WaterBottles = Mathf.Min(99, WaterBottles + 1);
         public void AddMedkitItem() => Medkits = Mathf.Min(99, Medkits + 1);

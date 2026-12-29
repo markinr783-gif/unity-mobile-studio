@@ -19,7 +19,12 @@ namespace LastDays
         private bool radioReached;
         private bool hasFood;
         private bool hasWater;
+        private bool importedPlayerModel;
+        private bool sessionStarted;
+        private float saveTimer;
         private Transform worldRoot;
+
+        public bool HasSavedGame => PlayerPrefs.GetInt("LastDays.SaveVersion", 0) > 0;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoStart()
@@ -55,6 +60,13 @@ namespace LastDays
             Debug.Log("[LastDays] World initialization completed.");
         }
 
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveGame();
+        }
+
+        private void OnApplicationQuit() { SaveGame(); }
+
         private void OnDestroy()
         {
             if (Instance == this)
@@ -69,6 +81,11 @@ namespace LastDays
 
         private void Update()
         {
+            if (Time.timeScale > 0f && sessionStarted)
+            {
+                saveTimer += Time.deltaTime;
+                if (saveTimer >= 20f) { saveTimer = 0f; SaveGame(); }
+            }
             if (PlayerStats == null || IsGameOver) return;
             if (PlayerStats.Health <= 0f)
             {
@@ -229,8 +246,8 @@ namespace LastDays
             CharacterController cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f; cc.radius = 0.34f; cc.center = Vector3.zero;
             player.GetComponent<Renderer>().enabled = false;
-            if (!TryAttachCharacterAsset(player.transform, "LastDays/Characters/Survivor"))
-                BuildSurvivorVisual(player.transform);
+            importedPlayerModel = TryAttachCharacterAsset(player.transform, "LastDays/Characters/Survivor");
+            if (!importedPlayerModel) BuildSurvivorVisual(player.transform);
             Player = player.AddComponent<PlayerController>();
             PlayerStats = player.AddComponent<SurvivalStats>();
         }
@@ -291,12 +308,45 @@ namespace LastDays
 
         private void BuildSurvivorVisual(Transform root)
         {
-            Material jacket = Mat(new Color(0.16f, 0.22f, 0.25f));
-            Material pants = Mat(new Color(0.12f, 0.15f, 0.16f));
-            Material skin = Mat(new Color(0.56f, 0.43f, 0.34f));
+            Color[] jacketTones = {
+                new Color(0.28f, 0.34f, 0.20f), new Color(0.15f, 0.25f, 0.34f),
+                new Color(0.36f, 0.22f, 0.15f), new Color(0.35f, 0.37f, 0.35f)
+            };
+            Color[] pantsTones = {
+                new Color(0.12f, 0.15f, 0.16f), new Color(0.43f, 0.36f, 0.25f),
+                new Color(0.29f, 0.30f, 0.30f)
+            };
+            Color[] skinTones = {
+                new Color(0.78f, 0.62f, 0.50f), new Color(0.56f, 0.43f, 0.34f),
+                new Color(0.35f, 0.25f, 0.20f), new Color(0.48f, 0.43f, 0.32f)
+            };
+            Color[] hairTones = {
+                new Color(0.10f, 0.08f, 0.07f), new Color(0.39f, 0.27f, 0.16f),
+                new Color(0.49f, 0.22f, 0.10f), new Color(0.53f, 0.53f, 0.48f)
+            };
+            int jacketIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.JacketColor", 0), 0, jacketTones.Length - 1);
+            int pantsIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.PantsColor", 0), 0, pantsTones.Length - 1);
+            int skinIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SkinTone", 1), 0, skinTones.Length - 1);
+            int hairIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.HairColor", 1), 0, hairTones.Length - 1);
+            int hairStyle = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.HairStyle", 0), 0, 2);
+
+            Material jacket = Mat(jacketTones[jacketIndex]);
+            Material pants = Mat(pantsTones[pantsIndex]);
+            Material skin = Mat(skinTones[skinIndex]);
+            Material hair = Mat(hairTones[hairIndex]);
             Material pack = Mat(new Color(0.20f, 0.19f, 0.15f));
             CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor jacket", new Vector3(0f, 0.05f, 0f), new Vector3(0.78f, 0.92f, 0.42f), jacket);
             CreateCharacterPart(root, PrimitiveType.Sphere, "Survivor head", new Vector3(0f, 0.83f, 0.02f), new Vector3(0.38f, 0.42f, 0.36f), skin);
+            CreateCharacterPart(root, PrimitiveType.Sphere, "Survivor hair", new Vector3(0f, 1.02f, 0.015f), new Vector3(0.39f, 0.16f, 0.37f), hair);
+            if (hairStyle == 1)
+            {
+                CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor long hair", new Vector3(0f, 0.82f, -0.16f), new Vector3(0.35f, 0.34f, 0.25f), hair);
+            }
+            else if (hairStyle == 2)
+            {
+                CreateCharacterPart(root, PrimitiveType.Cylinder, "Survivor cap", new Vector3(0f, 1.08f, 0.02f), new Vector3(0.42f, 0.075f, 0.39f), hair);
+                CreateCharacterPart(root, PrimitiveType.Cube, "Survivor cap brim", new Vector3(0f, 1.035f, 0.20f), new Vector3(0.38f, 0.035f, 0.18f), hair);
+            }
             CreateCharacterPart(root, PrimitiveType.Cube, "Survivor backpack", new Vector3(0f, 0.12f, -0.29f), new Vector3(0.48f, 0.62f, 0.22f), pack);
 
             for (int side = -1; side <= 1; side += 2)
@@ -313,6 +363,103 @@ namespace LastDays
                 CreateCharacterPart(legPivot.transform, PrimitiveType.Capsule, "Survivor leg", new Vector3(0f, -0.31f, 0f), new Vector3(0.25f, 0.66f, 0.27f), pants);
                 CreateCharacterPart(legPivot.transform, PrimitiveType.Cube, "Survivor boot", new Vector3(0f, -0.62f, 0.08f), new Vector3(0.29f, 0.16f, 0.42f), pack);
             }
+        }
+
+        public void ApplyCharacterAppearance()
+        {
+            if (Player == null || importedPlayerModel) return;
+            for (int i = Player.transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = Player.transform.GetChild(i);
+                Destroy(child.gameObject);
+            }
+            BuildSurvivorVisual(Player.transform);
+            Player.name = PlayerPrefs.GetString("LastDays.CharacterName", "Алекс Морозов") + " • Выживший";
+            Player.RefreshAnimationRig();
+        }
+
+        public void StartNewGame(bool freeRoam)
+        {
+            IsGameOver = false;
+            radioReached = false;
+            hasFood = false;
+            hasWater = false;
+            supplies = 0;
+            kills = 0;
+            sessionStarted = true;
+            CurrentObjective = "Найдите консервы и воду (0/2).";
+            if (Player != null)
+            {
+                Player.transform.position = new Vector3(0f, 1f, -1.5f);
+                Player.transform.rotation = Quaternion.identity;
+            }
+            PlayerStats?.ResetForNewGame();
+            if (freeRoam) EnableFreeRoam();
+            else BeginStoryMode();
+            SaveGame();
+        }
+
+        public void SaveGame()
+        {
+            if (!sessionStarted || Player == null || PlayerStats == null || PlayerStats.Health <= 0f) return;
+            Vector3 p = Player.transform.position;
+            PlayerPrefs.SetInt("LastDays.SaveVersion", 1);
+            PlayerPrefs.SetFloat("LastDays.SaveX", p.x);
+            PlayerPrefs.SetFloat("LastDays.SaveY", p.y);
+            PlayerPrefs.SetFloat("LastDays.SaveZ", p.z);
+            PlayerPrefs.SetFloat("LastDays.SaveYaw", Player.transform.eulerAngles.y);
+            PlayerPrefs.SetFloat("LastDays.SaveHealth", PlayerStats.Health);
+            PlayerPrefs.SetFloat("LastDays.SaveHunger", PlayerStats.Hunger);
+            PlayerPrefs.SetFloat("LastDays.SaveThirst", PlayerStats.Thirst);
+            PlayerPrefs.SetFloat("LastDays.SaveStamina", PlayerStats.Stamina);
+            PlayerPrefs.SetInt("LastDays.SaveFood", PlayerStats.FoodItems);
+            PlayerPrefs.SetInt("LastDays.SaveWater", PlayerStats.WaterBottles);
+            PlayerPrefs.SetInt("LastDays.SaveMedkits", PlayerStats.Medkits);
+            PlayerPrefs.SetInt("LastDays.SaveAmmo", PlayerStats.AmmoBoxes);
+            PlayerPrefs.SetInt("LastDays.SaveKills", kills);
+            PlayerPrefs.SetInt("LastDays.SaveHasFood", hasFood ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveHasWater", hasWater ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRadioReached", radioReached ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
+            PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
+            PlayerPrefs.Save();
+        }
+
+        public bool LoadSavedGame()
+        {
+            if (!HasSavedGame || Player == null || PlayerStats == null) return false;
+            Player.transform.position = new Vector3(
+                PlayerPrefs.GetFloat("LastDays.SaveX", 0f),
+                PlayerPrefs.GetFloat("LastDays.SaveY", 1f),
+                PlayerPrefs.GetFloat("LastDays.SaveZ", -1.5f));
+            Player.transform.rotation = Quaternion.Euler(0f, PlayerPrefs.GetFloat("LastDays.SaveYaw", 0f), 0f);
+            PlayerStats.Restore(
+                PlayerPrefs.GetFloat("LastDays.SaveHealth", 100f),
+                PlayerPrefs.GetFloat("LastDays.SaveHunger", 100f),
+                PlayerPrefs.GetFloat("LastDays.SaveThirst", 100f),
+                PlayerPrefs.GetFloat("LastDays.SaveStamina", 100f),
+                PlayerPrefs.GetInt("LastDays.SaveFood", 0),
+                PlayerPrefs.GetInt("LastDays.SaveWater", 0),
+                PlayerPrefs.GetInt("LastDays.SaveMedkits", 0),
+                PlayerPrefs.GetInt("LastDays.SaveAmmo", 0));
+            kills = PlayerPrefs.GetInt("LastDays.SaveKills", 0);
+            hasFood = PlayerPrefs.GetInt("LastDays.SaveHasFood", 0) != 0;
+            hasWater = PlayerPrefs.GetInt("LastDays.SaveHasWater", 0) != 0;
+            radioReached = PlayerPrefs.GetInt("LastDays.SaveRadioReached", 0) != 0;
+            IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
+            IsGameOver = false;
+            sessionStarted = true;
+            CurrentObjective = PlayerPrefs.GetString("LastDays.SaveObjective", IsFreeRoam
+                ? "СВОБОДНЫЙ РЕЖИМ • Исследуй Ривертон, собирай припасы и выживай."
+                : "Найдите консервы и воду (0/2).");
+            if (worldRoot != null) worldRoot.gameObject.SetActive(true);
+            Player.gameObject.SetActive(true);
+            Player.ActivateGameplay();
+            Camera activeCamera = Camera.main;
+            if (activeCamera == null) activeCamera = FindObjectOfType<Camera>();
+            if (activeCamera != null) activeCamera.enabled = true;
+            saveTimer = 0f;
+            return true;
         }
 
         private void BuildInfectedVisual(Transform root, Color tone, int variation)
