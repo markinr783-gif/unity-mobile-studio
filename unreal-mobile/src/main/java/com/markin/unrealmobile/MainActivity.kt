@@ -845,6 +845,26 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bankSphere(0.68f, 0.99f, 0f, 0.16f, 0.10f, 0.16f)))
     }
 
+    private fun addStreetBench(x: Float, z: Float) {
+        val bench = mergeCityMeshes(
+            bankBox(0f, -0.22f, 0f, 0.72f, 0.075f, 0.24f),
+            bankBox(0f, 0.04f, -0.095f, 0.72f, 0.24f, 0.075f),
+            bankBox(-0.27f, -0.40f, 0f, 0.055f, 0.30f, 0.055f),
+            bankBox(0.27f, -0.40f, 0f, 0.055f, 0.30f, 0.055f)
+        )
+        actors.add(WorldActor(17, x, z, bench))
+    }
+
+    private fun addStreetPlanter(x: Float, z: Float) {
+        val planter = mergeCityMeshes(
+            bankBox(0f, -0.42f, 0f, 0.52f, 0.20f, 0.52f),
+            bankBox(0f, -0.29f, 0f, 0.56f, 0.045f, 0.56f)
+        )
+        actors.add(WorldActor(21, x, z, planter))
+        actors.add(WorldActor(20, x, z,
+            bankSphere(0f, 0.02f, 0f, 0.30f, 0.34f, 0.30f)))
+    }
+
     @Synchronized
     fun buildNorthYanktonPrologue() {
         cityWorld = true
@@ -1059,6 +1079,16 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             Pair(-3.55f, 3.55f), Pair(3.55f, 3.55f)
         )) {
             addStreetLamp(lampX, lampZ)
+        }
+
+        // Street furniture makes sidewalks feel inhabited without narrowing the roads.
+        addStreetBench(-10.9f, -4.8f)
+        addStreetBench(10.9f, 4.8f)
+        for ((planterX, planterZ) in listOf(
+            Pair(-10.9f, 4.8f), Pair(10.9f, -4.8f),
+            Pair(-4.8f, -10.9f), Pair(4.8f, 10.9f)
+        )) {
+            addStreetPlanter(planterX, planterZ)
         }
 
         addCityCar(-0.88f, -4.2f)
