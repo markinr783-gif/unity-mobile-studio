@@ -54,12 +54,24 @@ namespace LastDays
             Debug.Log("[LastDays] World initialization completed.");
         }
 
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            Time.timeScale = 1f;
+            foreach (Material material in materialCache.Values)
+                if (material != null) Destroy(material);
+            materialCache.Clear();
+        }
+
         private void Update()
         {
             if (PlayerStats == null || IsGameOver) return;
             if (PlayerStats.Health <= 0f)
             {
                 IsGameOver = true;
+                Time.timeScale = 0f;
+                MobileHUD.SetMove(Vector2.zero);
+                MobileHUD.SetSprint(false);
                 hud?.SetMessage("ТЫ ПОГИБ\nРивертон тебя не отпустил...");
                 CurrentObjective = "КОНЕЦ ИГРЫ • Перезапусти сцену, чтобы попробовать снова.";
             }
@@ -171,6 +183,9 @@ namespace LastDays
             item.transform.position = position;
             item.transform.localScale = Vector3.one * 0.55f;
             item.GetComponent<Collider>().isTrigger = true;
+            Rigidbody pickupBody = item.AddComponent<Rigidbody>();
+            pickupBody.isKinematic = true;
+            pickupBody.useGravity = false;
             item.GetComponent<Renderer>().material = Mat(color);
             item.AddComponent<WorldPickup>().Type = type;
         }
@@ -186,6 +201,9 @@ namespace LastDays
             zone.transform.position = RadioStationPosition;
             SphereCollider trigger = zone.AddComponent<SphereCollider>();
             trigger.isTrigger = true; trigger.radius = 4f;
+            Rigidbody zoneBody = zone.AddComponent<Rigidbody>();
+            zoneBody.isKinematic = true;
+            zoneBody.useGravity = false;
             zone.AddComponent<RadioStationTrigger>();
         }
 
