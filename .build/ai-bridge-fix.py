@@ -516,3 +516,58 @@ gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.7.1"')
 gradle_path.write_text(gradle)
 
 print("Applied AI Developer Bridge.")
+
+
+// Undo/Redo history foundation for immutable scene snapshots.
+history_path = root / "java/com/unitymobilestudio/engine/SceneHistory.kt"
+history_source = r"""
+package com.unitymobilestudio.engine
+
+/**
+ * Bounded undo/redo history for editor scene snapshots.
+ * Call checkpoint() immediately before a user-visible scene mutation.
+ */
+class SceneHistory(
+    private val capacity: Int = 100
+) {
+    data class Snapshot(
+        val objects: List<SceneObject>,
+        val selectedId: String
+    )
+
+    private val undoStack = ArrayDeque<Snapshot>()
+    private val redoStack = ArrayDeque<Snapshot>()
+
+    init {
+        require(capacity > 0) { "History capacity must be positive" }
+    }
+
+    fun checkpoint(objects: List<SceneObject>, selectedId: String) {
+        undoStack.addLast(Snapshot(objects.toList(), selectedId))
+        while (undoStack.size > capacity) undoStack.removeFirst()
+        redoStack.clear()
+    }
+
+    fun undo(currentObjects: List<SceneObject>, currentSelectedId: String): Snapshot? {
+        if (undoStack.isEmpty()) return null
+        redoStack.addLast(Snapshot(currentObjects.toList(), currentSelectedId))
+        return undoStack.removeLast()
+    }
+
+    fun redo(currentObjects: List<SceneObject>, currentSelectedId: String): Snapshot? {
+        if (redoStack.isEmpty()) return null
+        undoStack.addLast(Snapshot(currentObjects.toList(), currentSelectedId))
+        while (undoStack.size > capacity) undoStack.removeFirst()
+        return redoStack.removeLast()
+    }
+
+    fun canUndo(): Boolean = undoStack.isNotEmpty()
+    fun canRedo(): Boolean = redoStack.isNotEmpty()
+
+    fun clear() {
+        undoStack.clear()
+        redoStack.clear()
+    }
+}
+"""
+history_path.write_text(history_source)
