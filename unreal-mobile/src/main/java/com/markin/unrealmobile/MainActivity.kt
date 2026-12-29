@@ -1159,7 +1159,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!prologueComplete) {
             return when (prologueStage) {
                 0 -> "ПРОЛОГ — ОГРАБЛЕНИЕ БАНКА\n\nМайкл управляет заложниками. Брэд помогает ему держать банк под контролем. Тревор готовится установить заряд.\n\nЗАДАНИЕ: подойди к Брэду и нажми TALK."
-                1 -> if (chargePlaced) "ПРОЛОГ — ТЕЛЕФОН МАЙКЛА\n\nТревор самостоятельно подошёл к хранилищу и установил заряд. Игрок всё это время управляет Майклом.\n\nЗАДАНИЕ: нажми PHONE / DETONATE, чтобы позвонить и взорвать дверь." else "ПРОЛОГ — ТРЕВОР СТАВИТ ЗАРЯД\n\nТревор самостоятельно идёт к двери хранилища. Не переключайся на него — продолжай управлять Майклом.\n\nЗАДАНИЕ: дождись установки заряда."
+                1 -> if (chargePlaced && !trevorReturning) "ПРОЛОГ — ТЕЛЕФОН МАЙКЛА\n\nТревор самостоятельно подошёл к хранилищу и установил заряд. Игрок всё это время управляет Майклом.\n\nЗАДАНИЕ: нажми PHONE / DETONATE, чтобы позвонить и взорвать дверь." else "ПРОЛОГ — ТРЕВОР СТАВИТ ЗАРЯД\n\nТревор самостоятельно идёт к двери хранилища. Не переключайся на него — продолжай управлять Майклом.\n\nЗАДАНИЕ: дождись установки заряда."
                 2 -> "ПРОЛОГ — ТЕЛЕФОН МАЙКЛА\n\nОткрой телефон и выбери Detonate."
                 3 -> "ПРОЛОГ — ЗАБРАТЬ ДЕНЬГИ\n\nВзрыв открыл хранилище. Забери три сумки с деньгами, пока полиция не перекрыла выход.\n\nЗАДАНИЕ: собери сумки $score/$coinTarget."
                 4 -> "ПРОЛОГ — ОХРАННИК ХВАТАЕТ МАЙКЛА\\n\\nКогда команда забирает деньги, охранник хватает Майкла и срывает с него маску. Управление переходит к Тревору.\\n\\nЗАДАНИЕ: устрани охранника кнопкой FIRE и освободи Майкла."
@@ -1186,7 +1186,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         return if (playing) {
             val mission = if (!cityWorld) "COINS $score/$coinTarget" else if (!prologueComplete) when (prologueStage) {
                 0 -> "PROLOGUE: CONTROL THE HOSTAGES"
-                1 -> if (chargePlaced) "PROLOGUE: MICHAEL — PHONE / DETONATE" else "PROLOGUE: TREVOR PLANTS THE CHARGE"
+                1 -> if (chargePlaced && !trevorReturning) "PROLOGUE: MICHAEL — PHONE / DETONATE" else if (trevorReturning) "PROLOGUE: TREVOR RETURNS TO CREW" else "PROLOGUE: TREVOR PLANTS THE CHARGE"
                 2 -> "PROLOGUE: DETONATE THE VAULT"
                 3 -> "PROLOGUE: COLLECT CASH $score/$coinTarget"
                 4 -> "PROLOGUE: FREE MICHAEL"
@@ -1327,7 +1327,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         return "БРЭД: \"Заложники под контролем.\" / МАЙКЛ: \"Тревор, ставь заряд.\" / Тревор самостоятельно идёт к хранилищу."
                     }
                 }
-                1 -> return if (chargePlaced) "ЗАРЯД ГОТОВ — НАЖМИ PHONE / DETONATE НА ТЕЛЕФОНЕ МАЙКЛА" else "ТРЕВОР СТАВИТ ЗАРЯД — ПРОДОЛЖАЙ УПРАВЛЯТЬ МАЙКЛОМ"
+                1 -> return if (chargePlaced && !trevorReturning) "ТРЕВОР ВЕРНУЛСЯ — НАЖМИ PHONE / DETONATE НА ТЕЛЕФОНЕ МАЙКЛА" else if (chargePlaced) "ТРЕВОР ВОЗВРАЩАЕТСЯ К КОМАНДЕ — ПОДОЖДИ" else "ТРЕВОР СТАВИТ ЗАРЯД — ПРОДОЛЖАЙ УПРАВЛЯТЬ МАЙКЛОМ"
                 4 -> {
                     val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
                     if (!actors.any { it.kind == 3 } && michael != null &&
