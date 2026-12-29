@@ -1304,8 +1304,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     actor !== vehicle && (
                         (actor.kind == 1 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.68f) ||
                         (actor.kind == 17 && distance(candidate.first, candidate.second, actor.x, actor.z) < 1.45f) ||
-                        (actor.kind == 19 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.95f) ||
-                        (actor.kind == 21 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.52f)
+                        ((actor.kind == 19 || actor.kind == 22 || actor.kind == 24) &&
+                            distance(candidate.first, candidate.second, actor.x, actor.z) < 1.05f) ||
+                        (actor.kind == 21 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.52f) ||
+                        (actor.kind == 23 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.62f)
                     )
                 }
             } ?: return "NO ROOM TO EXIT"
