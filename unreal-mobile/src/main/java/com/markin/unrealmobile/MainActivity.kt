@@ -1307,17 +1307,37 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (car.z < -15.0f) car.z = 15.0f
         }
 
-        // Pedestrians follow the sidewalk axes instead of drifting randomly
-        // into traffic. Their routes loop at the edge of the playable city block.
-        actors.filter { it.kind == 23 }.forEach { npc ->
-            val speed = if (npc.style % 2 == 0) 0.34f else -0.29f
-            if (kotlin.math.abs(npc.x) >= kotlin.math.abs(npc.z)) {
+        // Pedestrians keep to the sidewalks and leave personal space.
+        // A walker eases off when another walker is directly ahead on the same path,
+        // preventing visible crowd overlap without making the sidewalk look frozen.
+        val pedestrians = actors.filter { it.kind == 23 }
+        pedestrians.forEach { npc ->
+            val baseSpeed = if (npc.style % 2 == 0) 0.34f else -0.29f
+            val verticalSidewalk = kotlin.math.abs(npc.x) >= kotlin.math.abs(npc.z)
+            if (verticalSidewalk) {
                 npc.x = if (npc.x < 0f) -2.75f else 2.75f
+            } else {
+                npc.z = if (npc.z < 0f) -2.75f else 2.75f
+            }
+            val walkerAhead = pedestrians.any { other ->
+                other !== npc && (
+                    if (verticalSidewalk) {
+                        kotlin.math.abs(other.x - npc.x) < 0.42f &&
+                            (other.z - npc.z) * baseSpeed > 0f &&
+                            kotlin.math.abs(other.z - npc.z) < 0.95f
+                    } else {
+                        kotlin.math.abs(other.z - npc.z) < 0.42f &&
+                            (other.x - npc.x) * baseSpeed > 0f &&
+                            kotlin.math.abs(other.x - npc.x) < 0.95f
+                    }
+                )
+            }
+            val speed = if (walkerAhead) baseSpeed * 0.18f else baseSpeed
+            if (verticalSidewalk) {
                 npc.z += speed * dt
                 if (npc.z > 14.2f) npc.z = -14.2f
                 if (npc.z < -14.2f) npc.z = 14.2f
             } else {
-                npc.z = if (npc.z < 0f) -2.75f else 2.75f
                 npc.x += speed * dt
                 if (npc.x > 14.2f) npc.x = -14.2f
                 if (npc.x < -14.2f) npc.x = 14.2f
