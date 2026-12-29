@@ -13,8 +13,7 @@ namespace LastDays
         private Renderer[] visualRenderers;
         private MaterialPropertyBlock propertyBlock;
         private Color[] originalColors;
-        private int colorProperty;
-        private int baseColorProperty;
+        private int[] colorProperties;
         private Vector3 spawnPosition;
         private Vector3 wanderTarget;
         private float nextWanderTime;
@@ -29,14 +28,17 @@ namespace LastDays
             // infected body is built from child renderers at runtime.
             visualRenderers = GetComponentsInChildren<Renderer>(true);
             propertyBlock = new MaterialPropertyBlock();
-            colorProperty = Shader.PropertyToID("_Color");
-            baseColorProperty = Shader.PropertyToID("_BaseColor");
+            int legacyColor = Shader.PropertyToID("_Color");
+            int srpColor = Shader.PropertyToID("_BaseColor");
             originalColors = new Color[visualRenderers.Length];
+            colorProperties = new int[visualRenderers.Length];
             for (int i = 0; i < visualRenderers.Length; i++)
             {
                 Material material = visualRenderers[i] != null ? visualRenderers[i].sharedMaterial : null;
-                originalColors[i] = material != null && material.HasProperty(colorProperty)
-                    ? material.color : new Color(0.28f, 0.36f, 0.25f);
+                colorProperties[i] = material != null && material.HasProperty(srpColor)
+                    ? srpColor : legacyColor;
+                originalColors[i] = material != null && material.HasProperty(colorProperties[i])
+                    ? material.GetColor(colorProperties[i]) : new Color(0.28f, 0.36f, 0.25f);
             }
 
             spawnPosition = transform.position;
@@ -124,8 +126,7 @@ namespace LastDays
                 Renderer renderer = visualRenderers[i];
                 if (renderer == null) continue;
                 renderer.GetPropertyBlock(propertyBlock);
-                propertyBlock.SetColor(colorProperty, color);
-                propertyBlock.SetColor(baseColorProperty, color);
+                propertyBlock.SetColor(colorProperties[i], color);
                 renderer.SetPropertyBlock(propertyBlock);
             }
         }
@@ -138,8 +139,7 @@ namespace LastDays
                 Renderer renderer = visualRenderers[i];
                 if (renderer == null) continue;
                 renderer.GetPropertyBlock(propertyBlock);
-                propertyBlock.SetColor(colorProperty, originalColors[i]);
-                propertyBlock.SetColor(baseColorProperty, originalColors[i]);
+                propertyBlock.SetColor(colorProperties[i], originalColors[i]);
                 renderer.SetPropertyBlock(propertyBlock);
             }
         }
