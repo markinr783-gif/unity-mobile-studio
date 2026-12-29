@@ -1693,13 +1693,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val moveZ = dz / inputLength * minOf(inputLength, 1f) * speed
         val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
         fun blockedAt(x: Float, z: Float): Boolean = actors.any {
-            (it.kind == 1 && distance(x, z, it.x, it.z) < 0.68f) ||
-            (it.kind == 17 && distance(x, z, it.x, it.z) < 1.45f) ||
-            (it.kind == 19 && (!driving || it !== drivingVehicle) && distance(x, z, it.x, it.z) < 0.95f) ||
-            (it.kind == 21 && distance(x, z, it.x, it.z) < 0.52f) ||
-            (!driving && it.kind == 22 && distance(x, z, it.x, it.z) < 1.05f) ||
-            (!driving && it.kind == 23 && distance(x, z, it.x, it.z) < 0.62f) ||
-            (!driving && it.kind == 24 && distance(x, z, it.x, it.z) < 1.05f)
+            (it.kind == 1 && distance(x, z, it.x, it.z) < if (driving) 1.05f else 0.68f) ||
+            (it.kind == 17 && distance(x, z, it.x, it.z) < if (driving) 1.65f else 1.45f) ||
+            (it.kind == 19 && (!driving || it !== drivingVehicle) &&
+                distance(x, z, it.x, it.z) < if (driving) 1.65f else 0.95f) ||
+            (it.kind == 21 && distance(x, z, it.x, it.z) < if (driving) 0.85f else 0.52f) ||
+            (it.kind == 22 && distance(x, z, it.x, it.z) < if (driving) 1.55f else 1.05f) ||
+            (it.kind == 23 && distance(x, z, it.x, it.z) < if (driving) 0.95f else 0.62f) ||
+            (it.kind == 24 && distance(x, z, it.x, it.z) < if (driving) 1.55f else 1.05f)
         }
         // Resolve axes separately: a wall blocks only the blocked component, allowing the
         // player to slide along it instead of becoming stuck at corners.
@@ -1733,7 +1734,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             return true
         }
         // The rail crossing is completed by the moving train collision in updateWorldAi().
-        val enemyHit = actors.any { it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 0.62f }
+        // Foot enemies can interrupt a player on foot; a moving car must not
+        // teleport back to the spawn point just because it overlaps an enemy.
+        val enemyHit = !driving && actors.any {
+            it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 0.62f
+        }
         if (enemyHit) {
             playerX = 0f
             playerZ = 5.2f
