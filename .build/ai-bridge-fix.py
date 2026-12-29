@@ -535,6 +535,10 @@ class SceneHistory(
         val selectedId: String
     )
 
+    companion object {
+        val shared = SceneHistory(100)
+    }
+
     private val undoStack = ArrayDeque<Snapshot>()
     private val redoStack = ArrayDeque<Snapshot>()
 
@@ -577,15 +581,9 @@ history_path.write_text(history_source)
 main = main_path.read_text()
 
 history_anchor = '    var sceneRevision by remember { mutableIntStateOf(0) }\n'
-history_ui = r'''    val sceneHistory = remember { SceneHistory(100) }
-    var historyRevision by remember { mutableIntStateOf(0) }
-    val canUndo = remember(historyRevision) { sceneHistory.canUndo() }
-    val canRedo = remember(historyRevision) { sceneHistory.canRedo() }
-
-    fun recordUndoPoint() {
-        sceneHistory.checkpoint(scene.toList(), selectedId)
-        historyRevision++
-    }
+history_ui = r'''    val sceneHistory = remember { SceneHistory.shared }
+    val canUndo = remember(sceneRevision, selectedId) { sceneHistory.canUndo() }
+    val canRedo = remember(sceneRevision, selectedId) { sceneHistory.canRedo() }
 
     fun restoreHistory(snapshot: SceneHistory.Snapshot?) {
         if (snapshot == null) return
@@ -593,7 +591,6 @@ history_ui = r'''    val sceneHistory = remember { SceneHistory(100) }
         scene.addAll(snapshot.objects)
         selectedId = snapshot.selectedId
         sceneRevision++
-        historyRevision++
     }
 
     fun undoScene() {
@@ -645,7 +642,7 @@ def add_history_before(pattern: str, label: str):
     global main
     updated, count = re.subn(
         pattern,
-        lambda match: match.group(1) + "recordUndoPoint()\n" + match.group(0),
+        lambda match: match.group(1) + "SceneHistory.shared.checkpoint(scene.toList(), selectedId)\n" + match.group(0),
         main,
         count=1,
         flags=re.MULTILINE
@@ -662,7 +659,7 @@ add_history_before(r'^([ \t]*)scene\[index\] = updated$', "AI Bridge transform")
 add_history_before(r'^([ \t]*)val removed = scene\.removeAt\(index\)$', "AI Bridge delete")
 
 load_anchor = 'scene.clear(); scene.addAll(loaded); sceneRevision++; selectedId = scene.firstOrNull()?.id.orEmpty()'
-load_replacement = 'scene.clear(); scene.addAll(loaded); sceneHistory.clear(); historyRevision++; sceneRevision++; selectedId = scene.firstOrNull()?.id.orEmpty()'
+load_replacement = 'scene.clear(); scene.addAll(loaded); sceneHistory.clear(); sceneRevision++; selectedId = scene.firstOrNull()?.id.orEmpty()'
 if load_anchor in main:
     main = main.replace(load_anchor,load_replacement,1)
 else:
