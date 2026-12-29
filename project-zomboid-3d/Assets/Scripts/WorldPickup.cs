@@ -14,6 +14,11 @@ namespace LastDays
 
         public string DisplayName => gameObject.name;
 
+        public static void ClearNearby()
+        {
+            Nearby = null;
+        }
+
         private void Start()
         {
             startPosition = transform.position;
