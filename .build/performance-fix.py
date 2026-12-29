@@ -359,8 +359,8 @@ for old, new in main_optimizations:
     if old not in main:
         raise SystemExit("MainActivity optimization target not found: " + old[:80].replace("\n", " "))
     main = main.replace(old, new, 1)
-viewport_path = root / "java/com/unitymobilestudio/engine/ViewportView.kt"
-viewport = viewport_path.read_text()
+# Continue using the viewport content already patched above; do not reread
+# the unmodified source file and accidentally discard the first-stage changes.
 old_touch = '''    override fun onTouchEvent(event: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(event)'''
 new_touch = '''    override fun onTouchEvent(event: MotionEvent): Boolean {
