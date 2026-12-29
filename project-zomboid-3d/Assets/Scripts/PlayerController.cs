@@ -79,8 +79,26 @@ namespace LastDays
             Vector2 input = ReadMovementInput();
             input = Vector2.ClampMagnitude(input, 1f);
 
-            Quaternion cameraYaw = Quaternion.Euler(0f, yaw, 0f);
-            Vector3 direction = cameraYaw * new Vector3(input.x, 0f, input.y);
+            Vector3 direction;
+            if (IsIsometric)
+            {
+                // In isometric mode, movement follows the visible screen axes.
+                // Flatten the camera vectors so the player never moves vertically.
+                ResolveCamera();
+                Vector3 screenRight = playerCamera != null ? playerCamera.transform.right : Vector3.right;
+                Vector3 screenForward = playerCamera != null ? playerCamera.transform.forward : Vector3.forward;
+                screenRight.y = 0f;
+                screenForward.y = 0f;
+                screenRight.Normalize();
+                screenForward.Normalize();
+                direction = screenRight * input.x + screenForward * input.y;
+            }
+            else
+            {
+                Quaternion cameraYaw = Quaternion.Euler(0f, yaw, 0f);
+                direction = cameraYaw * new Vector3(input.x, 0f, input.y);
+            }
+            direction = Vector3.ClampMagnitude(direction, 1f);
             bool wantsSprint = MobileHUD.SprintHeld && GameBootstrap.Instance.PlayerStats.CanSprint && input.sqrMagnitude > 0.05f;
             IsSprinting = wantsSprint;
             float speed = wantsSprint ? runSpeed : walkSpeed;
