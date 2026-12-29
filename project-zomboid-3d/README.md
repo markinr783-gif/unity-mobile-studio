@@ -11,11 +11,22 @@ A standalone Unity 3D survival prototype inspired by the systems-driven zombie s
 Open the `project-zomboid-3d` folder in Unity Hub. The prototype creates its test world at runtime, so no imported asset packs or manually-authored scene are required.
 
 ## Android build
-1. In Unity Hub, install Android Build Support for Unity 2022.3.
+
+### Build from Unity Editor
+1. In Unity Hub, install Unity **2022.3.20f1** with Android Build Support (SDK, NDK and OpenJDK).
 2. Open **File → Build Settings**, choose **Android**, then **Switch Platform**.
-3. Add the open scene (or create an empty scene and add it to Build Settings).
-4. Set Orientation to Landscape Left in Player Settings.
-5. Press **Build** to create an APK.
+3. Confirm `Assets/Scenes/Bootstrap.unity` is enabled in Build Settings.
+4. Press **Build** to create the APK.
+
+### Build from GitHub Actions
+The repository includes **Actions → Last Days - Android APK**. Before the first build, add these repository Actions secrets:
+- `UNITY_LICENSE` — your Unity Personal `.ulf` license file contents.
+- `UNITY_EMAIL` — your Unity account email.
+- `UNITY_PASSWORD` — your Unity account password.
+
+Then open **Actions → Last Days - Android APK → Run workflow**. The completed run uploads `LastDays-Epidemic-Android.apk` as the `LastDays-Epidemic-Android-APK` artifact. The workflow intentionally skips the build if the Unity license secrets are missing.
+
+For a Personal license, Unity Hub can create the `.ulf` file under Preferences → Licenses → Add → Get a free Personal license. On Windows the standard file path is `C:\\ProgramData\\Unity\\Unity_lic.ulf`; on macOS and Linux see the GameCI activation guide.
 
 ## Prototype controls
 - Left virtual stick: move.
