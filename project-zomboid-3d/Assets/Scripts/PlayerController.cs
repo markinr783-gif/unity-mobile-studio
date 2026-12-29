@@ -16,6 +16,7 @@ namespace LastDays
         private float attackCooldown;
         private static readonly Collider[] attackHits = new Collider[16];
         public bool IsSprinting { get; private set; }
+        public bool IsIsometric { get; private set; }
 
         private void Awake()
         {
@@ -76,14 +77,35 @@ namespace LastDays
             UpdateCamera(cameraYaw);
         }
 
+        public void ToggleCameraMode()
+        {
+            IsIsometric = !IsIsometric;
+            if (playerCamera != null)
+                playerCamera.orthographic = IsIsometric;
+        }
+
         private void UpdateCamera(Quaternion cameraYaw)
         {
             if (playerCamera == null) return;
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            Vector3 offset = rotation * new Vector3(0f, 2.15f, -4.7f);
-            Vector3 target = transform.position + Vector3.up * 1.25f;
-            playerCamera.transform.position = target + offset;
-            playerCamera.transform.rotation = Quaternion.LookRotation(target - playerCamera.transform.position, Vector3.up);
+            Vector3 target = transform.position + Vector3.up * 0.8f;
+            if (IsIsometric)
+            {
+                Quaternion rotation = Quaternion.Euler(42f, yaw, 0f);
+                Vector3 offset = rotation * new Vector3(0f, 0f, -15f);
+                playerCamera.orthographic = true;
+                playerCamera.orthographicSize = 11f;
+                playerCamera.transform.position = target + offset;
+                playerCamera.transform.rotation = Quaternion.LookRotation(target - playerCamera.transform.position, Vector3.up);
+            }
+            else
+            {
+                Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
+                Vector3 offset = rotation * new Vector3(0f, 2.15f, -4.7f);
+                playerCamera.orthographic = false;
+                playerCamera.fieldOfView = 65f;
+                playerCamera.transform.position = target + offset + Vector3.up * 0.45f;
+                playerCamera.transform.rotation = Quaternion.LookRotation(target + Vector3.up * 0.45f - playerCamera.transform.position, Vector3.up);
+            }
         }
 
         public void Attack()
