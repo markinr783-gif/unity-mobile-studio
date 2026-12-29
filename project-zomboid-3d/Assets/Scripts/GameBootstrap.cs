@@ -330,7 +330,7 @@ namespace LastDays
             item.transform.localScale = Vector3.one * 0.55f;
             SphereCollider pickupTrigger = item.GetComponent<SphereCollider>();
             pickupTrigger.isTrigger = true;
-            pickupTrigger.radius = 10f; // Expanded interaction radius; visual mesh remains small.
+            pickupTrigger.radius = 5.5f; // About 3 m in world space after the pickup's 0.55 scale.
             Rigidbody pickupBody = item.AddComponent<Rigidbody>();
             pickupBody.isKinematic = true;
             pickupBody.useGravity = false;
