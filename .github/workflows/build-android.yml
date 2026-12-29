@@ -8,6 +8,11 @@ on:
       - "builds/**"
   workflow_dispatch:
 
+# Only one APK publisher may update the shared binary at a time.
+concurrency:
+  group: blender-unreal-apk-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
