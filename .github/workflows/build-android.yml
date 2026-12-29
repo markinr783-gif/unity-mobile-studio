@@ -36,6 +36,12 @@ jobs:
           yes | sdkmanager --licenses >/dev/null
           set -o pipefail
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Restore persistent Bad Thef Auto signing key
+        shell: bash
+        run: |
+          mkdir -p .build
+          base64 --decode .build/badthefauto-dev.keystore.b64 > .build/badthefauto-dev.keystore
+          test -s .build/badthefauto-dev.keystore
       - name: Build both editors
         run: gradle --no-daemon clean :blender-mobile:assembleDebug :unreal-mobile:assembleDebug --stacktrace
       - name: Prepare APK files
