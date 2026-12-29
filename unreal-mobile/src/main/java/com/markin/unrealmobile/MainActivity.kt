@@ -142,6 +142,7 @@ class MainActivity : Activity() {
         tool("City World") { renderer.startCityGame(); refresh("CITY FREE ROAM") }
         tool("Drive") { refresh(renderer.vehicleActionText()) }
         tool("Run") { refresh(renderer.toggleSprint()) }
+        tool("Cover") { refresh(renderer.toggleCover()) }
         tool("Heal") { refresh(renderer.useMedkit()) }
         tool("Buy Medkit") { refresh(renderer.buyMedkit()) }
         tool("Garage") { refresh(renderer.garageAction()) }
@@ -355,6 +356,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var wantedEscapeStartNanos = 0L
     private var medkitInventory = 0
     private var sprinting = false
+    private var covering = false
     private var missionStage = 0
     private var prologueStage = 0
     private var prologueComplete = false
@@ -775,6 +777,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         coinTarget = 3
         medkitInventory = 0
         sprinting = false
+        covering = false
         health = 100
         wantedLevel = 0
         lastAiUpdateNanos = 0L
@@ -1191,7 +1194,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (closestOfficer != null && closestOfficer < 7.0f &&
                 now - lastProloguePoliceShotNanos >= 1_250_000_000L) {
                 lastProloguePoliceShotNanos = now
-                val damage = if (closestOfficer < 3.6f) 10 else 7
+                val damage = if (covering) 2 else if (closestOfficer < 3.6f) 10 else 7
                 health = (health - damage).coerceAtLeast(0)
                 if (health == 0) {
                     // A checkpoint keeps the short prologue firefight playable on mobile.
@@ -1234,7 +1237,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 police.z += dz / distanceToPlayer * speed * dt
             } else if (now - lastPoliceImpactNanos > 1_200_000_000L) {
                 lastPoliceImpactNanos = now
-                health = (health - (5 + wantedLevel)).coerceAtLeast(0)
+                health = (health - if (covering) 2 else (5 + wantedLevel)).coerceAtLeast(0)
                 if (health == 0) {
                     health = 100
                     playerX = 0f
@@ -1317,8 +1320,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun toggleSprint(): String {
         if (!playing) return "START PLAY FIRST"
+        covering = false
         sprinting = !sprinting
         return if (sprinting) "SPRINT ON" else "SPRINT OFF"
+    }
+
+    @Synchronized
+    fun toggleCover(): String {
+        if (!playing || driving) return "COVER IS UNAVAILABLE"
+        if (covering) { covering = false; return "LEFT COVER" }
+        val nearbyCover = actors.any { actor ->
+            (actor.kind == 1 || actor.kind == 17 || actor.kind == 19 || actor.kind == 22) &&
+                distance(playerX, playerZ, actor.x, actor.z) in 0.55f..2.35f
+        }
+        if (!nearbyCover) return "MOVE CLOSE TO A WALL OR CAR"
+        covering = true
+        sprinting = false
+        return "IN COVER — POLICE DAMAGE REDUCED"
     }
 
     @Synchronized
@@ -1369,6 +1387,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing) {
             driving = false
             drivingVehicle = null
+            covering = false
         }
     }
 
@@ -1435,7 +1454,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 5 -> "RETURN TO LAMAR"
                 else -> "CHAPTER 1 COMPLETE"
             }
-            heroName() + "  /  " + (if (driving) "DRIVING" else if (sprinting) "SPRINTING" else "ON FOOT") +
+            heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "  /  HP " + health +
                 "  /  HEAT " + (if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel)) +
                 "  /  MED " + medkitInventory +
@@ -1449,6 +1468,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun movePlayer(dx: Float, dz: Float): Boolean {
         if (!playing) return false
+        if (kotlin.math.abs(dx) + kotlin.math.abs(dz) > 0.001f) covering = false
         val speed = if (driving) 2.0f else if (sprinting) 1.55f else 1.0f
         val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
         val nextX = (playerX + dx * speed).coerceIn(-worldLimit, worldLimit)
@@ -2197,11 +2217,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         } else {
             val playerMoving = playing && frameNowNanos - lastPlayerMoveNanos < 520_000_000L
             val playerPhase = (frameNowNanos / (if (sprinting) 78_000_000L else 118_000_000L)).toFloat()
-            drawHumanoid(snapshot.second, snapshot.third, selectedHeroStyle(), playerPhase, playerMoving, true)
+            drawHumanoid(snapshot.second, snapshot.third, selectedHeroStyle(), playerPhase, playerMoving, true, covering)
         }
     }
 
-    private fun drawHumanoid(x: Float, z: Float, outfit: Int, phase: Float, moving: Boolean, player: Boolean = false) {
+    private fun drawHumanoid(x: Float, z: Float, outfit: Int, phase: Float, moving: Boolean, player: Boolean = false, crouching: Boolean = false) {
+        val stanceDrop = if (crouching) -0.20f else 0f
         val walkAmplitude = if (sprinting && player) 34f else 23f
         val walk = if (moving) sin(phase) * walkAmplitude else sin(phase * 0.35f) * 2.2f
         val paletteIndex = outfit.coerceIn(0, 11)
@@ -2211,18 +2232,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val hair = characterHair[hairIndex]
         val skin = characterSkins[paletteIndex]
         val sweptHair = paletteIndex == 1 || paletteIndex == 3 || paletteIndex == 5 || paletteIndex == 6 || paletteIndex == 9
-        drawCharacterPart(x, z, 0f, -0.14f, 0f, 0.34f, 0.46f, 0.23f, shirt)
-        drawCharacterPart(x, z, 0f, 0.30f, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
-        drawCharacterPart(x, z, if (sweptHair) -0.035f else 0f, 0.47f, -0.015f,
+        drawCharacterPart(x, z, 0f , -0.14f + stanceDrop, 0f, 0.34f, 0.46f, 0.23f, shirt)
+        drawCharacterPart(x, z, 0f , 0.30f + stanceDrop, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
+        drawCharacterPart(x, z, if (sweptHair) -0.035f else 0f , 0.47f + stanceDrop, -0.015f,
             if (sweptHair) 0.25f else 0.23f, if (sweptHair) 0.085f else 0.10f, 0.23f, hair)
         // Small front-facing eyes and a mouth make characters readable at street distance.
-        drawCharacterPart(x, z, -0.075f, 0.325f, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
-        drawCharacterPart(x, z, 0.075f, 0.325f, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
-        drawCharacterPart(x, z, 0f, 0.245f, 0.205f, 0.055f, 0.018f, 0.014f, characterMouth)
-        drawCharacterPart(x, z, -0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, walk)
-        drawCharacterPart(x, z, 0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
-        drawCharacterPart(x, z, -0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
-        drawCharacterPart(x, z, 0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
+        drawCharacterPart(x, z, -0.075f , 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
+        drawCharacterPart(x, z, 0.075f , 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
+        drawCharacterPart(x, z, 0f , 0.245f + stanceDrop, 0.205f, 0.055f, 0.018f, 0.014f, characterMouth)
+        drawCharacterPart(x, z, -0.25f , -0.15f + stanceDrop, 0f, 0.12f, 0.34f, 0.13f, shirt, walk)
+        drawCharacterPart(x, z, 0.25f , -0.15f + stanceDrop, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
+        drawCharacterPart(x, z, -0.12f , -0.48f + stanceDrop, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
+        drawCharacterPart(x, z, 0.12f , -0.48f + stanceDrop, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
     }
 
     private fun drawDownedCharacter(x: Float, z: Float, style: Int) {
