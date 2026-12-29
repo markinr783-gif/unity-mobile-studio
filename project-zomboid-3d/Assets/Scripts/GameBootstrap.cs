@@ -227,7 +227,8 @@ namespace LastDays
             player.GetComponent<CapsuleCollider>().enabled = false;
             CharacterController cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f; cc.radius = 0.34f; cc.center = Vector3.zero;
-            player.GetComponent<Renderer>().material = Mat(new Color(0.23f, 0.29f, 0.33f));
+            player.GetComponent<Renderer>().enabled = false;
+            BuildSurvivorVisual(player.transform);
             Player = player.AddComponent<PlayerController>();
             PlayerStats = player.AddComponent<SurvivalStats>();
         }
@@ -251,11 +252,55 @@ namespace LastDays
                     new Color(0.22f, 0.30f, 0.29f),
                     new Color(0.39f, 0.34f, 0.29f)
                 };
-                zombie.GetComponent<Renderer>().material = Mat(infectedTones[i % infectedTones.Length]);
-                GameObject head = CreatePrimitive(PrimitiveType.Sphere, "Infected head", position + Vector3.up * 0.92f, new Vector3(0.48f, 0.48f, 0.46f), Mat(infectedTones[i % infectedTones.Length]), zombie.transform);
-                head.transform.localPosition = new Vector3(0f, 0.88f, 0f);
+                zombie.GetComponent<Renderer>().enabled = false;
+                BuildInfectedVisual(zombie.transform, infectedTones[i % infectedTones.Length], i);
                 zombie.AddComponent<ZombieAI>();
             }
+        }
+
+        private void BuildSurvivorVisual(Transform root)
+        {
+            Material jacket = Mat(new Color(0.16f, 0.22f, 0.25f));
+            Material pants = Mat(new Color(0.12f, 0.15f, 0.16f));
+            Material skin = Mat(new Color(0.56f, 0.43f, 0.34f));
+            Material pack = Mat(new Color(0.20f, 0.19f, 0.15f));
+            CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor jacket", new Vector3(0f, 0.05f, 0f), new Vector3(0.78f, 0.92f, 0.42f), jacket);
+            CreateCharacterPart(root, PrimitiveType.Sphere, "Survivor head", new Vector3(0f, 0.83f, 0.02f), new Vector3(0.38f, 0.42f, 0.36f), skin);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor backpack", new Vector3(0f, 0.12f, -0.29f), new Vector3(0.48f, 0.62f, 0.22f), pack);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor arm", new Vector3(side * 0.48f, 0.08f, 0f), new Vector3(0.22f, 0.62f, 0.22f), jacket);
+                CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor leg", new Vector3(side * 0.19f, -0.57f, 0f), new Vector3(0.25f, 0.66f, 0.27f), pants);
+                CreateCharacterPart(root, PrimitiveType.Cube, "Survivor boot", new Vector3(side * 0.19f, -0.91f, 0.08f), new Vector3(0.29f, 0.16f, 0.42f), pack);
+            }
+        }
+
+        private void BuildInfectedVisual(Transform root, Color tone, int variation)
+        {
+            Material skin = Mat(tone);
+            Material tornClothes = Mat(variation % 2 == 0 ? new Color(0.19f, 0.20f, 0.17f) : new Color(0.25f, 0.17f, 0.15f));
+            Material dark = Mat(new Color(0.08f, 0.09f, 0.08f));
+            CreateCharacterPart(root, PrimitiveType.Capsule, "Infected torso", new Vector3(0f, 0.02f, 0f), new Vector3(0.76f, 0.88f, 0.40f), tornClothes);
+            CreateCharacterPart(root, PrimitiveType.Sphere, "Infected head", new Vector3(0f, 0.83f, 0.02f), new Vector3(0.43f, 0.45f, 0.40f), skin);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateCharacterPart(root, PrimitiveType.Capsule, "Infected arm", new Vector3(side * 0.46f, 0.12f, 0.04f), new Vector3(0.23f, 0.66f, 0.23f), skin);
+                CreateCharacterPart(root, PrimitiveType.Capsule, "Infected leg", new Vector3(side * 0.18f, -0.58f, 0f), new Vector3(0.24f, 0.66f, 0.25f), dark);
+            }
+        }
+
+        private GameObject CreateCharacterPart(Transform parent, PrimitiveType type, string partName, Vector3 localPosition, Vector3 localScale, Material material)
+        {
+            GameObject part = GameObject.CreatePrimitive(type);
+            part.name = partName;
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPosition;
+            part.transform.localScale = localScale;
+            Collider partCollider = part.GetComponent<Collider>();
+            if (partCollider != null) partCollider.enabled = false;
+            Renderer partRenderer = part.GetComponent<Renderer>();
+            if (partRenderer != null) partRenderer.sharedMaterial = material;
+            return part;
         }
 
         private void BuildPickups()
