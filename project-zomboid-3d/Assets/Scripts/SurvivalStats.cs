@@ -19,7 +19,9 @@ namespace LastDays
             if (Hunger <= 0f || Thirst <= 0f)
                 Health = Mathf.Max(0f, Health - 1.4f * Time.deltaTime);
 
-            if (MobileHUD.SprintHeld && Stamina > 0f)
+            bool isActuallySprinting = GameBootstrap.Instance != null &&
+                GameBootstrap.Instance.Player != null && GameBootstrap.Instance.Player.IsSprinting;
+            if (isActuallySprinting && Stamina > 0f)
                 Stamina = Mathf.Max(0f, Stamina - 18f * Time.deltaTime);
             else
                 Stamina = Mathf.Min(100f, Stamina + 11f * Time.deltaTime);
