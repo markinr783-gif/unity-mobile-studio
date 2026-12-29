@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 
 namespace LastDays
 {
@@ -29,6 +30,7 @@ namespace LastDays
         }
 
         public static void SetMove(Vector2 value) { MoveInput = Vector2.ClampMagnitude(value, 1f); }
+        public static void SetSprint(bool value) { SprintHeld = value; }
         public static void AddLook(Vector2 value) { lookDelta += value; }
 
         public void Build()
@@ -177,6 +179,22 @@ namespace LastDays
             buttonStyle.fontStyle = FontStyle.Bold;
             if (GUI.Button(buttonRect, "НАЧАТЬ ИГРУ", buttonStyle))
                 StartGame();
+
+            if (GameBootstrap.Instance != null && GameBootstrap.Instance.IsGameOver)
+            {
+                GUI.color = new Color(0.35f, 0.04f, 0.035f, 0.96f);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.18f,
+                    panelWidth - 48f, 90f * scale), "ТЫ ПОГИБ", title);
+                GUI.Label(new Rect(panel.x + 30f, panel.y + panelHeight * 0.42f,
+                    panelWidth - 60f, 70f * scale), "Ривертон тебя не отпустил...", body);
+                if (GUI.Button(buttonRect, "ПОВТОРИТЬ", buttonStyle))
+                {
+                    Time.timeScale = 1f;
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                }
+            }
 
             GUI.Label(new Rect(panel.x + 20f, panel.y + panelHeight * 0.88f,
                 panelWidth - 40f, 32f * scale), "МОБИЛЬНАЯ ВЕРСИЯ", subtitle);
