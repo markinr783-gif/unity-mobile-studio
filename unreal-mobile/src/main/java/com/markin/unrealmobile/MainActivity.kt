@@ -1508,7 +1508,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             (it.kind == 1 && distance(nextX, nextZ, it.x, it.z) < 0.68f) ||
             (it.kind == 17 && distance(nextX, nextZ, it.x, it.z) < 1.45f) ||
             (it.kind == 19 && (!driving || it !== drivingVehicle) && distance(nextX, nextZ, it.x, it.z) < 0.95f) ||
-            (it.kind == 21 && distance(nextX, nextZ, it.x, it.z) < 0.52f)
+            (it.kind == 21 && distance(nextX, nextZ, it.x, it.z) < 0.52f) ||
+            (!driving && it.kind == 22 && distance(nextX, nextZ, it.x, it.z) < 1.05f) ||
+            (!driving && it.kind == 23 && distance(nextX, nextZ, it.x, it.z) < 0.62f) ||
+            (!driving && it.kind == 24 && distance(nextX, nextZ, it.x, it.z) < 1.05f)
         }
         if (blocked) return false
         playerX = nextX
