@@ -19,6 +19,7 @@ namespace LastDays
         private Text medkitLabel;
         private Text cameraModeLabel;
         private GameObject mainMenu;
+        private Transform canvasRoot;
 
         public static Vector2 ConsumeLookDelta()
         {
@@ -37,6 +38,7 @@ namespace LastDays
             lookDelta = Vector2.zero;
             GameObject canvasObject = new GameObject("Mobile HUD Canvas");
             Canvas canvas = canvasObject.AddComponent<Canvas>();
+            canvasRoot = canvas.transform;
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvasObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             canvasObject.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
@@ -112,7 +114,7 @@ namespace LastDays
         private void BuildMainMenu()
         {
             Time.timeScale = 0f;
-            RectTransform panel = MakePanel(transform, "Main Menu", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 560), new Color(0.025f, 0.04f, 0.045f, 0.96f));
+            RectTransform panel = MakePanel(canvasRoot, "Main Menu", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 560), new Color(0.025f, 0.04f, 0.045f, 0.96f));
             mainMenu = panel.gameObject;
             MakeText(panel, "GAME TITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -85), new Vector2(740, 100), 52, TextAnchor.MiddleCenter).text = "ПОСЛЕДНИЕ ДНИ";
             MakeText(panel, "GAME SUBTITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -175), new Vector2(740, 70), 25, TextAnchor.MiddleCenter).text = "ЭПИДЕМИЯ • РИВЕРТОН";
