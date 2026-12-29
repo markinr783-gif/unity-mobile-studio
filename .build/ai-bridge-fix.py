@@ -59,11 +59,26 @@ object GitHubDeveloperBridge {
         require(config.repository.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) {
             "Укажи репозиторий в формате owner/name"
         }
-        requestJson(API + "/repos/" + config.repository, "GET", config.token)
-        val commandFile = requestJson(
-            API + "/repos/" + config.repository + "/contents/" + COMMAND_PATH + "?ref=" + config.branch,
-            "GET", config.token
-        )
+        val repositoryInfo = requestJson(API + "/repos/" + config.repository, "GET", config.token)
+        require(repositoryInfo.optBoolean("private")) {
+            "Для безопасности нужен приватный GitHub-репозиторий: снимок сцены будет сохранён в нём."
+        }
+        val commandUrl = API + "/repos/" + config.repository + "/contents/" + COMMAND_PATH
+        val commandFile = try {
+            requestJson(commandUrl + "?ref=" + config.branch, "GET", config.token)
+        } catch (error: Exception) {
+            if (error.message?.contains("404") != true) throw error
+            val bootstrap = JSONObject()
+                .put("id", "bridge-bootstrap")
+                .put("action", "ping")
+                .put("args", JSONObject())
+            val createBody = JSONObject()
+                .put("message", "Initialize AI developer bridge command file")
+                .put("content", Base64.encodeToString(bootstrap.toString(2).toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+                .put("branch", config.branch)
+            requestJson(commandUrl, "PUT", config.token, createBody)
+            requestJson(commandUrl + "?ref=" + config.branch, "GET", config.token)
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("last_command_sha", commandFile.optString("sha")).apply()
     }
@@ -217,7 +232,7 @@ state_addition = r'''    val selected = remember(sceneRevision, selectedId) { sc
     var showBridgeDialog by remember { mutableStateOf(false) }
     var bridgeConfig by remember { mutableStateOf(GitHubDeveloperBridge.loadConfig(context)) }
     var bridgeStatus by remember { mutableStateOf(if (bridgeConfig == null) "Не подключено" else "Подключено · синхронизация активна") }
-    var bridgeRepository by remember { mutableStateOf("markinr783-gif/unity-mobile-studio") }
+    var bridgeRepository by remember { mutableStateOf("") }
     var bridgeToken by remember { mutableStateOf("") }
     val bridgeScope = rememberCoroutineScope()
 
@@ -370,7 +385,7 @@ dialog = r'''
             title = { Text("AI Developer Bridge") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Мост связывает приложение с GitHub. Я смогу читать состояние сцены и отправлять ограниченные команды, пока редактор открыт.")
+                    Text("Укажи приватный GitHub-репозиторий (owner/name). Снимок сцены и отчёт устройства будут записываться туда. Публичные репозитории блокируются.")
                     OutlinedTextField(
                         value = bridgeRepository,
                         onValueChange = { bridgeRepository = it },
@@ -384,7 +399,7 @@ dialog = r'''
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation()
                     )
-                    Text("Токен нужен только этому приложению. Не отправляй его в чат. Разрешение токена: Contents — Read and write, только для этого репозитория.", color = Muted, fontSize = 11.sp)
+                    Text("Создай Fine-grained token только для этого приватного репозитория: Contents — Read and write. Токен останется на телефоне в Android Keystore. Не отправляй его в чат.", color = Muted, fontSize = 11.sp)
                     Text(bridgeStatus, color = Accent, fontSize = 11.sp)
                 }
             },
