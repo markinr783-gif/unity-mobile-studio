@@ -328,7 +328,9 @@ namespace LastDays
             item.name = label;
             item.transform.position = position;
             item.transform.localScale = Vector3.one * 0.55f;
-            item.GetComponent<Collider>().isTrigger = true;
+            SphereCollider pickupTrigger = item.GetComponent<SphereCollider>();
+            pickupTrigger.isTrigger = true;
+            pickupTrigger.radius = 10f; // Expanded interaction radius; visual mesh remains small.
             Rigidbody pickupBody = item.AddComponent<Rigidbody>();
             pickupBody.isKinematic = true;
             pickupBody.useGravity = false;
