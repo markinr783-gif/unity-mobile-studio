@@ -20,6 +20,10 @@ namespace LastDays
         private float attackTimer;
         private float alertUntil;
         private float hurtUntil;
+        private Transform[] animatedArms;
+        private Transform[] animatedLegs;
+        private Transform infectedHead;
+        private float animationPhase;
 
         private void Awake()
         {
@@ -43,6 +47,7 @@ namespace LastDays
 
             spawnPosition = transform.position;
             ChooseWanderTarget();
+            CacheInfectedRig();
         }
 
         private void Update()
@@ -83,11 +88,49 @@ namespace LastDays
                 GameBootstrap.Instance.PlayerStats.TakeDamage(7f);
             }
 
+            UpdateInfectedAnimation(chasing, distance);
             if (hurtUntil > 0f && Time.time >= hurtUntil)
             {
                 RestoreOriginalColors();
                 hurtUntil = 0f;
             }
+        }
+
+        private void CacheInfectedRig()
+        {
+            System.Collections.Generic.List<Transform> arms = new System.Collections.Generic.List<Transform>();
+            System.Collections.Generic.List<Transform> legs = new System.Collections.Generic.List<Transform>();
+            for (int i = 0; i < transform.childCount; i++)
+            {
+                Transform part = transform.GetChild(i);
+                if (part.name == "Animated Infected Arm" || part.name == "Infected arm") arms.Add(part);
+                if (part.name == "Animated Infected Leg" || part.name == "Infected leg") legs.Add(part);
+                if (part.name == "Infected head") infectedHead = part;
+            }
+            animatedArms = arms.ToArray();
+            animatedLegs = legs.ToArray();
+        }
+
+        private void UpdateInfectedAnimation(bool chasing, float distance)
+        {
+            bool moving = chasing ? distance > 1.3f : (wanderTarget - transform.position).sqrMagnitude > 0.5f;
+            float speed = chasing ? 8.5f : 4.2f;
+            if (moving) animationPhase += Time.deltaTime * speed;
+            else animationPhase = Mathf.MoveTowards(animationPhase, 0f, Time.deltaTime * 4f);
+
+            float amount = moving ? 1f : 0.15f;
+            float swing = Mathf.Sin(animationPhase) * (chasing ? 30f : 18f) * amount;
+            if (animatedArms != null)
+                for (int i = 0; i < animatedArms.Length; i++)
+                    if (animatedArms[i] != null)
+                        animatedArms[i].localRotation = Quaternion.Euler(i == 0 ? -swing : swing, 0f, i == 0 ? -12f : 12f);
+            if (animatedLegs != null)
+                for (int i = 0; i < animatedLegs.Length; i++)
+                    if (animatedLegs[i] != null)
+                        animatedLegs[i].localRotation = Quaternion.Euler(i == 0 ? swing : -swing, 0f, 0f);
+            if (infectedHead != null)
+                infectedHead.localRotation = Quaternion.Euler(Mathf.Sin(animationPhase * 0.5f) * 5f, 0f,
+                    Mathf.Sin(animationPhase * 0.7f) * 7f);
         }
 
         private void Wander()
