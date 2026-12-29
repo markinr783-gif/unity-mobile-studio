@@ -159,7 +159,7 @@ namespace LastDays
                 Material wall = i % 2 == 0 ? concrete : brick;
                 if (i == 0)
                     BuildStarterHouseInterior(p, wall, concrete, roof);
-                else if (i == 1)
+                else if (i == 1 || i == 2)
                     BuildLootHouseInterior(p, wall, concrete, roof);
                 else
                     CreatePrimitive(PrimitiveType.Cube, "Abandoned house " + i, p + new Vector3(0, 2.1f, 0), new Vector3(10, 4.2f, 8), wall, worldRoot);
@@ -715,6 +715,9 @@ namespace LastDays
             // Supplies inside the first walk-in house reward exploring indoors.
             CreateSearchableContainer("Кухонный шкаф", new Vector3(-16.3f, 0.55f, -19.2f), PickupType.Food, new Color(0.42f, 0.31f, 0.20f));
             CreateSearchableContainer("Домашняя аптечка", new Vector3(-22.5f, 0.55f, -18f), PickupType.Medkit, new Color(0.58f, 0.63f, 0.54f));
+            // The second and third houses now have their own indoor loot points.
+            CreateSearchableContainer("Кладовка второго дома", new Vector3(15.1f, 0.55f, -22.6f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
+            CreateSearchableContainer("Аптечный ящик третьего дома", new Vector3(-19.6f, 0.55f, 14.2f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
