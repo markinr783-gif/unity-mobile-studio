@@ -172,7 +172,14 @@ namespace LastDays
                     CreatePrimitive(PrimitiveType.Cube, "Front window glass", p + new Vector3(wx, 2.55f, 4.15f), new Vector3(1.28f, 1.08f, 0.05f), glass, worldRoot);
                     CreatePrimitive(PrimitiveType.Cube, "Broken window divider", p + new Vector3(wx, 2.55f, 4.19f), new Vector3(0.06f, 1.08f, 0.04f), concrete, worldRoot);
                 }
-                CreatePrimitive(PrimitiveType.Cube, "Door frame", p + new Vector3(-2.2f, 1.05f, 4.08f), new Vector3(1.55f, 2.15f, 0.16f), concrete, worldRoot);
+                if (i == 0)
+                {
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame left post", p + new Vector3(-2.94f, 1.05f, 4.08f), new Vector3(0.14f, 2.15f, 0.16f), concrete, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame right post", p + new Vector3(-1.46f, 1.05f, 4.08f), new Vector3(0.14f, 2.15f, 0.16f), concrete, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame lintel", p + new Vector3(-2.2f, 2.12f, 4.08f), new Vector3(1.55f, 0.16f, 0.16f), concrete, worldRoot);
+                }
+                else
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame", p + new Vector3(-2.2f, 1.05f, 4.08f), new Vector3(1.55f, 2.15f, 0.16f), concrete, worldRoot);
                 if (i != 0)
                 {
                     CreatePrimitive(PrimitiveType.Cube, "Front door", p + new Vector3(-2.2f, 1f, 4.18f), new Vector3(1.3f, 2f, 0.12f), roof, worldRoot);
