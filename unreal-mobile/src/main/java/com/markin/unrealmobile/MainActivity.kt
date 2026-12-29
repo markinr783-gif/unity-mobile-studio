@@ -615,41 +615,80 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val dt = ((now - lastAiUpdateNanos) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
         lastAiUpdateNanos = now
 
+        // Slow traffic cruises along the central avenue and loops at city limits.
+        actors.filter { it.kind == 24 }.forEachIndexed { index, car ->
+            val direction = if (index % 2 == 0) 1f else -1f
+            car.z += direction * dt * 1.35f
+            if (car.z > 15.0f) car.z = -15.0f
+            if (car.z < -15.0f) car.z = 15.0f
+        }
+
         // Light pedestrian movement along the sidewalks.
         actors.filter { it.kind == 23 }.forEachIndexed { index, npc ->
             val phase = now / 3_000_000_000.0 + index * 1.7
             npc.x += (cos(phase) * dt * 0.10).toFloat()
             npc.z += (sin(phase) * dt * 0.10).toFloat()
-            npc.x = npc.x.coerceIn(-3.1f, 3.1f)
-            npc.z = npc.z.coerceIn(-7.5f, 7.5f)
+            npc.x = npc.x.coerceIn(-15.0f, 15.0f)
+            npc.z = npc.z.coerceIn(-15.0f, 15.0f)
         }
 
         if (wantedLevel <= 0) return
-        val police = actors.firstOrNull { it.kind == 22 } ?: return
-        val dx = playerX - police.x
-        val dz = playerZ - police.z
-        val distanceToPlayer = sqrt(dx * dx + dz * dz)
-        if (distanceToPlayer > 0.85f) {
-            val speed = 0.85f + wantedLevel * 0.28f
-            police.x += dx / distanceToPlayer * speed * dt
-            police.z += dz / distanceToPlayer * speed * dt
-        } else if (now - lastPoliceImpactNanos > 1_200_000_000L) {
-            lastPoliceImpactNanos = now
-            health = (health - (5 + wantedLevel)).coerceAtLeast(0)
-            if (health == 0) {
-                health = 100
-                playerX = 0f
-                playerZ = 5.2f
-                driving = false
-                wantedLevel = (wantedLevel - 1).coerceAtLeast(0)
+        val desiredPolice = (1 + wantedLevel / 2).coerceAtMost(3)
+        val currentPolice = actors.count { it.kind == 22 }
+        if (currentPolice < desiredPolice) {
+            val spawn = when (currentPolice) {
+                0 -> Pair(-14f, -14f)
+                1 -> Pair(14f, -14f)
+                else -> Pair(-14f, 14f)
+            }
+            addPoliceCar(spawn.first, spawn.second)
+        }
+        val patrols = actors.filter { it.kind == 22 }
+        patrols.forEach { police ->
+            val dx = playerX - police.x
+            val dz = playerZ - police.z
+            val distanceToPlayer = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
+            if (distanceToPlayer > 1.0f) {
+                val speed = 0.9f + wantedLevel * 0.25f
+                police.x += dx / distanceToPlayer * speed * dt
+                police.z += dz / distanceToPlayer * speed * dt
+            } else if (now - lastPoliceImpactNanos > 1_200_000_000L) {
+                lastPoliceImpactNanos = now
+                health = (health - (5 + wantedLevel)).coerceAtLeast(0)
+                if (health == 0) {
+                    health = 100
+                    playerX = 0f
+                    playerZ = 5.2f
+                    driving = false
+                    drivingVehicle = null
+                    wantedLevel = (wantedLevel - 1).coerceAtLeast(0)
+                }
             }
         }
     }
 
-    fun toggleVehicle(): Boolean {
-        driving = !driving
-        return driving
+    @Synchronized
+    fun vehicleActionText(): String {
+        if (!playing) return "START PLAY FIRST"
+        if (driving) {
+            driving = false
+            drivingVehicle = null
+            return "EXITED VEHICLE"
+        }
+        val nearest = actors.filter { it.kind == 19 }
+            .map { it to distance(playerX, playerZ, it.x, it.z) }
+            .filter { it.second < 2.0f }
+            .minByOrNull { it.second }?.first
+        if (nearest == null) return "NO CAR NEARBY"
+        playerX = nearest.x
+        playerZ = nearest.z
+        drivingVehicle = nearest
+        driving = true
+        return "ENTERED VEHICLE"
     }
+
+    @Synchronized
+    fun toggleVehicle(): Boolean = vehicleActionText() == "ENTERED VEHICLE"
 
     fun toggleGrid() {
         showGrid = !showGrid
@@ -686,22 +725,27 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun movePlayer(dx: Float, dz: Float): Boolean {
         if (!playing) return false
         val speed = if (driving) 2.0f else 1.0f
-        val nextX = (playerX + dx * speed).coerceIn(-8.2f, 8.2f)
-        val nextZ = (playerZ + dz * speed).coerceIn(-8.2f, 8.2f)
+        val nextX = (playerX + dx * speed).coerceIn(-15.2f, 15.2f)
+        val nextZ = (playerZ + dz * speed).coerceIn(-15.2f, 15.2f)
         val blocked = actors.any {
             (it.kind == 1 && distance(nextX, nextZ, it.x, it.z) < 0.68f) ||
             (it.kind == 17 && distance(nextX, nextZ, it.x, it.z) < 1.45f) ||
-            (it.kind == 19 && !driving && distance(nextX, nextZ, it.x, it.z) < 0.95f) ||
+            (it.kind == 19 && (!driving || it !== drivingVehicle) && distance(nextX, nextZ, it.x, it.z) < 0.95f) ||
             (it.kind == 21 && distance(nextX, nextZ, it.x, it.z) < 0.52f)
         }
         if (blocked) return true
         playerX = nextX
         playerZ = nextZ
+        if (driving) {
+            drivingVehicle?.x = playerX
+            drivingVehicle?.z = playerZ
+        }
         val enemyHit = actors.any { it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 0.62f }
         if (enemyHit) {
             playerX = 0f
             playerZ = 5.2f
             driving = false
+            drivingVehicle = null
             return true
         }
         val found = actors.filter { it.kind == 2 && distance(playerX, playerZ, it.x, it.z) < 0.58f }
@@ -740,7 +784,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("coinTarget", coinTarget)
             .put("health", health)
             .put("wantedLevel", wantedLevel)
-            .put("driving", driving)
+            .put("driving", false)
             .put("worldMode", if (cityWorld) "city" else "custom")
             .toString()
     }
@@ -759,7 +803,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 23),
+                    item.optInt("kind", 1).coerceIn(1, 24),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh
@@ -772,7 +816,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             cityWorld = root.optString("worldMode", "custom") == "city"
             health = root.optInt("health", 100).coerceIn(1, 100)
             wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
-            driving = root.optBoolean("driving", false)
+            driving = false
+            drivingVehicle = null
             score = 0
             playing = false
         } catch (_: Exception) {
@@ -858,7 +903,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; else -> "civilian" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; else -> "traffic_car" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("vertices", actor.mesh?.size?.div(3) ?: 0))
@@ -956,6 +1001,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
         if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, floatArrayOf(0.20f, 0.25f, 0.32f, 1f), model)
         snapshot.first.forEach { actor ->
+            if (driving && actor.kind == 19 && distance(actor.x, actor.z, snapshot.second, snapshot.third) < 0.15f) {
+                return@forEach
+            }
             Matrix.setIdentityM(itemMatrix, 0)
             when (actor.kind) {
                 1 -> {
@@ -974,7 +1022,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     Matrix.scaleM(itemMatrix, 0, 0.62f, 0.62f, 0.62f)
                     draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.92f, 0.18f, 0.24f, 1f), combine(itemMatrix))
                 }
-                in 4..21 -> {
+                in 4..24 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = buffer(actor.mesh ?: FloatArray(0))
                     val tint = when (actor.kind) {
@@ -996,7 +1044,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         20 -> floatArrayOf(0.16f, 0.48f, 0.27f, 1f)
                         21 -> floatArrayOf(0.32f, 0.20f, 0.12f, 1f)
                         22 -> floatArrayOf(0.10f, 0.24f, 0.76f, 1f)
-                        else -> floatArrayOf(0.75f, 0.68f, 0.52f, 1f)
+                        23 -> floatArrayOf(0.75f, 0.68f, 0.52f, 1f)
+                        else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
                 }
