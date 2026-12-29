@@ -5,10 +5,11 @@ on:
     branches: [ main ]
     paths-ignore:
       - ".ai-bridge/**"
+      - "builds/**"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -59,3 +60,17 @@ jobs:
           path: artifacts/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish Bad Thef Auto APK to repository
+        shell: bash
+        run: |
+          mkdir -p builds
+          cp artifacts/Unreal-Mobile-debug.apk builds/Bad-Thef-Auto-latest.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add builds/Bad-Thef-Auto-latest.apk
+          if git diff --cached --quiet; then
+            echo "APK is already up to date"
+          else
+            git commit -m "build: publish Bad Thef Auto APK [apk-bot]"
+            git push
+          fi
