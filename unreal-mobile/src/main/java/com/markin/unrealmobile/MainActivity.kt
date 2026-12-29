@@ -967,6 +967,53 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
         }
 
+        // A freight train crosses the North Yankton rail line during the getaway.
+        // Trevor's escape car can collide with it, triggering the crash and police ambush.
+        if (cityWorld && !prologueComplete && prologueStage == 7) {
+            var train = actors.firstOrNull { it.kind == 33 }
+            if (train == null) {
+                val trainMesh = mergeCityMeshes(
+                    bankBox(0f, -0.02f, 0f, 1.65f, 0.38f, 0.62f),
+                    bankBox(-0.48f, 0.39f, 0f, 0.62f, 0.42f, 0.54f),
+                    bankBox(0.78f, 0.10f, 0f, 0.42f, 0.22f, 0.58f),
+                    bankBox(-0.48f, 0.69f, 0f, 0.28f, 0.06f, 0.30f),
+                    bankBox(-0.98f, -0.28f, -0.34f, 0.22f, 0.22f, 0.16f),
+                    bankBox(-0.98f, -0.28f, 0.34f, 0.22f, 0.22f, 0.16f),
+                    bankBox(0.78f, -0.28f, -0.34f, 0.22f, 0.22f, 0.16f),
+                    bankBox(0.78f, -0.28f, 0.34f, 0.22f, 0.22f, 0.16f)
+                )
+                train = WorldActor(33, -10.0f, -12.0f, trainMesh)
+                actors.add(train)
+            } else {
+                train.x += dt * 3.2f
+                if (train.x > 10.0f) train.x = -10.0f
+            }
+            if (driving && distance(playerX, playerZ, train.x, train.z) < 1.85f) {
+                // Crash checkpoint: the train hits the getaway car and Trevor takes over.
+                driving = false
+                drivingVehicle = null
+                prologueStage = 8
+                selectedHero = 2
+                wantedLevel = 0
+                health = 100
+                lastProloguePoliceShotNanos = 0L
+                playerX = 0f
+                playerZ = -10.3f
+                actors.removeAll { it.kind == 22 || it.kind == 3 || (it.kind == 27 && it.style == 6) }
+                actors.removeAll { it.kind == 33 }
+                actors.add(WorldActor(27, -1.45f, -11.2f, style = 6))
+                val bradAtRendezvous = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+                if (bradAtRendezvous != null) {
+                    bradAtRendezvous.x = 3.35f
+                    bradAtRendezvous.z = -13.2f
+                } else {
+                    actors.add(WorldActor(27, 3.35f, -13.2f, style = 9))
+                }
+                actors.add(WorldActor(3, -1.8f, -8.0f, style = 4))
+                actors.add(WorldActor(3, 1.8f, -8.1f, style = 5))
+            }
+        }
+
         // Slow traffic cruises along the central avenue and loops at city limits.
         actors.filter { it.kind == 24 }.forEachIndexed { index, car ->
             val direction = if (index % 2 == 0) 1f else -1f
@@ -1323,30 +1370,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = -3.0f
             return true
         }
-        if (cityWorld && !prologueComplete && prologueStage == 7 && driving &&
-            distance(playerX, playerZ, 0f, -12.0f) < 2.0f) {
-            driving = false
-            drivingVehicle = null
-            prologueStage = 8
-            selectedHero = 2
-            wantedLevel = 0
-            health = 100
-            lastProloguePoliceShotNanos = 0L
-            playerX = 0f
-            playerZ = -10.3f
-            actors.removeAll { it.kind == 22 || it.kind == 3 || (it.kind == 27 && it.style == 6) }
-            actors.add(WorldActor(27, -1.45f, -11.2f, style = 6))
-            val bradAtRendezvous = actors.firstOrNull { it.kind == 27 && it.style == 9 }
-            if (bradAtRendezvous != null) {
-                bradAtRendezvous.x = 3.35f
-                bradAtRendezvous.z = -13.2f
-            } else {
-                actors.add(WorldActor(27, 3.35f, -13.2f, style = 9))
-            }
-            actors.add(WorldActor(3, -1.8f, -8.0f, style = 4))
-            actors.add(WorldActor(3, 1.8f, -8.1f, style = 5))
-            return true
-        }
+        // The rail crossing is completed by the moving train collision in updateWorldAi().
         val enemyHit = actors.any { it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 0.62f }
         if (enemyHit) {
             playerX = 0f
@@ -1667,7 +1691,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 32),
+                    item.optInt("kind", 1).coerceIn(1, 33),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
@@ -1798,7 +1822,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -1950,7 +1974,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
-                in 4..32 -> {
+                in 4..33 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
@@ -1979,6 +2003,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         30 -> floatArrayOf(0.055f, 0.065f, 0.075f, 1f) // Dave's pistol
                         31 -> floatArrayOf(0.18f, 0.18f, 0.20f, 1f) // planted charge
                         32 -> floatArrayOf(0.035f, 0.04f, 0.05f, 1f) // Michael's torn mask
+                        33 -> floatArrayOf(0.32f, 0.36f, 0.42f, 1f) // North Yankton freight train
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
