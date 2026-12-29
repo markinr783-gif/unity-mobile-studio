@@ -1291,7 +1291,26 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun vehicleActionText(): String {
         if (!playing) return "START PLAY FIRST"
         if (driving) {
-            playerX = (playerX + 1.0f).coerceIn(-15.2f, 15.2f)
+            val vehicle = drivingVehicle
+            val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
+            val exitCandidates = listOf(
+                (playerX + 1.25f).coerceIn(-worldLimit, worldLimit) to playerZ,
+                (playerX - 1.25f).coerceIn(-worldLimit, worldLimit) to playerZ,
+                playerX to (playerZ + 1.25f).coerceIn(-worldLimit, worldLimit),
+                playerX to (playerZ - 1.25f).coerceIn(-worldLimit, worldLimit)
+            )
+            val exitPoint = exitCandidates.firstOrNull { candidate ->
+                actors.none { actor ->
+                    actor !== vehicle && (
+                        (actor.kind == 1 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.68f) ||
+                        (actor.kind == 17 && distance(candidate.first, candidate.second, actor.x, actor.z) < 1.45f) ||
+                        (actor.kind == 19 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.95f) ||
+                        (actor.kind == 21 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.52f)
+                    )
+                }
+            } ?: return "NO ROOM TO EXIT"
+            playerX = exitPoint.first
+            playerZ = exitPoint.second
             driving = false
             drivingVehicle = null
             return "EXITED VEHICLE"
