@@ -166,12 +166,12 @@ class MainActivity : Activity() {
                 .setNegativeButton("Закрыть", null)
                 .show()
         }
-        tool("Story") {
+        tool("Журнал") {
             AlertDialog.Builder(this)
-                .setTitle("BAD THEF AUTO · СЮЖЕТ")
+                .setTitle("BAD THEF AUTO · СЮЖЕТ И ЦЕЛИ")
                 .setMessage(renderer.storyText())
-                .setPositiveButton("Продолжить", null)
-                .setNegativeButton("Закрыть", null)
+                .setPositiveButton("ПОНЯТНО", null)
+                .setNegativeButton("ЗАКРЫТЬ", null)
                 .show()
         }
         tool("AI Bridge") { showAiBridge() }
@@ -262,6 +262,25 @@ class MainActivity : Activity() {
         root.addView(pad)
         setContentView(root)
         refresh()
+        // New campaign opening: show the player why the crew is here before gameplay.
+        // Returning players keep their saved progress and are not interrupted.
+        if (!savedCity) {
+            AlertDialog.Builder(this)
+                .setTitle("BAD THEF AUTO · ПРОЛОГ")
+                .setMessage(
+                    "ЛЮДЕНДОРФ, СЕВЕРНЫЙ ЯНКТОН — 2004 ГОД\\n\\n" +
+                    "Метель заметает улицы. Внутри банка Майкл держит заложников под контролем, " +
+                    "Брэд следит за выходом, а Тревор готовится пробраться к хранилищу. " +
+                    "План прост: забрать деньги и исчезнуть до приезда полиции.\\n\\n" +
+                    "Но у каждого в этой команде свой характер. Майкл хочет, чтобы всё шло по плану. " +
+                    "Тревор не терпит приказов. Брэд надеется, что после этого дела они наконец уедут.\\n\\n" +
+                    "Ты играешь за Майкла. Поговори с Брэдом кнопкой TALK, чтобы начать ограбление. " +
+                    "Следи за вкладкой ЖУРНАЛ — там история и текущая цель."
+                )
+                .setPositiveButton("НАЧАТЬ ПРОЛОГ", null)
+                .setCancelable(false)
+                .show()
+        }
         title.post(hudRefresh)
         handleIncomingBridgeIntent(intent)
     }
