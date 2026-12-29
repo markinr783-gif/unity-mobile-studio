@@ -453,12 +453,21 @@ namespace LastDays
         private void BuildZombies()
         {
             EnsureRuntimeRoots();
-            for (int i = 0; i < 14; i++)
+
+            // Keep each infected ID tied to a stable world position. Saves can
+            // then restore the same defeated enemies after the app is restarted.
+            Vector3[] spawnPositions =
             {
-                Vector2 circle = Random.insideUnitCircle.normalized * Random.Range(11f, 43f);
-                Vector3 position = new Vector3(circle.x, 1f, circle.y);
-                CreateInfected(position, i);
-            }
+                new Vector3(-7f, 1f, -16f), new Vector3(7f, 1f, -14f),
+                new Vector3(10f, 1f, 4f), new Vector3(-9f, 1f, 8f),
+                new Vector3(-31f, 1f, -12f), new Vector3(31f, 1f, -13f),
+                new Vector3(-32f, 1f, 26f), new Vector3(32f, 1f, 27f),
+                new Vector3(9f, 1f, 36f), new Vector3(-10f, 1f, 36f),
+                new Vector3(9f, 1f, -32f), new Vector3(-10f, 1f, -32f),
+                new Vector3(-47f, 1f, 18f), new Vector3(47f, 1f, -28f)
+            };
+            for (int i = 0; i < spawnPositions.Length; i++)
+                CreateInfected(spawnPositions[i], i);
 
             // Two infected have settled inside abandoned homes. Their positions
             // are kept clear of the main furniture and near walkable room space.
