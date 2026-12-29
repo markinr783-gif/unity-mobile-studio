@@ -128,7 +128,8 @@ namespace LastDays
 
         private void OnGUI()
         {
-            if (!menuVisible) return;
+            bool showGameOver = GameBootstrap.Instance != null && GameBootstrap.Instance.IsGameOver;
+            if (!menuVisible && !showGameOver) return;
 
             Color previousColor = GUI.color;
             int previousDepth = GUI.depth;
