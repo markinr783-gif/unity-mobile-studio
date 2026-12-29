@@ -1862,17 +1862,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun importObj(source: String): Boolean {
+        // Keep malformed or extremely large OBJ files from exhausting phone memory.
+        if (source.length > 2_000_000) return false
         val vertices = mutableListOf<FloatArray>()
         val triangles = mutableListOf<FloatArray>()
         source.lineSequence().forEach { rawLine ->
             val line = rawLine.trim()
             if (line.startsWith("v ")) {
+                if (vertices.size >= 20_000) return false
                 val parts = line.split(Regex("\\s+"))
                 if (parts.size >= 4) {
                     val x = parts[1].toFloatOrNull()
                     val y = parts[2].toFloatOrNull()
                     val z = parts[3].toFloatOrNull()
-                    if (x != null && y != null && z != null) vertices.add(floatArrayOf(x, y, z))
+                    if (x != null && y != null && z != null &&
+                        x.isFinite() && y.isFinite() && z.isFinite()) {
+                        vertices.add(floatArrayOf(x, y, z))
+                    }
                 }
             } else if (line.startsWith("f ")) {
                 val parts = line.split(Regex("\\s+"))
@@ -1884,6 +1890,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
                 if (indices.size >= 3) {
                     for (i in 1 until indices.size - 1) {
+                        if (triangles.size >= 30_000) return false
                         triangles.add(vertices[indices[0]])
                         triangles.add(vertices[indices[i]])
                         triangles.add(vertices[indices[i + 1]])
