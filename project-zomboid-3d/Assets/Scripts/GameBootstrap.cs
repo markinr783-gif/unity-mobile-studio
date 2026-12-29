@@ -324,8 +324,16 @@ namespace LastDays
             CreateCharacterPart(root, PrimitiveType.Sphere, "Infected head", new Vector3(0f, 0.83f, 0.02f), new Vector3(0.43f, 0.45f, 0.40f), skin);
             for (int side = -1; side <= 1; side += 2)
             {
-                CreateCharacterPart(root, PrimitiveType.Capsule, "Infected arm", new Vector3(side * 0.46f, 0.12f, 0.04f), new Vector3(0.23f, 0.66f, 0.23f), skin);
-                CreateCharacterPart(root, PrimitiveType.Capsule, "Infected leg", new Vector3(side * 0.18f, -0.58f, 0f), new Vector3(0.24f, 0.66f, 0.25f), dark);
+                bool left = side < 0;
+                GameObject armPivot = new GameObject("Animated Infected Arm");
+                armPivot.transform.SetParent(root, false);
+                armPivot.transform.localPosition = new Vector3(side * 0.46f, 0.38f, 0.04f);
+                CreateCharacterPart(armPivot.transform, PrimitiveType.Capsule, "Infected arm", new Vector3(0f, -0.28f, 0f), new Vector3(0.23f, 0.66f, 0.23f), skin);
+
+                GameObject legPivot = new GameObject("Animated Infected Leg");
+                legPivot.transform.SetParent(root, false);
+                legPivot.transform.localPosition = new Vector3(side * 0.18f, -0.24f, 0f);
+                CreateCharacterPart(legPivot.transform, PrimitiveType.Capsule, "Infected leg", new Vector3(0f, -0.31f, 0f), new Vector3(0.24f, 0.66f, 0.25f), dark);
             }
         }
 
