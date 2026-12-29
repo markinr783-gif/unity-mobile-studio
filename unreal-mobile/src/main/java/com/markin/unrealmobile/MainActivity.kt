@@ -1717,6 +1717,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("prologueStage", prologueStage.coerceIn(0, 15))
             .put("chargePlaced", chargePlaced)
             .put("trevorReturning", trevorReturning)
+            .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
             .put("storyVersion", 6)
             .put("selectedHero", selectedHero)
@@ -1766,6 +1767,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 15)
             chargePlaced = root.optBoolean("chargePlaced", false)
             trevorReturning = root.optBoolean("trevorReturning", false)
+            ambushResolved = root.optBoolean("ambushResolved", false)
+            ambushStartNanos = 0L
             selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
             if (cityWorld && root.optInt("storyVersion", 0) < 4) {
