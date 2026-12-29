@@ -845,6 +845,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bankSphere(0.68f, 0.99f, 0f, 0.16f, 0.10f, 0.16f)))
     }
 
+    // Traffic signals share the nearby street-lamp support to keep the intersection readable
+    // without adding extra collision objects or unnecessary draw calls.
+    private fun addTrafficSignal(x: Float, z: Float, axis: Int) {
+        actors.add(WorldActor(37, x, z, style = axis.coerceIn(0, 1)))
+    }
+
     private fun addStreetBench(x: Float, z: Float) {
         val bench = mergeCityMeshes(
             bankBox(0f, -0.22f, 0f, 0.72f, 0.075f, 0.24f),
@@ -1079,6 +1085,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             Pair(-3.55f, 3.55f), Pair(3.55f, 3.55f)
         )) {
             addStreetLamp(lampX, lampZ)
+        }
+
+        // Each corner carries a signal head. Axis 0 controls north/south traffic;
+        // axis 1 is reserved for the crossing east/west stream.
+        for ((signalX, signalZ, axis) in listOf(
+            Triple(-3.55f, -3.55f, 0), Triple(3.55f, -3.55f, 1),
+            Triple(-3.55f, 3.55f, 1), Triple(3.55f, 3.55f, 0)
+        )) {
+            addTrafficSignal(signalX, signalZ, axis)
         }
 
         // Street furniture makes sidewalks feel inhabited without narrowing the roads.
@@ -1405,8 +1420,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     kotlin.math.abs(other.z - car.z) < 3.2f
             }
             val cruiseSpeed = if (index % 2 == 0) 1.45f else 1.25f
-            val speed = if (vehicleAhead) cruiseSpeed * 0.35f else cruiseSpeed
-            car.z += direction * dt * speed
+            // The same 14-second phase is used by the rendered signal heads below.
+            val verticalGreen = (now / 14_000_000_000L) % 2L == 0L
+            val insideRedApproach = if (direction > 0f) {
+                car.z in -3.72f..-2.30f
+            } else {
+                car.z in 2.30f..3.72f
+            }
+            val stoppedBySignal = !verticalGreen && insideRedApproach
+            val speed = when {
+                stoppedBySignal -> 0f
+                vehicleAhead -> cruiseSpeed * 0.35f
+                else -> cruiseSpeed
+            }
+            if (stoppedBySignal) {
+                car.z = if (direction > 0f) -3.55f else 3.55f
+            } else {
+                car.z += direction * dt * speed
+            }
             if (car.z > 15.0f) car.z = -15.0f
             if (car.z < -15.0f) car.z = 15.0f
         }
@@ -2406,7 +2437,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 36 -> "ramp"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 36 -> "ramp"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; 37 -> "traffic_signal"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -2559,6 +2590,32 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
+                37 -> {
+                    val verticalGreen = (frameNowNanos / 14_000_000_000L) % 2L == 0L
+                    val signalGreen = if (actor.style == 0) verticalGreen else !verticalGreen
+                    val housing = floatArrayOf(0.045f, 0.052f, 0.060f, 1f)
+                    Matrix.setIdentityM(itemMatrix, 0)
+                    Matrix.translateM(itemMatrix, 0, actor.x + 0.36f, 0.77f, actor.z + 0.02f)
+                    Matrix.scaleM(itemMatrix, 0, 0.15f, 0.36f, 0.11f)
+                    draw(cube, GLES20.GL_TRIANGLES, 36, housing, combine(itemMatrix))
+                    val bulbColors = listOf(
+                        floatArrayOf(1.0f, 0.10f, 0.07f, 1f),
+                        floatArrayOf(1.0f, 0.62f, 0.08f, 1f),
+                        floatArrayOf(0.12f, 0.92f, 0.28f, 1f)
+                    )
+                    for (bulb in 0..2) {
+                        val active = if (signalGreen) bulb == 2 else bulb == 0
+                        val color = if (active) bulbColors[bulb] else when (bulb) {
+                            0 -> floatArrayOf(0.23f, 0.055f, 0.045f, 1f)
+                            1 -> floatArrayOf(0.24f, 0.15f, 0.035f, 1f)
+                            else -> floatArrayOf(0.035f, 0.22f, 0.075f, 1f)
+                        }
+                        Matrix.setIdentityM(itemMatrix, 0)
+                        Matrix.translateM(itemMatrix, 0, actor.x + 0.36f, 0.96f - bulb * 0.19f, actor.z + 0.145f)
+                        Matrix.scaleM(itemMatrix, 0, 0.065f, 0.065f, 0.045f)
+                        draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, color, combine(itemMatrix))
+                    }
+                }
                 in 4..36 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
