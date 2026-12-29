@@ -114,14 +114,27 @@ namespace LastDays
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch touch = Input.GetTouch(i);
-                if (touch.position.x > Screen.width * 0.58f) continue;
-                if (touch.phase == TouchPhase.Began)
-                { movementFingerId = touch.fingerId; movementFingerOrigin = touch.position; }
+                if (movementFingerId == int.MinValue &&
+                    touch.phase == TouchPhase.Began &&
+                    touch.position.x <= Screen.width * 0.52f)
+                {
+                    movementFingerId = touch.fingerId;
+                    movementFingerOrigin = touch.position;
+                }
+
                 if (touch.fingerId != movementFingerId) continue;
                 if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
-                { movementFingerId = int.MinValue; return Vector2.zero; }
+                {
+                    movementFingerId = int.MinValue;
+                    movementFingerOrigin = Vector2.zero;
+                    return Vector2.zero;
+                }
+
+                // Scale the drag threshold to the screen, not the device-reported DPI
+                // (which is often incorrect or zero on Android devices).
+                float dragRadius = Mathf.Max(70f, Screen.height * 0.10f);
                 Vector2 delta = touch.position - movementFingerOrigin;
-                return Vector2.ClampMagnitude(delta / Mathf.Max(90f, Screen.dpi * 0.75f), 1f);
+                return Vector2.ClampMagnitude(delta / dragRadius, 1f);
             }
             return Vector2.zero;
         }
