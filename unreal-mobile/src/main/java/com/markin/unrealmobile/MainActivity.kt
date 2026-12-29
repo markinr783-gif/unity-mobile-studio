@@ -178,6 +178,7 @@ class MainActivity : Activity() {
         tool("Add Wall") { renderer.addActor(1); refresh() }
         tool("Add Coin") { renderer.addActor(2); refresh() }
         tool("Add Enemy") { renderer.addActor(3); refresh() }
+        tool("Add Ramp") { renderer.addActor(36); refresh("RAMP ADDED") }
         tool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
         tool("City World") { renderer.startCityGame(); refresh("CITY FREE ROAM") }
         tool("Drive") { refresh(renderer.vehicleActionText()) }
@@ -546,9 +547,28 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val n = actors.size
         val x = (((n * 2) % 7) - 3) * 0.72f
         val z = (((n * 3) % 7) - 3) * 0.62f
-        actors.add(WorldActor(kind.coerceIn(1, 3), x, z))
+        if (kind == 36) {
+            actors.add(WorldActor(36, x, z, rampVertices()))
+        } else {
+            actors.add(WorldActor(kind.coerceIn(1, 3), x, z))
+        }
         if (kind == 2) coinTarget++
     }
+
+    private fun rampVertices(): FloatArray = floatArrayOf(
+        // Bottom face
+        -1.0f,-0.55f,-0.8f, 1.0f,-0.55f,0.8f, 1.0f,-0.55f,-0.8f,
+        -1.0f,-0.55f,-0.8f, -1.0f,-0.55f,0.8f, 1.0f,-0.55f,0.8f,
+        // Sloped driving surface
+        -1.0f,-0.55f,0.8f, 1.0f,0.55f,0.8f, 1.0f,-0.55f,-0.8f,
+        -1.0f,-0.55f,0.8f, -1.0f,0.55f,0.8f, 1.0f,0.55f,0.8f,
+        // Rear face
+        -1.0f,-0.55f,-0.8f, 1.0f,-0.55f,-0.8f, 1.0f,0.55f,0.8f,
+        -1.0f,-0.55f,-0.8f, 1.0f,0.55f,0.8f, -1.0f,0.55f,0.8f,
+        // Left and right sides
+        -1.0f,-0.55f,-0.8f, -1.0f,0.55f,0.8f, -1.0f,-0.55f,0.8f,
+        1.0f,-0.55f,-0.8f, 1.0f,-0.55f,0.8f, 1.0f,0.55f,0.8f
+    )
 
     private fun bankBox(cx: Float, cy: Float, cz: Float, sx: Float, sy: Float, sz: Float): FloatArray {
         val unit = cubeVertices()
@@ -1940,7 +1960,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 35),
+                    item.optInt("kind", 1).coerceIn(1, 36),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
@@ -2098,7 +2118,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 36 -> "ramp"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -2135,6 +2155,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 "add_wall" -> addActor(1)
                 "add_coin" -> addActor(2)
                 "add_enemy" -> addActor(3)
+                "add_ramp" -> addActor(36)
                 "build_bank" -> buildBankKit()
                 "toggle_grid" -> toggleGrid()
                 "toggle_lighting" -> toggleLighting()
@@ -2250,7 +2271,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
-                in 4..35 -> {
+                in 4..36 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
@@ -2282,6 +2303,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         33 -> floatArrayOf(0.32f, 0.36f, 0.42f, 1f) // North Yankton freight train
                         34 -> carPaintColor(actor.paint) // wrecked getaway car
                         35 -> floatArrayOf(0.24f, 0.26f, 0.29f, 0.72f) // crash smoke
+                        36 -> floatArrayOf(0.72f, 0.34f, 0.16f, 1f) // editor ramp
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
