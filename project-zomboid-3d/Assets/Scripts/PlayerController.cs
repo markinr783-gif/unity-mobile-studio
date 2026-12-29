@@ -27,6 +27,24 @@ namespace LastDays
             controller = GetComponent<CharacterController>();
         }
 
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) ResetTouchState();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) ResetTouchState();
+        }
+
+        private void ResetTouchState()
+        {
+            movementFingerId = int.MinValue;
+            movementFingerOrigin = Vector2.zero;
+            MobileHUD.SetMove(Vector2.zero);
+            MobileHUD.SetSprint(false);
+        }
+
         private void Start()
         {
             ResolveCamera();
