@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: last-days-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check-unity-license:
     name: Check Unity build credentials
