@@ -802,7 +802,7 @@ namespace LastDays
             Rigidbody pickupBody = item.AddComponent<Rigidbody>();
             pickupBody.isKinematic = true;
             pickupBody.useGravity = false;
-            item.GetComponent<Renderer>().material = Mat(color);
+            item.GetComponent<Renderer>().sharedMaterial = Mat(color);
             WorldPickup pickup = item.AddComponent<WorldPickup>();
             pickup.Type = type;
             pickup.Initialize(persistenceKey);
@@ -836,7 +836,7 @@ namespace LastDays
             container.transform.SetParent(worldLootRoot);
             container.transform.position = position;
             container.transform.localScale = new Vector3(1.25f, 0.85f, 0.8f);
-            container.GetComponent<Renderer>().material = Mat(color);
+            container.GetComponent<Renderer>().sharedMaterial = Mat(color);
             BoxCollider trigger = container.GetComponent<BoxCollider>();
             trigger.isTrigger = true;
             trigger.size = new Vector3(2.6f, 2.4f, 2.6f);
@@ -868,7 +868,7 @@ namespace LastDays
             GameObject item = GameObject.CreatePrimitive(type);
             item.name = name; item.transform.SetParent(parent);
             item.transform.position = position; item.transform.localScale = scale;
-            item.GetComponent<Renderer>().material = material;
+            item.GetComponent<Renderer>().sharedMaterial = material;
             return item;
         }
 
