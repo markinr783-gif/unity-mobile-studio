@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         tool("Add Wall") { renderer.addActor(1); refresh() }
         tool("Add Coin") { renderer.addActor(2); refresh() }
         tool("Add Enemy") { renderer.addActor(3); refresh() }
+        tool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
         tool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -274,6 +275,114 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (kind == 2) coinTarget++
     }
 
+    private fun bankBox(cx: Float, cy: Float, cz: Float, sx: Float, sy: Float, sz: Float): FloatArray {
+        val unit = cubeVertices()
+        return FloatArray(unit.size) { index ->
+            when (index % 3) {
+                0 -> cx + unit[index] * sx
+                1 -> cy + unit[index] * sy
+                else -> cz + unit[index] * sz
+            }
+        }
+    }
+
+    private fun bankSphere(cx: Float, cy: Float, cz: Float, sx: Float, sy: Float, sz: Float): FloatArray {
+        val unit = sphereVertices(8, 12)
+        return FloatArray(unit.size) { index ->
+            when (index % 3) {
+                0 -> cx + unit[index] * sx
+                1 -> cy + unit[index] * sy
+                else -> cz + unit[index] * sz
+            }
+        }
+    }
+
+    private fun bankPart(kind: Int, vararg pieces: FloatArray) {
+        val merged = ArrayList<Float>(pieces.sumOf { it.size })
+        pieces.forEach { piece -> piece.forEach { merged.add(it) } }
+        actors.add(WorldActor(kind, 0f, 0f, merged.toFloatArray()))
+    }
+
+    @Synchronized
+    fun buildBankKit() {
+        actors.clear()
+        // Floor, open-front lobby walls and entrance pillars.
+        bankPart(5, bankBox(0f, -0.66f, 0f, 3.9f, 0.08f, 4.05f))
+        bankPart(6,
+            bankBox(-3.72f, 0.05f, 0f, 0.12f, 0.8f, 4.0f),
+            bankBox(3.72f, 0.05f, 0f, 0.12f, 0.8f, 4.0f),
+            bankBox(0f, 0.05f, -3.78f, 3.72f, 0.8f, 0.12f),
+            bankBox(-3.72f, 0.05f, 3.65f, 0.12f, 0.8f, 0.3f),
+            bankBox(3.72f, 0.05f, 3.65f, 0.12f, 0.8f, 0.3f),
+            bankBox(0f, 0.82f, -3.78f, 3.72f, 0.08f, 0.12f)
+        )
+        // Reception counters, teller desks, waiting benches and ATM housings.
+        bankPart(7,
+            bankBox(-1.25f, -0.25f, -1.38f, 1.2f, 0.32f, 0.42f),
+            bankBox(1.25f, -0.25f, -1.38f, 1.2f, 0.32f, 0.42f),
+            bankBox(-1.25f, -0.48f, -2.05f, 0.85f, 0.12f, 0.35f),
+            bankBox(1.25f, -0.48f, -2.05f, 0.85f, 0.12f, 0.35f),
+            bankBox(-2.2f, -0.47f, 2.25f, 0.9f, 0.18f, 0.28f),
+            bankBox(2.2f, -0.47f, 2.25f, 0.9f, 0.18f, 0.28f),
+            bankBox(-3.25f, -0.15f, 1.25f, 0.28f, 0.62f, 0.38f),
+            bankBox(3.25f, -0.15f, 1.25f, 0.28f, 0.62f, 0.38f)
+        )
+        // Reinforced teller glass and service-window dividers.
+        bankPart(8,
+            bankBox(-1.25f, 0.32f, -1.38f, 1.15f, 0.48f, 0.045f),
+            bankBox(1.25f, 0.32f, -1.38f, 1.15f, 0.48f, 0.045f),
+            bankBox(0f, 0.35f, -1.38f, 0.06f, 0.55f, 0.08f)
+        )
+        // Three hostages: body, raised arms and heads.
+        bankPart(9,
+            bankBox(-1.65f, -0.18f, 0.75f, 0.24f, 0.5f, 0.18f),
+            bankBox(-1.65f, -0.48f, 0.75f, 0.11f, 0.22f, 0.12f),
+            bankBox(-1.9f, 0.12f, 0.75f, 0.12f, 0.34f, 0.12f),
+            bankBox(-1.4f, 0.12f, 0.75f, 0.12f, 0.34f, 0.12f),
+            bankBox(0f, -0.18f, 1.05f, 0.24f, 0.5f, 0.18f),
+            bankBox(0f, -0.48f, 1.05f, 0.11f, 0.22f, 0.12f),
+            bankBox(-0.25f, 0.12f, 1.05f, 0.12f, 0.34f, 0.12f),
+            bankBox(0.25f, 0.12f, 1.05f, 0.12f, 0.34f, 0.12f),
+            bankBox(1.65f, -0.18f, 0.75f, 0.24f, 0.5f, 0.18f),
+            bankBox(1.65f, -0.48f, 0.75f, 0.11f, 0.22f, 0.12f),
+            bankBox(1.4f, 0.12f, 0.75f, 0.12f, 0.34f, 0.12f),
+            bankBox(1.9f, 0.12f, 0.75f, 0.12f, 0.34f, 0.12f)
+        )
+        bankPart(10,
+            bankSphere(-1.65f, 0.36f, 0.75f, 0.17f, 0.18f, 0.17f),
+            bankSphere(0f, 0.36f, 1.05f, 0.17f, 0.18f, 0.17f),
+            bankSphere(1.65f, 0.36f, 0.75f, 0.17f, 0.18f, 0.17f)
+        )
+        // Security guard at the service side.
+        bankPart(11,
+            bankBox(2.55f, -0.2f, -0.65f, 0.26f, 0.56f, 0.2f),
+            bankBox(2.3f, -0.18f, -0.65f, 0.12f, 0.42f, 0.12f),
+            bankBox(2.8f, -0.18f, -0.65f, 0.12f, 0.42f, 0.12f),
+            bankBox(2.45f, -0.49f, -0.65f, 0.12f, 0.24f, 0.13f),
+            bankBox(2.65f, -0.49f, -0.65f, 0.12f, 0.24f, 0.13f)
+        )
+        bankPart(10, bankSphere(2.55f, 0.28f, -0.65f, 0.17f, 0.18f, 0.17f))
+        // Vault frame, heavy door, handle and ceiling lights.
+        bankPart(12,
+            bankBox(0f, 0.08f, -3.55f, 1.15f, 0.9f, 0.18f),
+            bankBox(0f, 0.08f, -3.32f, 0.88f, 0.7f, 0.12f),
+            bankBox(0.55f, 0.08f, -3.20f, 0.08f, 0.18f, 0.08f)
+        )
+        bankPart(13,
+            bankBox(-2.1f, 0.72f, 0f, 0.8f, 0.035f, 0.22f),
+            bankBox(0f, 0.72f, 0f, 0.8f, 0.035f, 0.22f),
+            bankBox(2.1f, 0.72f, 0f, 0.8f, 0.035f, 0.22f)
+        )
+        playerX = 0f
+        playerZ = 2.65f
+        score = 0
+        coinTarget = 0
+        playing = false
+        showGrid = false
+        angleX = -28f
+        angleY = 18f
+    }
+
     fun toggleGrid() {
         showGrid = !showGrid
     }
@@ -367,7 +476,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 4),
+                    item.optInt("kind", 1).coerceIn(1, 13),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh
@@ -461,7 +570,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; else -> "imported_model" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; else -> "ceiling_lights" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("vertices", actor.mesh?.size?.div(3) ?: 0))
@@ -495,6 +604,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 "add_wall" -> addActor(1)
                 "add_coin" -> addActor(2)
                 "add_enemy" -> addActor(3)
+                "build_bank" -> buildBankKit()
                 "toggle_grid" -> toggleGrid()
                 "toggle_lighting" -> toggleLighting()
                 "new_level" -> newLevel()
@@ -573,10 +683,22 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     Matrix.scaleM(itemMatrix, 0, 0.62f, 0.62f, 0.62f)
                     draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.92f, 0.18f, 0.24f, 1f), combine(itemMatrix))
                 }
-                4 -> {
+                in 4..13 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = buffer(actor.mesh ?: FloatArray(0))
-                    draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, floatArrayOf(0.62f, 0.50f, 0.92f, 1f), combine(itemMatrix))
+                    val tint = when (actor.kind) {
+                        5 -> floatArrayOf(0.43f, 0.45f, 0.48f, 1f)
+                        6 -> floatArrayOf(0.70f, 0.66f, 0.56f, 1f)
+                        7 -> floatArrayOf(0.38f, 0.23f, 0.15f, 1f)
+                        8 -> floatArrayOf(0.25f, 0.68f, 0.78f, 1f)
+                        9 -> floatArrayOf(0.25f, 0.43f, 0.35f, 1f)
+                        10 -> floatArrayOf(0.86f, 0.66f, 0.51f, 1f)
+                        11 -> floatArrayOf(0.14f, 0.27f, 0.43f, 1f)
+                        12 -> floatArrayOf(0.58f, 0.62f, 0.67f, 1f)
+                        13 -> floatArrayOf(0.94f, 0.83f, 0.55f, 1f)
+                        else -> floatArrayOf(0.62f, 0.50f, 0.92f, 1f)
+                    }
+                    draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
                 }
             }
         }
