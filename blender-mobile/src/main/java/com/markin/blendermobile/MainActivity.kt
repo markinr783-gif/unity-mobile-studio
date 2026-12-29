@@ -574,18 +574,22 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         Matrix.rotateM(pickModel, 0, item.rotZ, 0f, 0f, 1f)
         Matrix.scaleM(pickModel, 0, item.scale, item.scale, item.scale)
         Matrix.multiplyMM(pickMvp, 0, vp, 0, pickModel, 0)
-        val points = ArrayList<Pair<Float, Float>>(vertices.size / 3)
+        // Keep normalized depth as well as screen coordinates so overlapping
+        // edges prefer the surface closest to the camera.
+        val points = ArrayList<FloatArray>(vertices.size / 3)
         val projected = FloatArray(4)
         for (i in vertices.indices step 3) {
             val p = floatArrayOf(vertices[i], vertices[i + 1], vertices[i + 2], 1f)
             Matrix.multiplyMV(projected, 0, pickMvp, 0, p, 0)
-            if (projected[3] <= 0.001f) points.add(Pair(Float.NaN, Float.NaN))
-            else points.add(Pair(
+            if (projected[3] <= 0.001f) points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
+            else points.add(floatArrayOf(
                 (projected[0] / projected[3] + 1f) * 0.5f * viewportWidth,
-                (1f - projected[1] / projected[3]) * 0.5f * viewportHeight
+                (1f - projected[1] / projected[3]) * 0.5f * viewportHeight,
+                projected[2] / projected[3]
             ))
         }
         var bestDistance = 14f * 14f
+        var bestDepth = Float.POSITIVE_INFINITY
         var bestA = -1
         var bestB = -1
         var edgeIndex = -1
@@ -595,18 +599,22 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             for (pair in arrayOf(intArrayOf(base, base + 1), intArrayOf(base + 1, base + 2), intArrayOf(base + 2, base))) {
                 val a = points[pair[0]]
                 val b = points[pair[1]]
-                if (a.first.isFinite() && b.first.isFinite()) {
-                    val dx = b.first - a.first
-                    val dy = b.second - a.second
+                if (a[0].isFinite() && b[0].isFinite()) {
+                    val dx = b[0] - a[0]
+                    val dy = b[1] - a[1]
                     val lengthSquared = dx * dx + dy * dy
-                    val t = if (lengthSquared > 0.0001f) (((screenX - a.first) * dx + (screenY - a.second) * dy) / lengthSquared).coerceIn(0f, 1f) else 0f
-                    val nearX = a.first + t * dx
-                    val nearY = a.second + t * dy
+                    val t = if (lengthSquared > 0.0001f) (((screenX - a[0]) * dx + (screenY - a[1]) * dy) / lengthSquared).coerceIn(0f, 1f) else 0f
+                    val nearX = a[0] + t * dx
+                    val nearY = a[1] + t * dy
                     val ex = screenX - nearX
                     val ey = screenY - nearY
                     val distance = ex * ex + ey * ey
-                    if (distance < bestDistance) {
+                    val depth = a[2] + t * (b[2] - a[2])
+                    val clearlyCloserOnScreen = distance < bestDistance - 0.5f
+                    val sameScreenHit = kotlin.math.abs(distance - bestDistance) <= 0.5f
+                    if (clearlyCloserOnScreen || (sameScreenHit && depth < bestDepth)) {
                         bestDistance = distance
+                        bestDepth = depth
                         bestA = pair[0]
                         bestB = pair[1]
                         edgeIndex = currentEdge
