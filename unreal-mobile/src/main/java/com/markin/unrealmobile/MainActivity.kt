@@ -98,7 +98,7 @@ class MainActivity : Activity() {
         tool("Add Enemy") { renderer.addActor(3); refresh() }
         tool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
         tool("City World") { renderer.startCityGame(); refresh("CITY FREE ROAM") }
-        tool("Drive") { refresh(if (renderer.toggleVehicle()) "DRIVING MODE" else "ON FOOT") }
+        tool("Drive") { refresh(renderer.vehicleActionText()) }
         tool("Fire") { refresh(renderer.fireWeapon()) }
         tool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -260,6 +260,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var score = 0
     private var cityWorld = false
     @Volatile private var driving = false
+    private var drivingVehicle: WorldActor? = null
     private var coinTarget = 0
     private var health = 100
     private var wantedLevel = 0
@@ -297,6 +298,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerZ = 1.8f
         score = 0
         driving = false
+        drivingVehicle = null
         health = 100
         wantedLevel = 0
         lastAiUpdateNanos = 0L
@@ -480,7 +482,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun buildCityKit() {
         cityWorld = true
         actors.clear()
-        bankPart(5, bankBox(0f, -0.66f, 0f, 18f, 0.08f, 18f))
+        drivingVehicle = null
+        bankPart(5, bankBox(0f, -0.66f, 0f, 36f, 0.08f, 36f))
         bankPart(14,
             bankBox(0f, -0.575f, 0f, 2.8f, 0.035f, 17f),
             bankBox(0f, -0.575f, 0f, 17f, 0.035f, 2.8f),
@@ -494,6 +497,16 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val laneMarks = ArrayList<FloatArray>()
         for (z in -6..6 step 2) laneMarks.add(bankBox(0f, -0.525f, z.toFloat(), 0.055f, 0.012f, 0.62f))
         for (x in -6..6 step 2) laneMarks.add(bankBox(x.toFloat(), -0.525f, 0f, 0.62f, 0.012f, 0.055f))
+        bankPart(14,
+            bankBox(-8.8f, -0.575f, 0f, 2.35f, 0.035f, 34f),
+            bankBox(8.8f, -0.575f, 0f, 2.35f, 0.035f, 34f),
+            bankBox(0f, -0.575f, -8.8f, 34f, 0.035f, 2.35f),
+            bankBox(0f, -0.575f, 8.8f, 34f, 0.035f, 2.35f))
+        bankPart(15,
+            bankBox(-10.25f, -0.54f, 0f, 0.65f, 0.055f, 34f),
+            bankBox(10.25f, -0.54f, 0f, 0.65f, 0.055f, 34f),
+            bankBox(0f, -0.54f, -10.25f, 34f, 0.055f, 0.65f),
+            bankBox(0f, -0.54f, 10.25f, 34f, 0.055f, 0.65f))
         bankPart(16, *laneMarks.toTypedArray())
 
         addCityBuilding(-4.8f, -4.8f, 2.7f, 2.7f, 3.1f)
@@ -502,11 +515,25 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addCityBuilding(4.8f, 4.8f, 2.7f, 2.7f, 3.4f)
         addCityBuilding(-7.8f, -4.8f, 1.8f, 2.4f, 1.9f)
         addCityBuilding(7.8f, 4.8f, 1.8f, 2.4f, 2.1f)
+        addCityBuilding(-13.0f, -4.8f, 2.8f, 3.0f, 2.2f)
+        addCityBuilding(13.0f, -4.8f, 2.8f, 3.0f, 3.0f)
+        addCityBuilding(-13.0f, 4.8f, 2.8f, 3.0f, 2.6f)
+        addCityBuilding(13.0f, 4.8f, 2.8f, 3.0f, 2.0f)
+        addCityBuilding(-4.8f, -13.0f, 3.0f, 2.8f, 3.5f)
+        addCityBuilding(4.8f, -13.0f, 3.0f, 2.8f, 2.5f)
+        addCityBuilding(-4.8f, 13.0f, 3.0f, 2.8f, 2.3f)
+        addCityBuilding(4.8f, 13.0f, 3.0f, 2.8f, 3.2f)
 
         addCityCar(-0.88f, -4.2f)
         addCityCar(0.88f, 4.2f)
         addCityCar(-4.2f, 0.88f)
         addCityCar(4.2f, -0.88f)
+        addCityCar(-12.0f, 0.9f)
+        addCityCar(12.0f, -0.9f)
+        addCityCar(-0.9f, 12.0f)
+        addCityCar(0.9f, -12.0f)
+        actors.add(WorldActor(24, -0.55f, -7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
+        actors.add(WorldActor(24, 0.55f, 7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
 
         for ((x, z) in listOf(
             Pair(-2.45f, -3.0f), Pair(2.45f, -3.0f),
@@ -519,6 +546,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         actors.add(WorldActor(2, 2.35f, -5.7f))
         actors.add(WorldActor(2, -2.35f, 5.7f))
         actors.add(WorldActor(2, 2.35f, 5.7f))
+        actors.add(WorldActor(2, -12.2f, -6.0f))
+        actors.add(WorldActor(2, 12.2f, 6.0f))
+        actors.add(WorldActor(2, -6.0f, 12.2f))
+        actors.add(WorldActor(2, 6.0f, -12.2f))
 
         // Civilians and street trouble make the block feel inhabited.
         addCivilian(-2.75f, -0.35f, 0f)
@@ -528,6 +559,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         actors.add(WorldActor(3, -0.95f, 1.25f))
         actors.add(WorldActor(3, 1.15f, -1.15f))
         addPoliceCar(-0.8f, -6.3f)
+        addCivilian(-12.4f, 1.1f, 0f)
+        addCivilian(12.4f, -1.1f, 0f)
+        addCivilian(1.1f, 12.4f, 0f)
+        addCivilian(-1.1f, -12.4f, 0f)
 
         playerX = 0f
         playerZ = 5.2f
@@ -536,8 +571,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         wantedLevel = 0
         lastAiUpdateNanos = 0L
         lastPoliceImpactNanos = 0L
-        coinTarget = 4
+        coinTarget = 8
         driving = false
+        drivingVehicle = null
         playing = false
         showGrid = false
         angleX = -32f
