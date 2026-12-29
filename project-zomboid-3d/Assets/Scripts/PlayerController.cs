@@ -22,6 +22,7 @@ namespace LastDays
         private float pitch = 16f;
         private float verticalVelocity;
         private float attackCooldown;
+        private float attackAnimationTimer;
         private int movementFingerId = int.MinValue;
         private Vector2 movementFingerOrigin;
         private Transform leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot;
@@ -130,6 +131,7 @@ namespace LastDays
             if (attackCooldown > 0f) attackCooldown -= Time.deltaTime;
             UpdateCamera();
             UpdateLocomotionAnimation(input);
+            UpdateAttackAnimation();
         }
 
         private Vector2 ReadMovementInput()
@@ -242,6 +244,19 @@ namespace LastDays
             if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Euler(swing * 0.72f, 0f, 0f);
         }
 
+        private void UpdateAttackAnimation()
+        {
+            if (attackAnimationTimer <= 0f) return;
+            attackAnimationTimer = Mathf.Max(0f, attackAnimationTimer - Time.deltaTime);
+            float progress = 1f - attackAnimationTimer / 0.28f;
+            float strike = Mathf.Sin(progress * Mathf.PI) * 105f;
+            if (rightArmPivot != null)
+            {
+                float locomotionSwing = Mathf.Sin(animationPhase) * 34f * (MobileHUD.MoveInput.sqrMagnitude > 0.01f ? 1f : 0.15f);
+                rightArmPivot.localRotation = Quaternion.Euler(locomotionSwing * 0.72f - strike, 0f, 0f);
+            }
+        }
+
         private void UpdateCamera()
         {
             ResolveCamera();
@@ -299,6 +314,7 @@ namespace LastDays
         {
             if (attackCooldown > 0f || GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
             attackCooldown = 0.55f;
+            attackAnimationTimer = 0.28f;
 
             // Isometric controls need a broader melee arc because the survivor
             // faces the last movement direction, not necessarily the target.
