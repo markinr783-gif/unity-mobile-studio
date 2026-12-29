@@ -89,3 +89,8 @@ This is an original low-poly open-world prototype, not a copy of GTA V assets, c
 ## Bad Thef Auto 0.2.2 — playable city opens automatically
 
 The launcher now starts directly in a playable city session on first launch, rather than the old sparse editor test level. Older saved editor levels without a city-world marker are migrated to the city start. Saving a city session preserves its city-world marker. The City World and New Level controls also restart the playable city.
+
+
+## Bad Thef Auto 0.2.3 — isolated Android package
+
+This build uses the distinct Android application ID `com.markin.badthefauto.city`, allowing it to be installed alongside earlier prototype packages without an update/signature collision.
