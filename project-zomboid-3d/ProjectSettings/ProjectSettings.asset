@@ -4,6 +4,7 @@
 PlayerSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 26
+  activeInputHandler: 0
   productGUID: 6f617374646179732d7269766572746f
   AndroidProfiler: 0
   AndroidFilterTouchesWhenObscured: 0
