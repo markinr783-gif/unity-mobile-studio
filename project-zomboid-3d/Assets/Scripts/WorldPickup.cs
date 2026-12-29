@@ -6,9 +6,13 @@ namespace LastDays
 
     public sealed class WorldPickup : MonoBehaviour
     {
+        public static WorldPickup Nearby { get; private set; }
         public PickupType Type;
         private float spin;
         private Vector3 startPosition;
+        private bool collected;
+
+        public string DisplayName => gameObject.name;
 
         private void Start()
         {
@@ -20,13 +24,51 @@ namespace LastDays
             spin += Time.deltaTime;
             transform.position = startPosition + Vector3.up * (Mathf.Sin(spin * 2f) * 0.12f);
             transform.Rotate(0f, 55f * Time.deltaTime, 0f, Space.World);
+            if (Nearby == this && GameBootstrap.Instance != null &&
+                GameBootstrap.Instance.Player != null &&
+                Vector3.Distance(GameBootstrap.Instance.Player.transform.position, transform.position) > 3.2f)
+                Nearby = null;
         }
 
         private void OnTriggerEnter(Collider other)
         {
-            if (!other.GetComponent<PlayerController>()) return;
-            GameBootstrap.Instance?.Collect(Type);
-            Destroy(gameObject);
+            if (other.GetComponent<PlayerController>() != null)
+                Nearby = this;
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null && Nearby == null)
+                Nearby = this;
+        }
+
+        private void OnTriggerExit(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null && Nearby == this)
+                Nearby = null;
+        }
+
+        public static bool TryCollectNearby()
+        {
+            WorldPickup pickup = Nearby;
+            if (pickup == null || pickup.collected || GameBootstrap.Instance == null ||
+                GameBootstrap.Instance.Player == null) return false;
+            if (Vector3.Distance(GameBootstrap.Instance.Player.transform.position, pickup.transform.position) > 3.2f)
+            {
+                Nearby = null;
+                return false;
+            }
+
+            pickup.collected = true;
+            Nearby = null;
+            GameBootstrap.Instance.Collect(pickup.Type);
+            Destroy(pickup.gameObject);
+            return true;
+        }
+
+        private void OnDestroy()
+        {
+            if (Nearby == this) Nearby = null;
         }
     }
 
