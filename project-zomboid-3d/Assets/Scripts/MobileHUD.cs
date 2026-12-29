@@ -304,40 +304,40 @@ namespace LastDays
             GUI.color = Color.white;
             GUIStyle heading = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(27f * scale), fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
             GUIStyle label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(19f * scale), normal = { textColor = new Color(0.82f, 0.88f, 0.85f) } };
-            GUI.Label(new Rect(panel.x + 22f, panel.y + 15f, width - 44f, 38f), "ГРАФИКА И УПРАВЛЕНИЕ", heading);
+            GUI.Label(new Rect(panel.x + 22f, (panel.y + 15f * scale), width - 44f, 38f), "ГРАФИКА И УПРАВЛЕНИЕ", heading);
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + 65f, width - 48f, 28f), "Качество графики", label);
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 65f * scale), width - 48f, 28f), "Качество графики", label);
             string[] presets = { "НИЗКОЕ", "СРЕДНЕЕ", "ВЫСОКОЕ" };
             float gap = 8f;
             float buttonWidth = (width - 64f - gap * 2f) / 3f;
             for (int i = 0; i < presets.Length; i++)
             {
-                Rect r = new Rect(panel.x + 24f + i * (buttonWidth + gap), panel.y + 98f, buttonWidth, 43f * scale);
+                Rect r = new Rect(panel.x + 24f + i * (buttonWidth + gap), (panel.y + 98f * scale), buttonWidth, 43f * scale);
                 string caption = graphicsPreset == i ? "✓ " + presets[i] : presets[i];
                 if (GUI.Button(r, caption)) { graphicsPreset = i; ApplyGraphicsSettings(); }
             }
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + 158f, width - 48f, 28f), "Тени: " + (graphicsShadows ? "ВКЛ" : "ВЫКЛ"), label);
-            if (GUI.Button(new Rect(panel.x + width - 180f, panel.y + 154f, 150f, 38f * scale), graphicsShadows ? "ОТКЛЮЧИТЬ" : "ВКЛЮЧИТЬ"))
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 158f * scale), width - 48f, 28f), "Тени: " + (graphicsShadows && graphicsPreset > 0 ? "ВКЛ" : "ВЫКЛ"), label);
+            if (GUI.Button(new Rect(panel.x + width - 180f, (panel.y + 154f * scale), 150f, 38f * scale), graphicsShadows ? "ОТКЛЮЧИТЬ" : "ВКЛЮЧИТЬ"))
             {
                 graphicsShadows = !graphicsShadows;
                 PlayerPrefs.SetInt("LastDays.GraphicsShadows", graphicsShadows ? 1 : 0);
                 ApplyGraphicsSettings();
             }
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + 207f, width - 48f, 28f), "Частота кадров: " + graphicsFps + " FPS", label);
-            if (GUI.Button(new Rect(panel.x + 24f, panel.y + 240f, width - 48f, 38f * scale), "ИЗМЕНИТЬ 30 / 45 / 60"))
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 207f * scale), width - 48f, 28f), "Частота кадров: " + graphicsFps + " FPS", label);
+            if (GUI.Button(new Rect(panel.x + 24f, (panel.y + 240f * scale), width - 48f, 38f * scale), "ИЗМЕНИТЬ 30 / 45 / 60"))
             {
                 graphicsFps = graphicsFps == 30 ? 45 : graphicsFps == 45 ? 60 : 30;
                 ApplyGraphicsSettings();
             }
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + 292f, width - 48f, 28f), "Чувствительность камеры", label);
-            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + 325f, width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 292f * scale), width - 48f, 28f), "Чувствительность камеры", label);
+            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 325f * scale), width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
             if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + 356f, width - 48f, 28f), "Громкость", label);
-            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + 389f, width - 48f, 22f), AudioListener.volume, 0f, 1f);
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 356f * scale), width - 48f, 28f), "Громкость", label);
+            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 389f * scale), width - 48f, 22f), AudioListener.volume, 0f, 1f);
             AudioListener.volume = volume;
             PlayerPrefs.SetFloat("LastDays.Volume", volume);
 
