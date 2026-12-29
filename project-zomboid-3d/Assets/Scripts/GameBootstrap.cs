@@ -1103,6 +1103,38 @@ namespace LastDays
             return false;
         }
 
+        public bool TryGetCampObjectiveTarget(out Vector3 target, out string label)
+        {
+            target = Vector3.zero;
+            label = "";
+            if (!schoolCampReached || campReturned) return false;
+
+            if (campGatePartsFound < 2)
+            {
+                string westKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-12.2f) + "." + Mathf.RoundToInt(49.5f);
+                string eastKey = "LastDays.WorldSearch." + Mathf.RoundToInt(12.2f) + "." + Mathf.RoundToInt(49.5f);
+                if (PlayerPrefs.GetInt(westKey, 0) == 0)
+                    target = new Vector3(-12.2f, 0.55f, 49.5f);
+                else if (PlayerPrefs.GetInt(eastKey, 0) == 0)
+                    target = new Vector3(12.2f, 0.55f, 49.5f);
+                else
+                    return false;
+                label = "МАТЕРИАЛЫ ДЛЯ ВОРОТ";
+                return true;
+            }
+
+            if (!sashaClueFound)
+            {
+                target = new Vector3(0f, 0.55f, 68f);
+                label = "РЮКЗАК САШИ";
+                return true;
+            }
+
+            target = SchoolCampPosition;
+            label = "ВЕРНИТЕСЬ К МАРКУ";
+            return true;
+        }
+
         public void CompleteCampObjective(string missionKey)
         {
             if (!CanSearchCampObjective(missionKey)) return;
