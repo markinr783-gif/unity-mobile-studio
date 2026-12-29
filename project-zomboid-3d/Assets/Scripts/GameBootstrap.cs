@@ -745,7 +745,7 @@ namespace LastDays
             CreateSearchableContainer("Кладовка второго дома", new Vector3(15.1f, 0.55f, -22.6f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
             CreateSearchableContainer("Аптечный ящик третьего дома", new Vector3(-19.6f, 0.55f, 14.2f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
             // Rare ammunition cache hidden in the back room of the third house.
-            CreateSearchableContainer("Запертый оружейный тайник", new Vector3(-26.1f, 0.55f, 19.4f), PickupType.Ammo, new Color(0.38f, 0.32f, 0.16f));
+            CreateSearchableContainer("Оружейный тайник", new Vector3(-26.1f, 0.55f, 19.4f), PickupType.Ammo, new Color(0.38f, 0.32f, 0.16f));
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
