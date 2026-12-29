@@ -28,6 +28,8 @@ namespace LastDays
         private Transform worldRoot;
         private Transform worldActorsRoot;
         private Transform worldLootRoot;
+        private readonly System.Collections.Generic.HashSet<string> persistentWorldKeys =
+            new System.Collections.Generic.HashSet<string>();
 
         public bool HasSavedGame => PlayerPrefs.GetInt("LastDays.SaveVersion", 0) > 0;
 
@@ -422,6 +424,15 @@ namespace LastDays
             }
         }
 
+        private void ClearPersistentWorldState()
+        {
+            foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
+            persistentWorldKeys.Clear();
+            for (int i = 0; i < 16; i++)
+                PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
+            PlayerPrefs.Save();
+        }
+
         private void RebuildRuntimeEntities()
         {
             WorldPickup.ClearNearby();
@@ -454,6 +465,7 @@ namespace LastDays
 
         private void CreateInfected(Vector3 position, int variant)
         {
+            if (PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             zombie.transform.SetParent(worldActorsRoot, false);
             zombie.name = variant >= 14 ? "House infected" : "Infected";
@@ -484,7 +496,8 @@ namespace LastDays
             if (ringCollider != null) ringCollider.enabled = false;
             threatRing.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.48f, 0.12f, 0.09f));
             threatRing.GetComponent<Renderer>().enabled = false;
-            zombie.AddComponent<ZombieAI>();
+            ZombieAI infectedAI = zombie.AddComponent<ZombieAI>();
+            infectedAI.SetSpawnId(variant);
         }
 
         // Optional imported models live in Assets/Resources/LastDays/Characters/.
@@ -608,7 +621,8 @@ namespace LastDays
         public void StartNewGame(bool freeRoam)
         {
             // A second New Game must restore supplies and infected removed during the previous run.
-            if (sessionStarted) RebuildRuntimeEntities();
+            ClearPersistentWorldState();
+            RebuildRuntimeEntities();
             IsGameOver = false;
             radioReached = false;
             hasFood = false;
@@ -756,6 +770,10 @@ namespace LastDays
 
         private void CreatePickup(PickupType type, Vector3 position, Color color, string label)
         {
+            string persistenceKey = "LastDays.WorldPickup." + type + "." +
+                Mathf.RoundToInt(position.x) + "." + Mathf.RoundToInt(position.z);
+            persistentWorldKeys.Add(persistenceKey);
+            if (PlayerPrefs.GetInt(persistenceKey, 0) != 0) return;
             GameObject item = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             item.name = label;
             item.transform.SetParent(worldActorsRoot, false);
@@ -768,7 +786,9 @@ namespace LastDays
             pickupBody.isKinematic = true;
             pickupBody.useGravity = false;
             item.GetComponent<Renderer>().material = Mat(color);
-            item.AddComponent<WorldPickup>().Type = type;
+            WorldPickup pickup = item.AddComponent<WorldPickup>();
+            pickup.Type = type;
+            pickup.Initialize(persistenceKey);
         }
 
 
@@ -790,6 +810,10 @@ namespace LastDays
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
         {
+            string persistenceKey = "LastDays.WorldSearch." +
+                Mathf.RoundToInt(position.x) + "." + Mathf.RoundToInt(position.z);
+            persistentWorldKeys.Add(persistenceKey);
+            if (PlayerPrefs.GetInt(persistenceKey, 0) != 0) return;
             GameObject container = GameObject.CreatePrimitive(PrimitiveType.Cube);
             container.name = label;
             container.transform.SetParent(worldLootRoot);
@@ -802,7 +826,7 @@ namespace LastDays
             Rigidbody body = container.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
-            container.AddComponent<SearchableContainer>().Initialize(loot);
+            container.AddComponent<SearchableContainer>().Initialize(loot, persistenceKey);
         }
 
         private void BuildRadioStation()
@@ -880,44 +904,45 @@ namespace LastDays
 
         public void Collect(PickupType type)
         {
+            if (PlayerStats == null) return;
             switch (type)
             {
                 case PickupType.Food:
                     PlayerStats.AddFoodItem();
                     hasFood = true;
                     supplies++;
-                    hud.SetMessage("Консервы убраны в рюкзак. Нажми ЕДА, чтобы поесть.");
+                    hud?.SetMessage("Консервы убраны в рюкзак. Нажми ЕДА, чтобы поесть.");
                     break;
                 case PickupType.Water:
                     PlayerStats.AddWaterItem();
                     hasWater = true;
                     supplies++;
-                    hud.SetMessage("Бутылка воды в рюкзаке. Нажми ВОДА, чтобы пить.");
+                    hud?.SetMessage("Бутылка воды в рюкзаке. Нажми ВОДА, чтобы пить.");
                     break;
                 case PickupType.Medkit:
                     PlayerStats.AddMedkitItem();
-                    hud.SetMessage("Аптечка добавлена в рюкзак.");
+                    hud?.SetMessage("Аптечка добавлена в рюкзак.");
                     break;
                 case PickupType.Ammo:
                     PlayerStats.AddAmmo();
-                    hud.SetMessage("Патроны подобраны и сохранены.");
+                    hud?.SetMessage("Патроны подобраны и сохранены.");
                     break;
             }
 
             if (IsFreeRoam)
-            {
                 CurrentObjective = "СВОБОДНЫЙ РЕЖИМ • Исследуй Ривертон, собирай припасы и выживай.";
-                return;
+            else if (!radioReached)
+            {
+                if (hasFood && hasWater)
+                    CurrentObjective = "Доберитесь до радиостанции на востоке (у высокой вышки).";
+                else if (hasFood)
+                    CurrentObjective = "Найдите бутылку воды (1/2).";
+                else if (hasWater)
+                    CurrentObjective = "Найдите консервы (1/2).";
+                else
+                    CurrentObjective = "Найдите консервы и воду (0/2).";
             }
-            if (radioReached) return;
-            if (hasFood && hasWater)
-                CurrentObjective = "Доберитесь до радиостанции на востоке (у высокой вышки).";
-            else if (hasFood)
-                CurrentObjective = "Найдите бутылку воды (1/2).";
-            else if (hasWater)
-                CurrentObjective = "Найдите консервы (1/2).";
-            else
-                CurrentObjective = "Найдите консервы и воду (0/2).";
+            SaveGame();
         }
 
         public void ReachRadioStation()
@@ -933,9 +958,20 @@ namespace LastDays
             hud.SetMessage("Сигнал пойман. Кто-то ещё жив.");
             hud.SetSubtitle("ИРИНА: Меня зовут Ирина. Я слышу тебя. У школы на севере собираются выжившие. Но будь осторожен — дорога туда опасна.", 8f);
             Debug.Log("[LastDays] Story chapter 1 completed: first radio contact with Irina.");
+            SaveGame();
         }
 
-        public void OnZombieKilled() { kills++; hud?.SetMessage("Заражённый устранён."); }
+        public void OnZombieKilled(int infectedId)
+        {
+            kills++;
+            if (infectedId >= 0)
+                PlayerPrefs.SetInt("LastDays.KilledZombie." + infectedId, 1);
+            PlayerPrefs.Save();
+            hud?.SetMessage("Заражённый устранён.");
+            SaveGame();
+        }
+
+        public void OnZombieKilled() { OnZombieKilled(-1); }
     }
 
     /// <summary>
