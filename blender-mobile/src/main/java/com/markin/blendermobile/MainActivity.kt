@@ -527,29 +527,45 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         Matrix.rotateM(pickModel, 0, item.rotZ, 0f, 0f, 1f)
         Matrix.scaleM(pickModel, 0, item.scale, item.scale, item.scale)
         Matrix.multiplyMM(pickMvp, 0, vp, 0, pickModel, 0)
-        val points = ArrayList<Pair<Float, Float>>(vertices.size / 3)
+        // Store screen coordinates and normalized depth for each mesh vertex.
+        val points = ArrayList<FloatArray>(vertices.size / 3)
         val projected = FloatArray(4)
         for (i in vertices.indices step 3) {
             val p = floatArrayOf(vertices[i], vertices[i + 1], vertices[i + 2], 1f)
             Matrix.multiplyMV(projected, 0, pickMvp, 0, p, 0)
-            if (projected[3] <= 0.001f) points.add(Pair(Float.NaN, Float.NaN))
-            else points.add(Pair(
+            if (projected[3] <= 0.001f) points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
+            else points.add(floatArrayOf(
                 (projected[0] / projected[3] + 1f) * 0.5f * viewportWidth,
-                (1f - projected[1] / projected[3]) * 0.5f * viewportHeight
+                (1f - projected[1] / projected[3]) * 0.5f * viewportHeight,
+                projected[2] / projected[3]
             ))
         }
-        fun edge(ax: Float, ay: Float, bx: Float, by: Float, px: Float, py: Float): Float =
-            (px - ax) * (by - ay) - (py - ay) * (bx - ax)
         var found = -1
+        var nearestDepth = Float.POSITIVE_INFINITY
         for (face in 0 until vertices.size / 9) {
             val a = points[face * 3]
             val b = points[face * 3 + 1]
             val c = points[face * 3 + 2]
-            if (!a.first.isFinite() || !b.first.isFinite() || !c.first.isFinite()) continue
-            val d1 = edge(a.first, a.second, b.first, b.second, screenX, screenY)
-            val d2 = edge(b.first, b.second, c.first, c.second, screenX, screenY)
-            val d3 = edge(c.first, c.second, a.first, a.second, screenX, screenY)
-            if ((d1 >= 0f && d2 >= 0f && d3 >= 0f) || (d1 <= 0f && d2 <= 0f && d3 <= 0f)) found = face
+            if (!a[0].isFinite() || !b[0].isFinite() || !c[0].isFinite()) continue
+
+            // Barycentric coordinates reject degenerate projected triangles and
+            // provide a depth value at the exact touch position.
+            val denominator = (b[1] - c[1]) * (a[0] - c[0]) +
+                (c[0] - b[0]) * (a[1] - c[1])
+            if (kotlin.math.abs(denominator) < 0.00001f) continue
+            val weightA = ((b[1] - c[1]) * (screenX - c[0]) +
+                (c[0] - b[0]) * (screenY - c[1])) / denominator
+            val weightB = ((c[1] - a[1]) * (screenX - c[0]) +
+                (a[0] - c[0]) * (screenY - c[1])) / denominator
+            val weightC = 1f - weightA - weightB
+            if (weightA < -0.0001f || weightB < -0.0001f || weightC < -0.0001f) continue
+
+            val depth = weightA * a[2] + weightB * b[2] + weightC * c[2]
+            if (depth !in -1f..1f) continue
+            if (depth < nearestDepth - 0.00001f) {
+                nearestDepth = depth
+                found = face
+            }
         }
         selectedFace = found
         return found
