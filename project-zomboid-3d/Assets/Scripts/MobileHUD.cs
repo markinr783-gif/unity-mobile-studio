@@ -214,6 +214,21 @@ namespace LastDays
         private void DrawGameplayOverlay()
         {
             GUI.depth = 5;
+            WorldPickup nearbyPickup = WorldPickup.Nearby;
+            if (nearbyPickup != null)
+            {
+                GUIStyle pickupHint = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.026f), 16, 25),
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter,
+                    normal = { textColor = Color.white }
+                };
+                GUI.Label(new Rect(Screen.width - 390f, Screen.height - 155f, 360f, 34f),
+                    "РЯДОМ: " + nearbyPickup.DisplayName, pickupHint);
+                if (GUI.Button(new Rect(Screen.width - 300f, Screen.height - 112f, 190f, 66f), "ПОДОБРАТЬ"))
+                    WorldPickup.TryCollectNearby();
+            }
             if (GUI.Button(new Rect(Screen.width - 92f, 174f, 78f, 48f), "НАСТР.")) settingsVisible = !settingsVisible;
             if (GUI.Button(new Rect(Screen.width - 220f, 174f, 118f, 42f), "КАРТА")) minimapVisible = !minimapVisible;
             if (GUI.Button(new Rect(Screen.width - 340f, 174f, 108f, 42f), inventoryVisible ? "ЗАКРЫТЬ" : "РЮКЗАК")) inventoryVisible = !inventoryVisible;
