@@ -18,15 +18,29 @@ Open the `project-zomboid-3d` folder in Unity Hub. The prototype creates its tes
 3. Confirm `Assets/Scenes/Bootstrap.unity` is enabled in Build Settings.
 4. Press **Build** to create the APK.
 
-### Build from GitHub Actions
-The repository includes **Actions → Last Days - Android APK**. Before the first build, add these repository Actions secrets:
-- `UNITY_LICENSE` — your Unity Personal `.ulf` license file contents.
-- `UNITY_EMAIL` — your Unity account email.
-- `UNITY_PASSWORD` — your Unity account password.
+### Build in Unity Build Automation (cloud)
 
-Then open **Actions → Last Days - Android APK → Run workflow**. The completed run uploads `LastDays-Epidemic-Android.apk` as the `LastDays-Epidemic-Android-APK` artifact. The workflow intentionally skips the build if the Unity license secrets are missing.
+The recommended phone-friendly build path is **Unity Build Automation**. It runs the Unity Editor on Unity's cloud machines, so you do not need Unity Hub or a local `.ulf` license file on your Android phone.
 
-For a Personal license, Unity Hub can create the `.ulf` file under Preferences → Licenses → Add → Get a free Personal license. On Windows the standard file path is `C:\\ProgramData\\Unity\\Unity_lic.ulf`; on macOS and Linux see the GameCI activation guide.
+One-time setup in [Unity Dashboard](https://dashboard.unity.com/):
+
+1. Open **Development → Build Automation → Get started**.
+2. In **Source control**, connect the public Git repository `https://github.com/markinr783-gif/unity-mobile-studio.git`. Select GitHub if you want to authorize through GitHub, or use the manual Git setup for the public repository.
+3. Create a build configuration with these exact values:
+   - **Target name:** `LastDays-Android`
+   - **Branch:** `feature/project-zomboid-android`
+   - **Project subfolder path:** `project-zomboid-3d`
+   - **Unity version:** `2022.3.20f1` (or auto-detect from `ProjectVersion.txt`)
+   - **Platform:** Android
+   - **Build output:** APK (leave **Build app bundles (.aab)** disabled)
+   - **Signing:** leave the custom keystore disabled for a test build so Unity uses debug signing.
+4. Save the configuration, then open **Build history** and press **Build**.
+
+The scene `Assets/Scenes/Bootstrap.unity` is already listed in `ProjectSettings/EditorBuildSettings.asset`. The app identifier is `com.riverton.lastdays`, and the Android target SDK is set to API 34 by the editor setup script.
+
+After the first successful cloud build, the APK will be available from the build result in Unity Dashboard. You can enable **Auto-build** later to build after future Git commits. Check **Manage organization → Usage allowance** before repeated builds; Unity DevOps has a shared free allowance, and additional build minutes or artifact storage may be billed.
+
+This cloud path replaces the old GitHub Actions/GameCI workflow because that workflow required a Unity Personal `.ulf` license secret, which is not practical to create from a phone.
 
 ## Prototype controls
 - Left virtual stick: move.
