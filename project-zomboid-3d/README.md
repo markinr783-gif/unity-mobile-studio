@@ -43,8 +43,10 @@ After the first successful cloud build, the APK will be available from the build
 This cloud path replaces the old GitHub Actions/GameCI workflow because that workflow required a Unity Personal `.ulf` license secret, which is not practical to create from a phone.
 
 ## Prototype controls
+- Main menu: press **НАЧАТЬ ИГРУ** to begin.
 - Left virtual stick: move.
-- Right side swipe: rotate camera.
+- Right side swipe: rotate camera in third-person mode.
+- **КАМЕРА: 3D / ИЗОМЕТРИЯ**: switch between third-person and isometric views.
 - RUN: toggle sprint.
 - ATTACK: melee strike.
 - Desktop testing: WASD / arrow keys and right mouse drag.
