@@ -51,8 +51,7 @@ namespace LastDays
             Button sprint = MakeButton(canvas.transform, "RUN", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-420, 150), new Vector2(180, 115), ToggleSprint, new Color(0.13f, 0.20f, 0.24f, 0.9f), 27);
             sprintLabel = sprint.GetComponentInChildren<Text>();
             MakeLookPad(canvas.transform);
-            SetMessage("РИВЕРТОН • ДЕНЬ 1
-Найди припасы и выйди на связь.");
+            SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
         }
 
         private void Update()
