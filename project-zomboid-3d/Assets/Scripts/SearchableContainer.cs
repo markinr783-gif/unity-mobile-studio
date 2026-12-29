@@ -58,7 +58,6 @@ namespace LastDays
             container.searched = true;
             Nearby = null;
             game.Collect(container.loot);
-            game.SendSearchMessage("Обыск завершён: " + container.DisplayName + ".");
             Destroy(container.gameObject);
             return true;
         }
