@@ -229,7 +229,8 @@ namespace LastDays
             CharacterController cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f; cc.radius = 0.34f; cc.center = Vector3.zero;
             player.GetComponent<Renderer>().enabled = false;
-            BuildSurvivorVisual(player.transform);
+            if (!TryAttachCharacterAsset(player.transform, "LastDays/Characters/Survivor"))
+                BuildSurvivorVisual(player.transform);
             Player = player.AddComponent<PlayerController>();
             PlayerStats = player.AddComponent<SurvivalStats>();
         }
@@ -254,9 +255,38 @@ namespace LastDays
                     new Color(0.39f, 0.34f, 0.29f)
                 };
                 zombie.GetComponent<Renderer>().enabled = false;
-                BuildInfectedVisual(zombie.transform, infectedTones[i % infectedTones.Length], i);
+                if (!TryAttachCharacterAsset(zombie.transform, "LastDays/Characters/Zombie"))
+                    BuildInfectedVisual(zombie.transform, infectedTones[i % infectedTones.Length], i);
                 zombie.AddComponent<ZombieAI>();
             }
+        }
+
+        // Optional imported models live in Assets/Resources/LastDays/Characters/.
+        // Expected prefab names: Survivor.prefab and Zombie.prefab. The primitive
+        // characters remain as a safe fallback until the user imports the packs.
+        private bool TryAttachCharacterAsset(Transform root, string resourcePath)
+        {
+            GameObject prefab = Resources.Load<GameObject>(resourcePath);
+            if (prefab == null)
+            {
+                Debug.Log("[LastDays] Optional character asset not found: Resources/" + resourcePath);
+                return false;
+            }
+
+            GameObject model = Instantiate(prefab, root);
+            model.name = prefab.name + " (Imported Asset)";
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale = Vector3.one;
+
+            // The gameplay root owns movement and collision. Prevent imported
+            // model colliders from fighting the root CharacterController.
+            Collider[] colliders = model.GetComponentsInChildren<Collider>(true);
+            foreach (Collider importedCollider in colliders)
+                importedCollider.enabled = false;
+
+            Debug.Log("[LastDays] Imported character asset loaded: " + resourcePath);
+            return true;
         }
 
         private void BuildSurvivorVisual(Transform root)
