@@ -72,6 +72,14 @@ jobs:
             echo "APK is already up to date"
           else
             git commit -m "build: publish Bad Thef Auto APK [apk-bot]"
-            git pull --rebase origin main
-            git push
+            for attempt in 1 2 3 4 5 6; do
+              git pull --rebase origin main
+              if git push; then
+                exit 0
+              fi
+              echo "Push raced with another main update; retrying ($attempt/6)"
+              sleep 3
+            done
+            echo "Could not publish APK after six retries"
+            exit 1
           fi
