@@ -144,7 +144,7 @@ namespace LastDays
                 zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
                 zombie.GetComponent<CapsuleCollider>().enabled = false;
                 CharacterController cc = zombie.AddComponent<CharacterController>();
-                cc.height = 1.8f; cc.radius = 0.38f; cc.center = new Vector3(0, 0.9f, 0);
+                cc.height = 1.8f; cc.radius = 0.38f; cc.center = Vector3.zero;
                 zombie.GetComponent<Renderer>().material = Mat(new Color(0.28f, 0.36f, 0.25f));
                 zombie.AddComponent<ZombieAI>();
             }
