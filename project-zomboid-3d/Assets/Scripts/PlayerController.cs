@@ -16,6 +16,8 @@ namespace LastDays
         private float attackCooldown;
         private int movementFingerId = int.MinValue;
         private Vector2 movementFingerOrigin;
+        private Transform leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot;
+        private float animationPhase;
         private static readonly Collider[] attackHits = new Collider[16];
         public bool IsSprinting { get; private set; }
         public bool IsIsometric { get; private set; }
@@ -27,12 +29,14 @@ namespace LastDays
 
         private void Start()
         {
-            playerCamera = Camera.main;
+            ResolveCamera();
             if (playerCamera != null)
             {
                 Vector3 angles = playerCamera.transform.eulerAngles;
                 yaw = angles.y;
             }
+            CacheAnimationRig();
+            ApplyCameraMode();
         }
 
         private void Update()
@@ -77,6 +81,7 @@ namespace LastDays
 
             if (attackCooldown > 0f) attackCooldown -= Time.deltaTime;
             UpdateCamera(cameraYaw);
+            UpdateLocomotionAnimation(input, speed);
         }
 
         private Vector2 ReadMovementInput()
@@ -103,16 +108,63 @@ namespace LastDays
             return Vector2.zero;
         }
 
+        private void ResolveCamera()
+        {
+            if (playerCamera != null) return;
+            playerCamera = Camera.main;
+            if (playerCamera == null) playerCamera = FindObjectOfType<Camera>();
+            if (playerCamera == null)
+            {
+                GameObject cameraObject = new GameObject("Main Camera");
+                cameraObject.tag = "MainCamera";
+                playerCamera = cameraObject.AddComponent<Camera>();
+                cameraObject.AddComponent<AudioListener>();
+            }
+        }
+
         public void ToggleCameraMode()
         {
             IsIsometric = !IsIsometric;
-            if (playerCamera != null)
-                playerCamera.orthographic = IsIsometric;
+            ResolveCamera();
+            ApplyCameraMode();
+            UpdateCamera(Quaternion.Euler(0f, yaw, 0f));
+            Debug.Log("[LastDays] Camera mode: " + (IsIsometric ? "Isometric" : "Third person"));
+        }
+
+        private void ApplyCameraMode()
+        {
+            if (playerCamera == null) return;
+            playerCamera.orthographic = IsIsometric;
+            if (IsIsometric) playerCamera.orthographicSize = 11f;
+            else playerCamera.fieldOfView = 65f;
+        }
+
+        private void CacheAnimationRig()
+        {
+            leftLegPivot = transform.Find("Animated Left Leg");
+            rightLegPivot = transform.Find("Animated Right Leg");
+            leftArmPivot = transform.Find("Animated Left Arm");
+            rightArmPivot = transform.Find("Animated Right Arm");
+        }
+
+        private void UpdateLocomotionAnimation(Vector2 input, float speed)
+        {
+            if (leftLegPivot == null || rightLegPivot == null) return;
+            float amount = Mathf.Clamp01(input.magnitude);
+            if (amount > 0.02f) animationPhase += Time.deltaTime * (IsSprinting ? 11f : 7f) * amount;
+            else animationPhase = Mathf.MoveTowards(animationPhase, 0f, Time.deltaTime * 5f);
+            float swing = Mathf.Sin(animationPhase) * 34f * amount;
+            leftLegPivot.localRotation = Quaternion.Euler(swing, 0f, 0f);
+            rightLegPivot.localRotation = Quaternion.Euler(-swing, 0f, 0f);
+            if (leftArmPivot != null) leftArmPivot.localRotation = Quaternion.Euler(-swing * 0.72f, 0f, 0f);
+            if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Euler(swing * 0.72f, 0f, 0f);
         }
 
         private void UpdateCamera(Quaternion cameraYaw)
         {
+            ResolveCamera();
             if (playerCamera == null) return;
+            ApplyCameraMode();
             Vector3 target = transform.position + Vector3.up * 0.8f;
             if (IsIsometric)
             {
