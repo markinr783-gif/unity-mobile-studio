@@ -90,9 +90,11 @@ class MainActivity : Activity() {
         tool("Bank Props") { renderer.buildBankProps(); refresh("BANK PROPS READY") }
         tool("Add Cube") { renderer.addObject(0); refresh("CUBE ADDED") }
         tool("Add Sphere") { renderer.addObject(1); refresh("SPHERE ADDED") }
+        tool("Add Cylinder") { renderer.addObject(2); refresh("CYLINDER ADDED") }
         tool("Select") { renderer.selectNext(); refresh("SELECTED") }
         tool("Move") { showTransformDialog(false) }
         tool("Scale") { showTransformDialog(true) }
+        tool("Rotate Object") { showRotationDialog() }
         tool("Duplicate") { renderer.duplicateSelected(); refresh("DUPLICATED") }
         tool("Delete") { renderer.deleteSelected(); refresh("DELETED") }
         tool("Material") { renderer.nextMaterial(); refresh("MATERIAL") }
@@ -139,6 +141,29 @@ class MainActivity : Activity() {
                     title.text = "BLENDER MOBILE  /  TRANSFORM  /  " + renderer.sceneSummary()
                 } catch (error: Exception) {
                     Toast.makeText(this, "Не удалось изменить объект: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun showRotationDialog() {
+        val editor = EditText(this).apply {
+            hint = "X,Y,Z в градусах — например: 0,45,0"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Поворот объекта (X,Y,Z)")
+            .setView(editor)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Применить") { _, _ ->
+                try {
+                    val values = editor.text.toString().split(",").map { it.trim().toFloat() }
+                    require(values.size == 3) { "Введи три угла через запятую" }
+                    renderer.rotateSelected(values[0], values[1], values[2])
+                    title.text = "BLENDER MOBILE  /  ROTATED  /  " + renderer.sceneSummary()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Не удалось повернуть объект: " + error.message, Toast.LENGTH_LONG).show()
                 }
             }
             .show()
@@ -241,7 +266,10 @@ private data class SceneObject(
     var y: Float,
     var z: Float,
     var scale: Float,
-    var material: Int
+    var material: Int,
+    var rotX: Float = 0f,
+    var rotY: Float = 0f,
+    var rotZ: Float = 0f
 )
 
 private class BlenderRenderer : GLSurfaceView.Renderer {
@@ -258,6 +286,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private var colorHandle = 0
     private lateinit var cube: FloatBuffer
     private lateinit var sphere: FloatBuffer
+    private lateinit var cylinder: FloatBuffer
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val vp = FloatArray(16)
@@ -324,6 +353,16 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun rotateSelected(dx: Float, dy: Float, dz: Float) {
+        require(dx.isFinite() && dy.isFinite() && dz.isFinite()) { "Углы должны быть конечными числами" }
+        require(objects.isNotEmpty()) { "Нет объектов в сцене" }
+        val item = objects[selected.coerceIn(0, objects.lastIndex)]
+        item.rotX = (item.rotX + dx) % 360f
+        item.rotY = (item.rotY + dy) % 360f
+        item.rotZ = (item.rotZ + dz) % 360f
+    }
+
+    @Synchronized
     fun setSelectedScale(value: Float) {
         require(value.isFinite() && value in 0.01f..100f) { "Масштаб должен быть от 0.01 до 100" }
         require(objects.isNotEmpty()) { "Нет объектов в сцене" }
@@ -384,7 +423,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 .put("y", item.y.toDouble())
                 .put("z", item.z.toDouble())
                 .put("scale", item.scale.toDouble())
-                .put("material", item.material))
+                .put("material", item.material)
+                .put("rotX", item.rotX.toDouble())
+                .put("rotY", item.rotY.toDouble())
+                .put("rotZ", item.rotZ.toDouble()))
         }
         return JSONObject().put("objects", array).put("selected", selected).toString()
     }
@@ -400,12 +442,15 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
                 objects.add(SceneObject(
-                    item.optInt("type", 0).coerceIn(0, 1),
+                    item.optInt("type", 0).coerceIn(0, 2),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("y", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
-                    item.optDouble("scale", 0.85).toFloat().coerceIn(0.1f, 4f),
-                    item.optInt("material", 0).coerceIn(0, 3)
+                    item.optDouble("scale", 0.85).toFloat().coerceIn(0.01f, 100f),
+                    item.optInt("material", 0).coerceIn(0, 3),
+                    item.optDouble("rotX", 0.0).toFloat(),
+                    item.optDouble("rotY", 0.0).toFloat(),
+                    item.optDouble("rotZ", 0.0).toFloat()
                 ))
             }
             if (objects.isEmpty()) objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
@@ -423,14 +468,19 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         var nextIndex = 1
         objects.forEachIndexed { index, item ->
             out.append("o Object_").append(index + 1).append('\n')
-            val mesh = if (item.type == 1) sphereVertices(12, 18) else cubeVertices()
+            val mesh = when (item.type) {
+                1 -> sphereVertices(12, 18)
+                2 -> cylinderVertices(18)
+                else -> cubeVertices()
+            }
             var i = 0
             while (i + 8 < mesh.size) {
                 for (corner in 0..2) {
                     val base = i + corner * 3
-                    val vx = mesh[base] * item.scale + item.x
-                    val vy = mesh[base + 1] * item.scale + item.y
-                    val vz = mesh[base + 2] * item.scale + item.z
+                    val vertex = transformVertex(mesh[base], mesh[base + 1], mesh[base + 2], item)
+                    val vx = vertex[0]
+                    val vy = vertex[1]
+                    val vz = vertex[2]
                     out.append("v ").append(vx).append(' ').append(vy).append(' ').append(vz).append('\n')
                 }
                 out.append("f ").append(nextIndex).append(' ')
@@ -465,6 +515,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 "add" -> addObject(if (command.optString("type", "cube") == "sphere") 1 else 0)
                 "add_cube" -> addObject(0)
                 "add_sphere" -> addObject(1)
+                "add_cylinder" -> addObject(2)
                 "build_bank_props" -> buildBankProps()
                 "duplicate" -> duplicateSelected()
                 "delete" -> deleteSelected()
@@ -478,6 +529,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     require(objects.isNotEmpty()) { "Нет выбранного объекта" }
                     setSelectedScale(command.optDouble("value", objects[selected.coerceIn(0, objects.lastIndex)].scale.toDouble()).toFloat())
                 }
+                "rotate_selected" -> rotateSelected(
+                    command.optDouble("x", 0.0).toFloat(),
+                    command.optDouble("y", 0.0).toFloat(),
+                    command.optDouble("z", 0.0).toFloat()
+                ),
                 "rotate_view" -> {
                     angleY += command.optDouble("y", 25.0).toFloat()
                     angleX += command.optDouble("x", 0.0).toFloat()
@@ -507,6 +563,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
         cube = buffer(cubeVertices())
         sphere = buffer(sphereVertices(18, 24))
+        cylinder = buffer(cylinderVertices(24))
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -525,6 +582,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
             Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
             Matrix.translateM(model, 0, item.x, item.y, item.z)
+            Matrix.rotateM(model, 0, item.rotX, 1f, 0f, 0f)
+            Matrix.rotateM(model, 0, item.rotY, 0f, 1f, 0f)
+            Matrix.rotateM(model, 0, item.rotZ, 0f, 0f, 1f)
             Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
             Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
             GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
@@ -534,8 +594,13 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 floatArrayOf(0.28f, 0.78f, 0.42f, 1f),
                 floatArrayOf(0.72f, 0.42f, 0.92f, 1f)
             )
-            GLES20.glUniform4fv(colorHandle, 1, palette[item.material], 0)
-            val mesh = if (item.type == 1) sphere else cube
+            val drawColor = if (index == selected) floatArrayOf(1f, 0.82f, 0.28f, 1f) else palette[item.material]
+            GLES20.glUniform4fv(colorHandle, 1, drawColor, 0)
+            val mesh = when (item.type) {
+                1 -> sphere
+                2 -> cylinder
+                else -> cube
+            }
             mesh.position(0)
             GLES20.glEnableVertexAttribArray(positionHandle)
             GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
@@ -572,6 +637,52 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val out = ArrayList<Float>(108)
         for (face in faces) for (i in intArrayOf(0, 1, 2, 0, 2, 3)) {
             for (v in p[face[i]]) out.add(v * 0.85f)
+        }
+        return out.toFloatArray()
+    }
+
+    private fun transformVertex(px: Float, py: Float, pz: Float, item: SceneObject): FloatArray {
+        var x = px * item.scale
+        var y = py * item.scale
+        var z = pz * item.scale
+        val rx = Math.toRadians(item.rotX.toDouble())
+        val ry = Math.toRadians(item.rotY.toDouble())
+        val rz = Math.toRadians(item.rotZ.toDouble())
+        var ny = y * cos(rx) - z * sin(rx)
+        var nz = y * sin(rx) + z * cos(rx)
+        y = ny; z = nz
+        var nx = x * cos(ry) + z * sin(ry)
+        nz = -x * sin(ry) + z * cos(ry)
+        x = nx; z = nz
+        nx = x * cos(rz) - y * sin(rz)
+        ny = x * sin(rz) + y * cos(rz)
+        return floatArrayOf(
+            (nx + item.x).toFloat(),
+            (ny + item.y).toFloat(),
+            (z + item.z).toFloat()
+        )
+    }
+
+    private fun cylinderVertices(slices: Int): FloatArray {
+        val out = ArrayList<Float>(slices * 36)
+        val radius = 0.85f
+        val halfHeight = 0.85f
+        for (i in 0 until slices) {
+            val a0 = 2.0 * Math.PI * i / slices
+            val a1 = 2.0 * Math.PI * (i + 1) / slices
+            val x0 = (cos(a0) * radius).toFloat()
+            val z0 = (sin(a0) * radius).toFloat()
+            val x1 = (cos(a1) * radius).toFloat()
+            val z1 = (sin(a1) * radius).toFloat()
+            val b0 = floatArrayOf(x0, -halfHeight, z0)
+            val t0 = floatArrayOf(x0, halfHeight, z0)
+            val b1 = floatArrayOf(x1, -halfHeight, z1)
+            val t1 = floatArrayOf(x1, halfHeight, z1)
+            for (v in arrayOf(b0, t0, t1, b0, t1, b1,
+                floatArrayOf(0f, halfHeight, 0f), t0, t1,
+                floatArrayOf(0f, -halfHeight, 0f), b1, b0)) {
+                out.add(v[0]); out.add(v[1]); out.add(v[2])
+            }
         }
         return out.toFloatArray()
     }
