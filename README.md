@@ -73,3 +73,14 @@ The app validates commands and limits each batch to 100 operations. This is a ma
 
 
 The AI Bridge debug APKs use a `.bridge` application-id suffix, so they can be installed alongside the original editor builds without replacing their app data.
+
+
+## Bad Thef Auto — free-roam city prototype (0.2.0)
+
+The Unreal Mobile editor now includes a first playable city sandbox:
+- **City World** builds a low-poly downtown blockout with cross streets, sidewalks, lane markings, buildings, windows, trees, parked cars and collectible pickups.
+- **Drive** toggles an on-foot / vehicle movement mode. The player model changes to a car and movement speed increases.
+- The follow camera tracks the player while exploring the larger city area.
+- Movement, pickups and city obstacles are available in Play mode. Use the on-screen arrows to explore.
+
+This is an original low-poly open-world prototype, not a copy of GTA V assets, characters, missions or story. It is an early city-blockout milestone, not yet a full-scale open-world game.
