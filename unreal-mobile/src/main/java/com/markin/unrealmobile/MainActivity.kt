@@ -841,7 +841,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .minByOrNull { it.second }?.first
         if (target == null) return if (!prologueComplete && prologueStage == 7) "NO PURSUERS IN RANGE" else "NO TARGET IN RANGE"
         actors.remove(target)
-        if (!prologueComplete && prologueStage == 7) {
+        if (!prologueComplete && prologueStage == 4) {
+            return "ОХРАННИК УСТРАНЁН / ОСВОБОДИ МАЙКЛА"
+        }
+        if (!prologueComplete && prologueStage == 8) {
             return if (actors.none { it.kind == 3 }) "ПУТЬ СВОБОДЕН / ИДИ К МАЙКЛУ" else "ПРЕСЛЕДОВАТЕЛЬ УСТРАНЁН"
         }
         wantedLevel = (wantedLevel + 1).coerceAtMost(5)
@@ -921,8 +924,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (now - wantedEscapeStartNanos >= 7_000_000_000L) {
                 wantedLevel = (wantedLevel - 1).coerceAtLeast(0)
                 wantedEscapeStartNanos = 0L
-                if (wantedLevel == 0 && !prologueComplete && prologueStage == 5) {
-                    prologueStage = 6
+                if (wantedLevel == 0 && !prologueComplete && prologueStage == 6) {
+                    prologueStage = 7
                     cash += 500
                 } else if (wantedLevel == 0 && prologueComplete && missionStage == 2) {
                     missionStage = 3
@@ -957,8 +960,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerZ = nearest.z
         drivingVehicle = nearest
         driving = true
-        if (cityWorld && !prologueComplete && prologueStage == 4) {
-            prologueStage = 5
+        if (cityWorld && !prologueComplete && prologueStage == 5) {
+            prologueStage = 6
             wantedLevel = wantedLevel.coerceAtLeast(2)
             wantedEscapeStartNanos = 0L
             return "GETAWAY STARTED / POLICE PURSUIT"
@@ -1046,11 +1049,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 1 -> "ПРОЛОГ — ДВЕРЬ ХРАНИЛИЩА\n\nТревор готовит заряд у двери хранилища. Майкл должен проверить, что команда готова к взрыву.\n\nТРЕВОР: «Дай мне сигнал — и дверь разлетится».\n\nЗАДАНИЕ: поговори с Тревором."
                 2 -> "ПРОЛОГ — ВЗРЫВ ХРАНИЛИЩА\n\nЗаряд установлен. Подойди к бронированной двери в глубине банка и дай сигнал Тревору.\n\nЗАДАНИЕ: подойди к двери хранилища и нажми TALK."
                 3 -> "ПРОЛОГ — ЗАБРАТЬ ДЕНЬГИ\n\nВзрыв открыл хранилище. Забери три сумки с деньгами, пока полиция не перекрыла выход.\n\nЗАДАНИЕ: собери сумки $score/$coinTarget."
-                4 -> "ПРОЛОГ — ПОБЕГ ИЗ БАНКА\n\nДеньги у команды. На улице ждёт машина для побега. Выведи Майкла к автомобилю и садись за руль.\n\nЗАДАНИЕ: доберись до машины и нажми DRIVE."
-                5 -> "ПРОЛОГ — ПОЛИЦЕЙСКАЯ ПОГОНЯ\n\nСирены уже рядом. Майкл ведёт машину через заснеженный Людендорф. Нужно оторваться от патрулей.\n\nЗАДАНИЕ: уйди от полиции и сбрось уровень розыска."
-                6 -> "ПРОЛОГ — ЖЕЛЕЗНОДОРОЖНЫЙ ПЕРЕЕЗД\n\nМашина уходит по заснеженной дороге. Впереди железнодорожный переезд — поезд уже близко.\n\nЗАДАНИЕ: доедь до переезда."
-                7 -> "ПРОЛОГ — ТРЕВОР\n\nПосле аварии управление переходит к Тревору. Майкл ранен, Брэд рядом. Полицейские перекрывают путь.\n\nЗАДАНИЕ: устрани двух преследователей кнопкой FIRE, затем подойди к Майклу и нажми TALK."
-                else -> "ПРОЛОГ — ЗАСАДА\n\nНа месте встречи появляется агент ФИБ Дэйв Нортон. Брэд погибает, Майкл получает ранение, а Тревор вынужден спасаться. Для всех Майкл будет считаться погибшим.\n\nЗАДАНИЕ: подойди к Брэду и нажми TALK, чтобы завершить пролог."
+                4 -> "ПРОЛОГ — ОХРАННИК ХВАТАЕТ МАЙКЛА\\n\\nКогда команда забирает деньги, охранник хватает Майкла и срывает с него маску. Управление переходит к Тревору.\\n\\nЗАДАНИЕ: устрани охранника кнопкой FIRE и освободи Майкла."
+                5 -> "ПРОЛОГ — ВЫХОД ИЗ БАНКА\\n\\nМайкл свободен. Команда покидает банк, впереди ждёт машина для побега.\\n\\nЗАДАНИЕ: доберись до машины и нажми DRIVE."
+                6 -> "ПРОЛОГ — ПОЛИЦЕЙСКАЯ ПОГОНЯ\\n\\nМайкл ведёт машину через заснеженный Людендорф. Патрули преследуют команду.\\n\\nЗАДАНИЕ: оторвись от полиции и сбрось уровень розыска."
+                7 -> "ПРОЛОГ — ЖЕЛЕЗНОДОРОЖНЫЙ ПЕРЕЕЗД\\n\\nВпереди переезд. Машину ждёт столкновение с поездом.\\n\\nЗАДАНИЕ: доедь до переезда."
+                8 -> "ПРОЛОГ — ПОСЛЕДНЯЯ ПЕРЕСТРЕЛКА\\n\\nПосле аварии управление снова у Тревора. Майкл ранен, Брэд рядом, полиция перекрывает путь.\\n\\nЗАДАНИЕ: устрани двух полицейских кнопкой FIRE и подойди к Майклу."
+                else -> "ПРОЛОГ — ЗАСАДА ФИБ\\n\\nНа месте встречи появляется агент ФИБ Дэйв Нортон. Брэд погибает, Майкл получает ранение, а Тревор вынужден спасаться. Для всех Майкл будет считаться погибшим.\\n\\nЗАДАНИЕ: подойди к Брэду и нажми TALK."
             }
         }
         return when (missionStage) {
@@ -1072,10 +1076,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 1 -> "PROLOGUE: TALK TO TREVOR"
                 2 -> "PROLOGUE: BLOW THE VAULT"
                 3 -> "PROLOGUE: COLLECT CASH $score/$coinTarget"
-                4 -> "PROLOGUE: GETAWAY CAR"
-                5 -> "PROLOGUE: LOSE THE POLICE"
-                6 -> "PROLOGUE: REACH THE RAIL CROSSING"
-                7 -> "PROLOGUE: RESCUE MICHAEL"
+                4 -> "PROLOGUE: FREE MICHAEL"
+                5 -> "PROLOGUE: GETAWAY CAR"
+                6 -> "PROLOGUE: LOSE THE POLICE"
+                7 -> "PROLOGUE: REACH THE RAIL CROSSING"
+                8 -> "PROLOGUE: RESCUE MICHAEL"
                 else -> "PROLOGUE: FINAL AMBUSH"
             } else when (missionStage) {
                 0 -> "FRANKLIN & LAMAR: TALK TO LAMAR"
@@ -1117,18 +1122,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             drivingVehicle?.x = playerX
             drivingVehicle?.z = playerZ
         }
-        if (cityWorld && !prologueComplete && prologueStage == 6 && driving &&
+        if (cityWorld && !prologueComplete && prologueStage == 7 && driving &&
             distance(playerX, playerZ, 0f, -12.0f) < 2.0f) {
             driving = false
             drivingVehicle = null
-            prologueStage = 7
+            prologueStage = 8
             selectedHero = 2
             wantedLevel = 0
             playerX = 0f
             playerZ = -10.3f
-            actors.removeAll { it.kind == 22 || it.kind == 3 }
+            actors.removeAll { it.kind == 22 || it.kind == 3 || (it.kind == 27 && it.style == 6) }
             actors.add(WorldActor(27, -1.45f, -11.2f, style = 6))
-            actors.add(WorldActor(27, 3.35f, -13.2f, style = 9))
+            val bradAtRendezvous = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+            if (bradAtRendezvous != null) {
+                bradAtRendezvous.x = 3.35f
+                bradAtRendezvous.z = -13.2f
+            } else {
+                actors.add(WorldActor(27, 3.35f, -13.2f, style = 9))
+            }
             actors.add(WorldActor(3, -1.8f, -8.0f, style = 4))
             actors.add(WorldActor(3, 1.8f, -8.1f, style = 5))
             return true
@@ -1148,6 +1159,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             cash += found.size * 100
             if (cityWorld && !prologueComplete && prologueStage == 3 && score >= coinTarget) {
                 prologueStage = 4
+                selectedHero = 2
+                playerX = -1.7f
+                playerZ = -2.0f
+                actors.removeAll { (it.kind == 27 && it.style == 6) || it.kind == 3 }
+                actors.add(WorldActor(27, 0f, -2.0f, style = 6))
+                actors.add(WorldActor(3, 1.3f, -2.0f, style = 4))
             } else if (cityWorld && prologueComplete && missionStage == 0 && score >= coinTarget) {
                 missionStage = 1
                 cash += 400
@@ -1196,16 +1213,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         return "ВЗРЫВ! ДВЕРЬ ХРАНИЛИЩА ОТКРЫТА / ЗАБЕРИ ТРИ СУМКИ"
                     }
                 }
-                7 -> {
+                4 -> {
                     val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
-                    val enemiesRemain = actors.any { it.kind == 3 }
-                    if (!enemiesRemain && michael != null &&
+                    if (!actors.any { it.kind == 3 } && michael != null &&
                         distance(playerX, playerZ, michael.x, michael.z) < 2.6f) {
-                        prologueStage = 8
-                        return "TREVOR: \"Майкл, держись! Брэд, к выходу!\" / MICHAEL: \"Уходи, Тревор!\""
+                        prologueStage = 5
+                        selectedHero = 0
+                        return "TREVOR: \"Майкл свободен. Уходим!\" / MICHAEL: \"К машине. Сейчас же!\""
                     }
                 }
                 8 -> {
+                    val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
+                    if (!actors.any { it.kind == 3 } && michael != null &&
+                        distance(playerX, playerZ, michael.x, michael.z) < 2.6f) {
+                        prologueStage = 9
+                        return "TREVOR: \"Майкл, держись! Брэд, к выходу!\" / MICHAEL: \"Уходи, Тревор!\""
+                    }
+                }
+                9 -> {
                     val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
                     if (brad != null && distance(playerX, playerZ, brad.x, brad.z) < 2.7f) {
                         val reward = cash + 500
@@ -1227,8 +1252,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 0 -> "ПОДОЙДИ К БРЭДУ"
                 1 -> "ПОДОЙДИ К ТРЕВОРУ"
                 2 -> "ПОДОЙДИ К ДВЕРИ ХРАНИЛИЩА"
-                7 -> if (actors.any { it.kind == 3 }) "СНАЧАЛА УСТРАНИ ПРЕСЛЕДОВАТЕЛЕЙ КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
-                8 -> "ПОДОЙДИ К БРЭДУ НА МЕСТЕ ВСТРЕЧИ"
+                4 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ОХРАННИКА КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
+                8 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ПОЛИЦЕЙСКИХ КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
+                9 -> "ПОДОЙДИ К БРЭДУ НА МЕСТЕ ВСТРЕЧИ"
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
