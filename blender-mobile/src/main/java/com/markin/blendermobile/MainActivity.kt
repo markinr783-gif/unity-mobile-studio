@@ -90,6 +90,9 @@ class MainActivity : Activity() {
         tool("Bank Props") { renderer.buildBankProps(); refresh("BANK PROPS READY") }
         tool("Add Cube") { renderer.addObject(0); refresh("CUBE ADDED") }
         tool("Add Sphere") { renderer.addObject(1); refresh("SPHERE ADDED") }
+        tool("Select") { renderer.selectNext(); refresh("SELECTED") }
+        tool("Move") { showTransformDialog(false) }
+        tool("Scale") { showTransformDialog(true) }
         tool("Duplicate") { renderer.duplicateSelected(); refresh("DUPLICATED") }
         tool("Delete") { renderer.deleteSelected(); refresh("DELETED") }
         tool("Material") { renderer.nextMaterial(); refresh("MATERIAL") }
@@ -113,6 +116,32 @@ class MainActivity : Activity() {
         setContentView(root)
         refresh("READY")
         handleIncomingBridgeIntent(intent)
+    }
+
+    private fun showTransformDialog(scale: Boolean) {
+        val editor = EditText(this).apply {
+            hint = if (scale) "Например: 1.5" else "X,Y,Z — например: 1,0,0"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(if (scale) "Масштаб объекта" else "Смещение объекта (X,Y,Z)")
+            .setView(editor)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Применить") { _, _ ->
+                try {
+                    if (scale) renderer.setSelectedScale(editor.text.toString().trim().toFloat())
+                    else {
+                        val values = editor.text.toString().split(",").map { it.trim().toFloat() }
+                        require(values.size == 3) { "Введи три числа через запятую" }
+                        renderer.moveSelected(values[0], values[1], values[2])
+                    }
+                    title.text = "BLENDER MOBILE  /  TRANSFORM  /  " + renderer.sceneSummary()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Не удалось изменить объект: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     private fun handleIncomingBridgeIntent(incoming: Intent?) {
@@ -280,6 +309,28 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun selectNext() {
+        if (objects.isNotEmpty()) selected = (selected + 1) % objects.size
+    }
+
+    @Synchronized
+    fun moveSelected(dx: Float, dy: Float, dz: Float) {
+        require(objects.isNotEmpty()) { "Нет объектов в сцене" }
+        require(dx.isFinite() && dy.isFinite() && dz.isFinite()) { "Координаты должны быть конечными числами" }
+        val item = objects[selected.coerceIn(0, objects.lastIndex)]
+        item.x = (item.x + dx).coerceIn(-100f, 100f)
+        item.y = (item.y + dy).coerceIn(-100f, 100f)
+        item.z = (item.z + dz).coerceIn(-100f, 100f)
+    }
+
+    @Synchronized
+    fun setSelectedScale(value: Float) {
+        require(value.isFinite() && value in 0.01f..100f) { "Масштаб должен быть от 0.01 до 100" }
+        require(objects.isNotEmpty()) { "Нет объектов в сцене" }
+        objects[selected.coerceIn(0, objects.lastIndex)].scale = value
+    }
+
+    @Synchronized
     fun duplicateSelected() {
         if (objects.isEmpty()) return
         val source = objects[selected.coerceIn(0, objects.lastIndex)]
@@ -342,7 +393,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     fun load(data: String) {
         try {
             val root = JSONObject(data)
-            val array = root.getJSONArray("objects")
+            // Accept both the legacy local format and the exported app/scene format.
+            val scene = root.optJSONObject("scene") ?: root
+            val array = scene.getJSONArray("objects")
             objects.clear()
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
@@ -356,7 +409,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 ))
             }
             if (objects.isEmpty()) objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
-            selected = root.optInt("selected", objects.lastIndex).coerceIn(0, objects.lastIndex)
+            selected = scene.optInt("selected", objects.lastIndex).coerceIn(0, objects.lastIndex)
         } catch (_: Exception) {
             objects.clear()
             objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
@@ -416,17 +469,14 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 "duplicate" -> duplicateSelected()
                 "delete" -> deleteSelected()
                 "material_next" -> nextMaterial()
-                "move_selected" -> {
-                    require(objects.isNotEmpty()) { "Нет выбранного объекта" }
-                    val item = objects[selected.coerceIn(0, objects.lastIndex)]
-                    item.x = (item.x + command.optDouble("x", 0.0).toFloat()).coerceIn(-10f, 10f)
-                    item.y = (item.y + command.optDouble("y", 0.0).toFloat()).coerceIn(-10f, 10f)
-                    item.z = (item.z + command.optDouble("z", 0.0).toFloat()).coerceIn(-10f, 10f)
-                }
+                "move_selected" -> moveSelected(
+                    command.optDouble("x", 0.0).toFloat(),
+                    command.optDouble("y", 0.0).toFloat(),
+                    command.optDouble("z", 0.0).toFloat()
+                )
                 "scale_selected" -> {
                     require(objects.isNotEmpty()) { "Нет выбранного объекта" }
-                    val item = objects[selected.coerceIn(0, objects.lastIndex)]
-                    item.scale = command.optDouble("value", item.scale.toDouble()).toFloat().coerceIn(0.1f, 4f)
+                    setSelectedScale(command.optDouble("value", objects[selected.coerceIn(0, objects.lastIndex)].scale.toDouble()).toFloat())
                 }
                 "rotate_view" -> {
                     angleY += command.optDouble("y", 25.0).toFloat()
