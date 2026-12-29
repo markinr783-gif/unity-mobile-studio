@@ -12,6 +12,7 @@ namespace LastDays
         public static bool SprintHeld { get; private set; }
         public static float LookSensitivity { get; private set; } = 0.12f;
         private static Vector2 lookDelta;
+        private static Font runtimeUiFont;
         private static readonly string[] DirectionArrows = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" };
         private Text statusText;
         private Text objectiveText;
@@ -55,6 +56,7 @@ namespace LastDays
         {
             menuVisible = true;
             Time.timeScale = 0f;
+            if (runtimeUiFont == null) runtimeUiFont = Font.CreateDynamicFontFromOSFont(new[] { "Roboto", "Arial", "Noto Sans" }, 32);
             Debug.Log("[LastDays] Mobile HUD initializing; fallback main menu enabled.");
             MoveInput = Vector2.zero;
             SprintHeld = false;
@@ -180,6 +182,7 @@ namespace LastDays
             Color previousColor = GUI.color;
             int previousDepth = GUI.depth;
             GUI.depth = -100;
+            if (runtimeUiFont != null) GUI.skin.font = runtimeUiFont;
 
             DrawMenuBackground();
 
@@ -347,26 +350,26 @@ namespace LastDays
                 ApplyGraphicsSettings();
             }
 
-            GUI.Label(new Rect(panel.x + 24f, (panel.y + 207f * scale), width - 48f, 28f), "Разрешение рендера: " + Mathf.RoundToInt(RenderScales[renderScaleIndex] * 100f) + "%", label);
-            if (GUI.Button(new Rect(panel.x + 24f, (panel.y + 240f * scale), width - 48f, 38f * scale), "ИЗМЕНИТЬ 100 / 85 / 70%"))
+            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.405f, width - 48f, 26f), "Разрешение рендера: " + Mathf.RoundToInt(RenderScales[renderScaleIndex] * 100f) + "%", label);
+            if (GUI.Button(new Rect(panel.x + 24f, panel.y + height * 0.455f, width - 48f, 32f * scale), "ИЗМЕНИТЬ 100 / 85 / 70%"))
             {
                 renderScaleIndex = (renderScaleIndex + 1) % RenderScales.Length;
                 ApplyGraphicsSettings();
             }
 
-            GUI.Label(new Rect(panel.x + 24f, (panel.y + 292f * scale), width - 48f, 28f), "Частота кадров: " + graphicsFps + " FPS", label);
-            if (GUI.Button(new Rect(panel.x + 24f, (panel.y + 240f * scale), width - 48f, 38f * scale), "ИЗМЕНИТЬ 30 / 45 / 60"))
+            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.555f, width - 48f, 26f), "Частота кадров: " + graphicsFps + " FPS", label);
+            if (GUI.Button(new Rect(panel.x + 24f, panel.y + height * 0.605f, width - 48f, 32f * scale), "ИЗМЕНИТЬ 30 / 45 / 60"))
             {
                 graphicsFps = graphicsFps == 30 ? 45 : graphicsFps == 45 ? 60 : 30;
                 ApplyGraphicsSettings();
             }
 
-            GUI.Label(new Rect(panel.x + 24f, (panel.y + 292f * scale), width - 48f, 28f), "Чувствительность камеры", label);
-            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 360f * scale), width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
+            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.705f, width - 48f, 26f), "Чувствительность камеры", label);
+            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.755f, width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
             if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
 
-            GUI.Label(new Rect(panel.x + 24f, (panel.y + 391f * scale), width - 48f, 28f), "Громкость", label);
-            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 425f * scale), width - 48f, 22f), AudioListener.volume, 0f, 1f);
+            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.825f, width - 48f, 26f), "Громкость", label);
+            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.875f, width - 48f, 22f), AudioListener.volume, 0f, 1f);
             AudioListener.volume = volume;
             PlayerPrefs.SetFloat("LastDays.Volume", volume);
 
@@ -480,7 +483,7 @@ namespace LastDays
             rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.pivot = new Vector2(anchorMin.x == 0.5f ? 0.5f : anchorMin.x, 1f);
             rt.anchoredPosition = position; rt.sizeDelta = size;
             Text text = go.AddComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.font = runtimeUiFont != null ? runtimeUiFont : Resources.GetBuiltinResource<Font>("Arial.ttf");
             text.fontSize = fontSize; text.color = Color.white; text.alignment = alignment;
             text.fontStyle = FontStyle.Bold; text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
@@ -508,7 +511,7 @@ namespace LastDays
             RectTransform textRt = textObject.AddComponent<RectTransform>();
             textRt.anchorMin = Vector2.zero; textRt.anchorMax = Vector2.one; textRt.offsetMin = Vector2.zero; textRt.offsetMax = Vector2.zero;
             Text text = textObject.AddComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf"); text.text = label;
+            text.font = runtimeUiFont != null ? runtimeUiFont : Resources.GetBuiltinResource<Font>("Arial.ttf"); text.text = label;
             text.fontSize = fontSize; text.fontStyle = FontStyle.Bold; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white;
             return button;
         }
