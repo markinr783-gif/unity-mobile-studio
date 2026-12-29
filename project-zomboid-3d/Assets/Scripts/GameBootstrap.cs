@@ -950,13 +950,13 @@ namespace LastDays
             if (radioReached) return;
             if (!hasFood || !hasWater)
             {
-                hud.SetMessage("Для пути дальше нужны и еда, и вода.");
+                hud?.SetMessage("Для пути дальше нужны и еда, и вода.");
                 return;
             }
             radioReached = true;
             CurrentObjective = "ГЛАВА 1 ЗАВЕРШЕНА • Найдите школьный лагерь выживших.";
-            hud.SetMessage("Сигнал пойман. Кто-то ещё жив.");
-            hud.SetSubtitle("ИРИНА: Меня зовут Ирина. Я слышу тебя. У школы на севере собираются выжившие. Но будь осторожен — дорога туда опасна.", 8f);
+            hud?.SetMessage("Сигнал пойман. Кто-то ещё жив.");
+            hud?.SetSubtitle("ИРИНА: Меня зовут Ирина. Я слышу тебя. У школы на севере собираются выжившие. Но будь осторожен — дорога туда опасна.", 8f);
             Debug.Log("[LastDays] Story chapter 1 completed: first radio contact with Irina.");
             SaveGame();
         }
