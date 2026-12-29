@@ -58,6 +58,8 @@ class MainActivity : Activity() {
         } ?: false
         if (savedCity) {
             renderer.load(savedLevel!!)
+            // A city save made while the editor was paused must still open as a playable game.
+            if (!renderer.playing) renderer.togglePlay()
         } else {
             // First launch (or an older empty editor save): start in the playable city.
             renderer.startCityGame()
@@ -176,12 +178,17 @@ class MainActivity : Activity() {
             val repeatHandler = Handler(Looper.getMainLooper())
             var held = false
             var repeated = false
+            fun moveOnce(step: Float): Boolean {
+                // Movement buttons recover if a save was paused in editor mode.
+                if (!renderer.playing) renderer.togglePlay()
+                return renderer.movePlayer(dx * step, dz * step)
+            }
             val repeatMove = object : Runnable {
                 override fun run() {
                     if (!held) return
                     repeated = true
-                    val moved = renderer.movePlayer(dx * 0.12f, dz * 0.12f)
-                    refresh(if (moved) null else "PRESS PLAY TO MOVE")
+                    val moved = moveOnce(0.12f)
+                    refresh(if (moved) null else "CANNOT MOVE HERE")
                     repeatHandler.postDelayed(this, 85L)
                 }
             }
@@ -191,8 +198,8 @@ class MainActivity : Activity() {
                 minWidth = 62
                 setOnClickListener {
                     if (!repeated) {
-                        val moved = renderer.movePlayer(dx * 0.35f, dz * 0.35f)
-                        refresh(if (moved) null else "PRESS PLAY TO MOVE")
+                        val moved = moveOnce(0.35f)
+                        refresh(if (moved) null else "CANNOT MOVE HERE")
                     }
                     repeated = false
                 }
