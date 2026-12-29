@@ -2130,7 +2130,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 ))
             }
             if (actors.isEmpty()) {
-                resetLevelData()
+                if (root.optString("worldMode", "custom") == "city") startCityGame()
+                else resetLevelData()
                 return
             }
 
