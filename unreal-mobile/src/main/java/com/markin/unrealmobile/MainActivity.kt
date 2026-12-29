@@ -1296,13 +1296,21 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (car.z < -15.0f) car.z = 15.0f
         }
 
-        // Light pedestrian movement along the sidewalks.
-        actors.filter { it.kind == 23 }.forEachIndexed { index, npc ->
-            val phase = now / 3_000_000_000.0 + index * 1.7
-            npc.x += (cos(phase) * dt * 0.10).toFloat()
-            npc.z += (sin(phase) * dt * 0.10).toFloat()
-            npc.x = npc.x.coerceIn(-15.0f, 15.0f)
-            npc.z = npc.z.coerceIn(-15.0f, 15.0f)
+        // Pedestrians follow the sidewalk axes instead of drifting randomly
+        // into traffic. Their routes loop at the edge of the playable city block.
+        actors.filter { it.kind == 23 }.forEach { npc ->
+            val speed = if (npc.style % 2 == 0) 0.34f else -0.29f
+            if (kotlin.math.abs(npc.x) >= kotlin.math.abs(npc.z)) {
+                npc.x = if (npc.x < 0f) -2.75f else 2.75f
+                npc.z += speed * dt
+                if (npc.z > 14.2f) npc.z = -14.2f
+                if (npc.z < -14.2f) npc.z = 14.2f
+            } else {
+                npc.z = if (npc.z < 0f) -2.75f else 2.75f
+                npc.x += speed * dt
+                if (npc.x > 14.2f) npc.x = -14.2f
+                if (npc.x < -14.2f) npc.x = 14.2f
+            }
         }
 
         // Bank guard rushes Michael, grabs him and tears off his mask.
