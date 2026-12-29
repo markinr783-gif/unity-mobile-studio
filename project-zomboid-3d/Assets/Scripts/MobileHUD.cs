@@ -61,8 +61,18 @@ namespace LastDays
         {
             if (GameBootstrap.Instance == null || statusText == null) return;
             SurvivalStats s = GameBootstrap.Instance.PlayerStats;
-            statusText.text = $"ЗДОРОВЬЕ  {s.Health:0}\nГОЛОД       {s.Hunger:0}\nЖАЖДА      {s.Thirst:0}\nВЫНОСЛ.    {s.Stamina:0}";
-            objectiveText.text = GameBootstrap.Instance.CurrentObjective;
+            statusText.text = $"ЗДОРОВЬЕ  {s.Health:0}\nГОЛОД       {s.Hunger:0}\nЖАЖДА      {s.Thirst:0}\nВЫНОСЛ.    {s.Stamina:0}\nУБИЙСТВА   {GameBootstrap.Instance.Kills}";
+            string objective = GameBootstrap.Instance.CurrentObjective;
+            if (GameBootstrap.Instance.RadioUnlocked && GameBootstrap.Instance.Player != null)
+            {
+                Vector3 toRadio = GameBootstrap.Instance.RadioStationPosition - GameBootstrap.Instance.Player.transform.position;
+                toRadio.y = 0f;
+                float angle = (Vector3.SignedAngle(GameBootstrap.Instance.Player.transform.forward, toRadio, Vector3.up) + 360f) % 360f;
+                int sector = Mathf.RoundToInt(angle / 45f) % 8;
+                string[] arrows = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" };
+                objective += $"\nРАДИОСТАНЦИЯ  {toRadio.magnitude:0} м  {arrows[sector]}";
+            }
+            objectiveText.text = objective;
             if (sprintLabel != null) sprintLabel.text = SprintHeld ? "WALK" : "RUN";
         }
 
