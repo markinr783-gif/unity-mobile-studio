@@ -284,6 +284,34 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var lastPlayerMoveNanos = 0L
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
+    private val combinedMatrix = FloatArray(16)
+    private val shadedColor = FloatArray(4)
+    private val characterShirts = arrayOf(
+        floatArrayOf(0.10f, 0.52f, 0.62f, 1f),
+        floatArrayOf(0.16f, 0.34f, 0.72f, 1f),
+        floatArrayOf(0.58f, 0.22f, 0.34f, 1f),
+        floatArrayOf(0.78f, 0.48f, 0.12f, 1f),
+        floatArrayOf(0.12f, 0.58f, 0.32f, 1f),
+        floatArrayOf(0.72f, 0.12f, 0.12f, 1f)
+    )
+    private val characterPants = arrayOf(
+        floatArrayOf(0.12f, 0.16f, 0.23f, 1f),
+        floatArrayOf(0.25f, 0.23f, 0.20f, 1f),
+        floatArrayOf(0.16f, 0.24f, 0.28f, 1f)
+    )
+    private val characterSkin = floatArrayOf(0.78f, 0.57f, 0.43f, 1f)
+    private val characterHair = arrayOf(
+        floatArrayOf(0.12f, 0.085f, 0.06f, 1f),
+        floatArrayOf(0.28f, 0.16f, 0.08f, 1f)
+    )
+    private val characterShoes = floatArrayOf(0.055f, 0.06f, 0.07f, 1f)
+    private val carPaintColors = arrayOf(
+        floatArrayOf(0.86f, 0.18f, 0.13f, 1f),
+        floatArrayOf(0.12f, 0.36f, 0.88f, 1f),
+        floatArrayOf(0.95f, 0.68f, 0.12f, 1f),
+        floatArrayOf(0.12f, 0.14f, 0.18f, 1f),
+        floatArrayOf(0.12f, 0.62f, 0.28f, 1f)
+    )
     private var program = 0
     private var positionHandle = 0
     private var mvpHandle = 0
@@ -1248,64 +1276,51 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     private fun drawHumanoid(x: Float, z: Float, outfit: Int, phase: Float, moving: Boolean, player: Boolean = false) {
-        val walk = if (moving) sin(phase) * if (sprinting && player) 34f else 23f else sin(phase * 0.35f) * 2.2f
-        val shirt = when (outfit) {
-            0 -> floatArrayOf(0.10f, 0.52f, 0.62f, 1f)
-            1 -> floatArrayOf(0.16f, 0.34f, 0.72f, 1f)
-            2 -> floatArrayOf(0.58f, 0.22f, 0.34f, 1f)
-            3 -> floatArrayOf(0.78f, 0.48f, 0.12f, 1f)
-            4 -> floatArrayOf(0.12f, 0.58f, 0.32f, 1f)
-            else -> floatArrayOf(0.72f, 0.12f, 0.12f, 1f)
-        }
-        val pants = when (outfit % 3) {
-            0 -> floatArrayOf(0.12f, 0.16f, 0.23f, 1f)
-            1 -> floatArrayOf(0.25f, 0.23f, 0.20f, 1f)
-            else -> floatArrayOf(0.16f, 0.24f, 0.28f, 1f)
-        }
-        val skin = floatArrayOf(0.78f, 0.57f, 0.43f, 1f)
-        val hair = if (outfit % 2 == 0) floatArrayOf(0.12f, 0.085f, 0.06f, 1f) else floatArrayOf(0.28f, 0.16f, 0.08f, 1f)
-        fun part(px: Float, py: Float, pz: Float, sx: Float, sy: Float, sz: Float, color: FloatArray, swing: Float = 0f, round: Boolean = false) {
-            Matrix.setIdentityM(itemMatrix, 0)
-            Matrix.translateM(itemMatrix, 0, x + px, py, z + pz)
-            if (swing != 0f) Matrix.rotateM(itemMatrix, 0, swing, 1f, 0f, 0f)
-            Matrix.scaleM(itemMatrix, 0, sx, sy, sz)
-            val mesh = if (round) sphere else cube
-            val count = if (round) sphere.capacity() / 3 else 36
-            draw(mesh, GLES20.GL_TRIANGLES, count, color, combine(itemMatrix))
-        }
-        // Torso, neck, head and hair cap give the silhouette clear human proportions.
-        part(0f, -0.14f, 0f, 0.34f, 0.46f, 0.23f, shirt)
-        part(0f, 0.12f, 0f, 0.12f, 0.12f, 0.12f, skin)
-        part(0f, 0.32f, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
-        part(0f, 0.49f, -0.015f, 0.23f, 0.10f, 0.23f, hair)
-        // Opposing arm and leg swings create a simple walk/run cycle.
-        part(-0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, walk)
-        part(0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
-        part(-0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
-        part(0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
-        val shoe = floatArrayOf(0.055f, 0.06f, 0.07f, 1f)
-        part(-0.12f, -0.62f, 0.05f, 0.15f, 0.08f, 0.22f, shoe)
-        part(0.12f, -0.62f, 0.05f, 0.15f, 0.08f, 0.22f, shoe)
+        val walkAmplitude = if (sprinting && player) 34f else 23f
+        val walk = if (moving) sin(phase) * walkAmplitude else sin(phase * 0.35f) * 2.2f
+        val paletteIndex = outfit.coerceIn(0, 5)
+        val shirt = characterShirts[paletteIndex]
+        val pants = characterPants[paletteIndex % characterPants.size]
+        val hair = characterHair[paletteIndex % characterHair.size]
+        drawCharacterPart(x, z, 0f, -0.14f, 0f, 0.34f, 0.46f, 0.23f, shirt)
+        drawCharacterPart(x, z, 0f, 0.30f, 0f, 0.22f, 0.24f, 0.22f, characterSkin, round = true)
+        drawCharacterPart(x, z, 0f, 0.47f, -0.015f, 0.23f, 0.10f, 0.23f, hair)
+        drawCharacterPart(x, z, -0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, walk)
+        drawCharacterPart(x, z, 0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
+        drawCharacterPart(x, z, -0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
+        drawCharacterPart(x, z, 0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
     }
 
-    private fun carPaintColor(paint: Int): FloatArray = when (paint.coerceIn(0, 4)) {
-        0 -> floatArrayOf(0.86f, 0.18f, 0.13f, 1f)
-        1 -> floatArrayOf(0.12f, 0.36f, 0.88f, 1f)
-        2 -> floatArrayOf(0.95f, 0.68f, 0.12f, 1f)
-        3 -> floatArrayOf(0.12f, 0.14f, 0.18f, 1f)
-        else -> floatArrayOf(0.12f, 0.62f, 0.28f, 1f)
+    private fun drawCharacterPart(
+        x: Float, z: Float, px: Float, py: Float, pz: Float,
+        sx: Float, sy: Float, sz: Float, color: FloatArray,
+        swing: Float = 0f, round: Boolean = false
+    ) {
+        Matrix.setIdentityM(itemMatrix, 0)
+        Matrix.translateM(itemMatrix, 0, x + px, py, z + pz)
+        if (swing != 0f) Matrix.rotateM(itemMatrix, 0, swing, 1f, 0f, 0f)
+        Matrix.scaleM(itemMatrix, 0, sx, sy, sz)
+        val mesh = if (round) sphere else cube
+        val count = if (round) sphere.capacity() / 3 else 36
+        draw(mesh, GLES20.GL_TRIANGLES, count, color, combine(itemMatrix))
     }
+
+    private fun carPaintColor(paint: Int): FloatArray = carPaintColors[paint.coerceIn(0, 4)]
 
     private fun combine(local: FloatArray): FloatArray {
-        val result = FloatArray(16)
-        Matrix.multiplyMM(result, 0, model, 0, local, 0)
-        return result
+        Matrix.multiplyMM(combinedMatrix, 0, model, 0, local, 0)
+        return combinedMatrix
     }
 
     private fun draw(mesh: FloatBuffer, mode: Int, count: Int, color: FloatArray, transform: FloatArray) {
         Matrix.multiplyMM(mvp, 0, vp, 0, transform, 0)
         GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
-        val litColor = if (bright) color else floatArrayOf(color[0] * 0.48f, color[1] * 0.54f, color[2] * 0.72f, color[3])
+        val litColor = if (bright) color else shadedColor.apply {
+            this[0] = color[0] * 0.48f
+            this[1] = color[1] * 0.54f
+            this[2] = color[2] * 0.72f
+            this[3] = color[3]
+        }
         GLES20.glUniform4fv(colorHandle, 1, litColor, 0)
         mesh.position(0)
         GLES20.glEnableVertexAttribArray(positionHandle)
