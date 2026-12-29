@@ -137,12 +137,11 @@ class MainActivity : Activity() {
             })
         }
         tool("Heroes") {
-            val names = if (renderer.canSelectMoreHeroes())
-                arrayOf("Michael De Santa", "Franklin Clinton", "Trevor Philips")
-            else arrayOf("Michael De Santa")
+            val choices = renderer.heroChoices()
+            val names = choices.map { it.first }.toTypedArray()
             AlertDialog.Builder(this)
                 .setTitle("ВЫБРАТЬ ГЕРОЯ")
-                .setItems(names) { _, which -> refresh(renderer.selectHero(which)) }
+                .setItems(names) { _, which -> refresh(renderer.selectHero(choices[which].second)) }
                 .setNegativeButton("Закрыть", null)
                 .show()
         }
@@ -1811,12 +1810,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
-    fun canSelectMoreHeroes(): Boolean = prologueComplete
+    fun heroChoices(): Array<Pair<String, Int>> = when {
+        prologueComplete -> arrayOf(
+            "Michael De Santa" to 0,
+            "Franklin Clinton" to 1,
+            "Trevor Philips" to 2
+        )
+        prologueStage in 8..14 -> arrayOf(
+            "Michael De Santa" to 0,
+            "Trevor Philips" to 2
+        )
+        else -> arrayOf("Michael De Santa" to 0)
+    }
 
     @Synchronized
     fun selectHero(hero: Int): String {
         if (!cityWorld) return "OPEN CITY WORLD FIRST"
-        if (!prologueComplete && hero != 0 && !(hero == 2 && prologueStage in 8..14)) return "ФРАНКЛИН ПОКА НЕДОСТУПЕН. ВО ВРЕМЯ ПЕРЕСТРЕЛКИ МОЖНО ПЕРЕКЛЮЧАТЬСЯ МЕЖДУ МАЙКЛОМ И ТРЕВОРОМ."
+        if (!prologueComplete && !(hero == 0 || (hero == 2 && prologueStage in 8..14))) return "FRANKLIN IS NOT AVAILABLE YET. DURING THE SHOOTOUT, SWITCH BETWEEN MICHAEL AND TREVOR."
         selectedHero = hero.coerceIn(0, 2)
         return "PLAYING AS " + when (selectedHero) {
             0 -> "MICHAEL"
