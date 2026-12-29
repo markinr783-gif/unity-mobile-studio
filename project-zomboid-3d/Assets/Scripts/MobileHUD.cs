@@ -449,6 +449,8 @@ namespace LastDays
             Time.timeScale = 1f;
             if (freeRoam) GameBootstrap.Instance?.EnableFreeRoam();
             SetMessage(freeRoam ? "СВОБОДНЫЙ РЕЖИМ\nИсследуй Ривертон и выживай." : "РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
+            if (freeRoam) SetSubtitle("", 0f);
+            else SetSubtitle("АЛЕКС: Ривертон молчит уже сутки. Нужно найти припасы и понять, кто ещё выжил.", 6f);
         }
 
         private void Eat()
