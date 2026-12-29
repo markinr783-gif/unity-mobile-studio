@@ -2464,18 +2464,44 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val hair = characterHair[hairIndex]
         val skin = characterSkins[paletteIndex]
         val sweptHair = paletteIndex == 1 || paletteIndex == 3 || paletteIndex == 5 || paletteIndex == 6 || paletteIndex == 9
-        drawCharacterPart(x, z, 0f , -0.14f + stanceDrop, 0f, 0.34f, 0.46f, 0.23f, shirt)
-        drawCharacterPart(x, z, 0f , 0.30f + stanceDrop, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
-        drawCharacterPart(x, z, if (sweptHair) -0.035f else 0f , 0.47f + stanceDrop, -0.015f,
+        val shoeColor = floatArrayOf(0.075f, 0.065f, 0.055f, 1f)
+        val beltColor = floatArrayOf(0.105f, 0.095f, 0.085f, 1f)
+        val jointColor = skin
+        // Torso, neck and head.
+        drawCharacterPart(x, z, 0f, -0.14f + stanceDrop, 0f, 0.34f, 0.46f, 0.23f, shirt)
+        drawCharacterPart(x, z, 0f, 0.12f + stanceDrop, 0.015f, 0.105f, 0.10f, 0.105f, skin, round = true)
+        drawCharacterPart(x, z, 0f, 0.30f + stanceDrop, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
+        drawCharacterPart(x, z, if (sweptHair) -0.035f else 0f, 0.47f + stanceDrop, -0.015f,
             if (sweptHair) 0.25f else 0.23f, if (sweptHair) 0.085f else 0.10f, 0.23f, hair)
-        // Small front-facing eyes and a mouth make characters readable at street distance.
-        drawCharacterPart(x, z, -0.075f , 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
-        drawCharacterPart(x, z, 0.075f , 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
-        drawCharacterPart(x, z, 0f , 0.245f + stanceDrop, 0.205f, 0.055f, 0.018f, 0.014f, characterMouth)
-        drawCharacterPart(x, z, -0.25f , -0.15f + stanceDrop, 0f, 0.12f, 0.34f, 0.13f, shirt, walk)
-        drawCharacterPart(x, z, 0.25f , -0.15f + stanceDrop, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
-        drawCharacterPart(x, z, -0.12f , -0.48f + stanceDrop, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
-        drawCharacterPart(x, z, 0.12f , -0.48f + stanceDrop, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
+        drawCharacterPart(x, z, -0.075f, 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
+        drawCharacterPart(x, z, 0.075f, 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
+        drawCharacterPart(x, z, 0f, 0.245f + stanceDrop, 0.205f, 0.055f, 0.018f, 0.014f, characterMouth)
+        // Waist details give the torso a clearer silhouette.
+        drawCharacterPart(x, z, 0f, -0.385f + stanceDrop, 0.012f, 0.30f, 0.055f, 0.245f, beltColor)
+        drawCharacterPart(x, z, 0f, -0.385f + stanceDrop, 0.145f, 0.065f, 0.045f, 0.025f,
+            floatArrayOf(0.62f, 0.49f, 0.22f, 1f))
+        // Upper arms, elbows, forearms and hands are separate articulated-looking pieces.
+        for (side in listOf(-1f, 1f)) {
+            val armSwing = if (side < 0f) walk * 0.72f else -walk * 0.72f
+            drawCharacterPart(x, z, side * 0.245f, -0.105f + stanceDrop, 0.005f,
+                0.115f, 0.245f, 0.135f, shirt, armSwing)
+            drawCharacterPart(x, z, side * 0.275f, -0.265f + stanceDrop, 0.055f,
+                0.075f, 0.075f, 0.075f, jointColor, round = true)
+            drawCharacterPart(x, z, side * 0.285f, -0.335f + stanceDrop, 0.105f,
+                0.075f, 0.17f, 0.075f, skin, armSwing * 0.55f)
+            drawCharacterPart(x, z, side * 0.29f, -0.425f + stanceDrop, 0.15f,
+                0.075f, 0.085f, 0.075f, skin, round = true)
+        }
+        // Legs have visible knees and shoes, rather than two plain blocks.
+        for (side in listOf(-1f, 1f)) {
+            val legSwing = if (side < 0f) -walk * 0.85f else walk * 0.85f
+            drawCharacterPart(x, z, side * 0.12f, -0.48f + stanceDrop, 0f,
+                0.14f, 0.25f, 0.15f, pants, legSwing)
+            drawCharacterPart(x, z, side * 0.12f, -0.615f + stanceDrop, 0.015f,
+                0.115f, 0.075f, 0.12f, pants, legSwing, round = true)
+            drawCharacterPart(x, z, side * 0.12f, -0.705f + stanceDrop, 0.075f,
+                0.145f, 0.075f, 0.23f, shoeColor, legSwing)
+        }
 
         // A compact sidearm stays attached to the player's right hand.
         // A short recoil kick is driven by the same timestamp as the muzzle flash.
