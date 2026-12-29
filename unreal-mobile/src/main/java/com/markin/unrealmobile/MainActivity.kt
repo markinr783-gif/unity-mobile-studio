@@ -538,7 +538,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             minZ = minOf(minZ, v[2]); maxZ = maxOf(maxZ, v[2])
         }
         val size = maxOf(maxX - minX, maxY - minY, maxZ - minZ).coerceAtLeast(0.001f)
-        val scale = 1.15f / size
+        val targetSize = if (size > 3.0f) 3.2f else 1.15f
+        val scale = targetSize / size
         val centerX = (minX + maxX) * 0.5f
         val centerZ = (minZ + maxZ) * 0.5f
         val out = ArrayList<Float>(triangles.size * 3)
