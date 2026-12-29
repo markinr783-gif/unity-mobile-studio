@@ -576,7 +576,7 @@ history_path.write_text(history_source)
 # Connect bounded scene history to the editor UI and all primary scene mutations.
 main = main_path.read_text()
 
-history_anchor = '    val selected = remember(sceneRevision, selectedId) { scene.firstOrNull { it.id == selectedId } }\n'
+history_anchor = '    var sceneRevision by remember { mutableIntStateOf(0) }\n'
 history_ui = r'''    val sceneHistory = remember { SceneHistory(100) }
     var historyRevision by remember { mutableIntStateOf(0) }
     val canUndo = remember(historyRevision) { sceneHistory.canUndo() }
@@ -594,7 +594,6 @@ history_ui = r'''    val sceneHistory = remember { SceneHistory(100) }
         selectedId = snapshot.selectedId
         sceneRevision++
         historyRevision++
-        status = "История сцены восстановлена"
     }
 
     fun undoScene() {
