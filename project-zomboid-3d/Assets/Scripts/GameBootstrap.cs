@@ -479,6 +479,7 @@ namespace LastDays
             radioReached = true;
             CurrentObjective = "ГЛАВА 1 ЗАВЕРШЕНА • В эфире слышен голос: «Если ты меня слышишь — не приезжай в центр...»";
             hud.SetMessage("Сигнал пойман. Кто-то ещё жив.");
+            hud.SetSubtitle("НЕИЗВЕСТНЫЙ ГОЛОС: Если ты меня слышишь — не приезжай в центр. Там уже никого не спасти.", 7f);
         }
 
         public void OnZombieKilled() { kills++; hud?.SetMessage("Заражённый устранён."); }
