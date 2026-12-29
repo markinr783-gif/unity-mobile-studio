@@ -74,7 +74,8 @@ namespace LastDays
         public static bool TryCollectNearby()
         {
             WorldPickup pickup = Nearby;
-            if (pickup == null || pickup.collected || GameBootstrap.Instance == null ||
+            if (pickup == null || pickup.collected || !pickup.isActiveAndEnabled ||
+                !pickup.gameObject.activeInHierarchy || GameBootstrap.Instance == null ||
                 GameBootstrap.Instance.Player == null) return false;
             if (Vector3.Distance(GameBootstrap.Instance.Player.transform.position, pickup.transform.position) > 3.2f)
             {
@@ -92,6 +93,11 @@ namespace LastDays
             GameBootstrap.Instance.Collect(pickup.Type);
             Destroy(pickup.gameObject);
             return true;
+        }
+
+        private void OnDisable()
+        {
+            if (Nearby == this) Nearby = null;
         }
 
         private void OnDestroy()
