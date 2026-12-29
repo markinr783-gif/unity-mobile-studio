@@ -307,6 +307,21 @@ namespace LastDays
             CreatePrimitive(PrimitiveType.Cube, "Loot house fallen cabinet", p + new Vector3(2.7f, 0.55f, 2.3f),
                 new Vector3(1.25f, 1.0f, 0.65f), roof, worldRoot);
 
+            // Lightweight interior partitions create separate living, kitchen,
+            // and bedroom spaces while leaving clear walk-through openings.
+            CreatePrimitive(PrimitiveType.Cube, "Interior partition kitchen side", p + new Vector3(1.25f, 2.0f, -2.35f),
+                new Vector3(0.12f, 4.0f, 2.9f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Interior partition bedroom side", p + new Vector3(-2.0f, 2.0f, 1.15f),
+                new Vector3(4.0f, 4.0f, 0.12f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bedroom bed frame", p + new Vector3(-3.35f, 0.34f, 2.65f),
+                new Vector3(2.25f, 0.42f, 1.25f), furniture, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bedroom mattress", p + new Vector3(-3.35f, 0.62f, 2.65f),
+                new Vector3(2.12f, 0.18f, 1.12f), fabric, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Kitchen sink cabinet", p + new Vector3(3.35f, 0.58f, -0.15f),
+                new Vector3(1.15f, 1.05f, 0.72f), furniture, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Kitchen sink basin", p + new Vector3(3.35f, 1.14f, -0.15f),
+                new Vector3(0.72f, 0.10f, 0.52f), concrete, worldRoot);
+
             GameObject hinge = new GameObject("Loot house hinged front door");
             hinge.transform.SetParent(worldRoot);
             hinge.transform.position = p + new Vector3(-2.85f, 0f, 4.02f);
