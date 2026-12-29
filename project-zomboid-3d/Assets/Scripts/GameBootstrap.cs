@@ -13,12 +13,15 @@ namespace LastDays
         public string WorldStartupError { get; private set; }
         public int Kills => kills;
         public bool RadioUnlocked => hasFood && hasWater && !radioReached;
+        public bool SchoolCampUnlocked => radioReached && !schoolCampReached && !IsFreeRoam;
         public Vector3 RadioStationPosition { get; private set; }
+        public Vector3 SchoolCampPosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
         private MobileHUD hud;
         private int supplies;
         private int kills;
         private bool radioReached;
+        private bool schoolCampReached;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -67,6 +70,7 @@ namespace LastDays
                 BuildPickups();
                 BuildSearchableContainers();
                 BuildRadioStation();
+                BuildSchoolCamp();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -642,6 +646,7 @@ namespace LastDays
             RebuildRuntimeEntities();
             IsGameOver = false;
             radioReached = false;
+            schoolCampReached = false;
             hasFood = false;
             hasWater = false;
             supplies = 0;
@@ -697,6 +702,7 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveHasFood", hasFood ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveHasWater", hasWater ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveRadioReached", radioReached ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveSchoolCampReached", schoolCampReached ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -723,6 +729,7 @@ namespace LastDays
             hasFood = PlayerPrefs.GetInt("LastDays.SaveHasFood", 0) != 0;
             hasWater = PlayerPrefs.GetInt("LastDays.SaveHasWater", 0) != 0;
             radioReached = PlayerPrefs.GetInt("LastDays.SaveRadioReached", 0) != 0;
+            schoolCampReached = PlayerPrefs.GetInt("LastDays.SaveSchoolCampReached", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -823,6 +830,7 @@ namespace LastDays
             CreateSearchableContainer("Аптечный ящик третьего дома", new Vector3(-19.6f, 0.55f, 14.2f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
             // Rare ammunition cache hidden in the back room of the third house.
             CreateSearchableContainer("Оружейный тайник", new Vector3(-23.8f, 0.55f, 19.9f), PickupType.Ammo, new Color(0.38f, 0.32f, 0.16f));
+            CreateSearchableContainer("Медицинский ящик лагеря", new Vector3(5.2f, 0.55f, 50.2f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
@@ -854,6 +862,7 @@ namespace LastDays
             CreatePrimitive(PrimitiveType.Cylinder, "Radio mast", basePosition + new Vector3(0, 6, 0), new Vector3(0.16f, 6f, 0.16f), metal, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Radio station cabin", basePosition + new Vector3(4, 1.4f, 0), new Vector3(5, 2.8f, 5), Mat(new Color(0.35f, 0.34f, 0.27f)), worldRoot);
             GameObject zone = new GameObject("Radio transmission zone");
+            zone.transform.SetParent(worldRoot, true);
             zone.transform.position = RadioStationPosition;
             SphereCollider trigger = zone.AddComponent<SphereCollider>();
             trigger.isTrigger = true; trigger.radius = 4f;
@@ -861,6 +870,73 @@ namespace LastDays
             zoneBody.isKinematic = true;
             zoneBody.useGravity = false;
             zone.AddComponent<RadioStationTrigger>();
+        }
+
+        private void BuildSchoolCamp()
+        {
+            SchoolCampPosition = new Vector3(0f, 1.2f, 49f);
+            Material schoolWall = Mat(new Color(0.43f, 0.42f, 0.36f));
+            Material roof = Mat(new Color(0.16f, 0.18f, 0.19f));
+            Material tentFabric = Mat(new Color(0.25f, 0.32f, 0.25f));
+            Material wood = Mat(new Color(0.28f, 0.19f, 0.12f));
+            Material fireLight = Mat(new Color(0.92f, 0.34f, 0.08f));
+
+            Vector3 school = new Vector3(0f, 0f, 59f);
+            CreatePrimitive(PrimitiveType.Cube, "School camp floor", school + new Vector3(0f, 0.04f, 0f),
+                new Vector3(18f, 0.12f, 12f), Mat(new Color(0.30f, 0.30f, 0.27f)), worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "School rear wall", school + new Vector3(0f, 2.2f, 6f),
+                new Vector3(18f, 4.4f, 0.2f), schoolWall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "School left wall", school + new Vector3(-9f, 2.2f, 0f),
+                new Vector3(0.2f, 4.4f, 12f), schoolWall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "School right wall", school + new Vector3(9f, 2.2f, 0f),
+                new Vector3(0.2f, 4.4f, 12f), schoolWall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "School front left wall", school + new Vector3(-6f, 2.2f, -6f),
+                new Vector3(6f, 4.4f, 0.2f), schoolWall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "School front right wall", school + new Vector3(6f, 2.2f, -6f),
+                new Vector3(6f, 4.4f, 0.2f), schoolWall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "School entrance lintel", school + new Vector3(0f, 4f, -6f),
+                new Vector3(6f, 0.8f, 0.2f), schoolWall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "School roof", school + new Vector3(0f, 4.55f, 0f),
+                new Vector3(18.8f, 0.35f, 12.8f), roof, worldRoot);
+
+            CreatePrimitive(PrimitiveType.Cube, "Survivor tent west", new Vector3(-7f, 1.05f, 47f),
+                new Vector3(4.8f, 2.1f, 4.2f), tentFabric, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Survivor tent east", new Vector3(7f, 1.05f, 47f),
+                new Vector3(4.8f, 2.1f, 4.2f), tentFabric, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Camp barricade west", new Vector3(-11f, 0.65f, 51f),
+                new Vector3(4.5f, 1.3f, 0.3f), wood, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Camp barricade east", new Vector3(11f, 0.65f, 51f),
+                new Vector3(4.5f, 1.3f, 0.3f), wood, worldRoot);
+            CreatePrimitive(PrimitiveType.Cylinder, "Campfire stones", new Vector3(0f, 0.16f, 45f),
+                new Vector3(1.1f, 0.16f, 1.1f), wood, worldRoot);
+            CreatePrimitive(PrimitiveType.Sphere, "Campfire glow", new Vector3(0f, 0.55f, 45f),
+                new Vector3(0.48f, 0.68f, 0.48f), fireLight, worldRoot);
+
+            Vector3[] survivorPositions =
+            {
+                new Vector3(-2.2f, 0.9f, 47.2f),
+                new Vector3(2.4f, 0.9f, 47.8f)
+            };
+            for (int i = 0; i < survivorPositions.Length; i++)
+            {
+                GameObject survivor = CreatePrimitive(PrimitiveType.Capsule,
+                    i == 0 ? "Camp survivor Irina" : "Camp survivor guard",
+                    survivorPositions[i], new Vector3(0.5f, 0.9f, 0.5f),
+                    i == 0 ? Mat(new Color(0.38f, 0.30f, 0.24f)) : Mat(new Color(0.22f, 0.26f, 0.28f)), worldRoot);
+                Collider survivorCollider = survivor.GetComponent<Collider>();
+                if (survivorCollider != null) survivorCollider.enabled = false;
+            }
+
+            GameObject zone = new GameObject("School survivor camp trigger");
+            zone.transform.SetParent(worldRoot, true);
+            zone.transform.position = SchoolCampPosition;
+            SphereCollider trigger = zone.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 7f;
+            Rigidbody body = zone.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            zone.AddComponent<SchoolCampTrigger>();
         }
 
         private GameObject CreatePrimitive(PrimitiveType type, string name, Vector3 position, Vector3 scale, Material material, Transform parent)
@@ -971,10 +1047,21 @@ namespace LastDays
                 return;
             }
             radioReached = true;
-            CurrentObjective = "ГЛАВА 1 ЗАВЕРШЕНА • Найдите школьный лагерь выживших.";
+            CurrentObjective = "ГЛАВА 1 ЗАВЕРШЕНА • Доберитесь до школьного лагеря на севере.";
             hud?.SetMessage("Сигнал пойман. Кто-то ещё жив.");
-            hud?.SetSubtitle("ИРИНА: Меня зовут Ирина. Я слышу тебя. У школы на севере собираются выжившие. Но будь осторожен — дорога туда опасна.", 8f);
+            hud?.SetSubtitle("ИРИНА: Меня зовут Ирина. Я слышу тебя. У школы на севере собираются выжившие. Держись главной дороги и не сворачивай в лес.", 8f);
             Debug.Log("[LastDays] Story chapter 1 completed: first radio contact with Irina.");
+            SaveGame();
+        }
+
+        public void ReachSchoolCamp()
+        {
+            if (!SchoolCampUnlocked || schoolCampReached) return;
+            schoolCampReached = true;
+            CurrentObjective = "ГЛАВА 2 ЗАВЕРШЕНА • Школьный лагерь выживших найден.";
+            hud?.SetMessage("Ты добрался до лагеря. Ирина встречает тебя у костра.");
+            hud?.SetSubtitle("ИРИНА: Ты всё-таки дошёл. Здесь пока безопасно, но запасы заканчиваются. Нам понадобится твоя помощь.", 9f);
+            Debug.Log("[LastDays] Story chapter 2 completed: survivor camp reached.");
             SaveGame();
         }
 
