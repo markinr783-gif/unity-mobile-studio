@@ -82,7 +82,12 @@ namespace LastDays
 
         private void BuildLighting()
         {
-            RenderSettings.ambientLight = new Color(0.42f, 0.45f, 0.48f);
+            RenderSettings.ambientLight = new Color(0.34f, 0.37f, 0.39f);
+            RenderSettings.fog = true;
+            RenderSettings.fogColor = new Color(0.39f, 0.43f, 0.43f);
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 48f;
+            RenderSettings.fogEndDistance = 115f;
             GameObject lightObject = new GameObject("Late afternoon sun");
             Light light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
@@ -142,11 +147,28 @@ namespace LastDays
             }
             // Wrecked cars frame the road and create cover.
             Material carPaint = Mat(new Color(0.20f, 0.23f, 0.27f));
+            Material rubber = Mat(new Color(0.055f, 0.06f, 0.06f));
+            Material hub = Mat(new Color(0.38f, 0.39f, 0.37f));
+            Material rust = Mat(new Color(0.31f, 0.18f, 0.12f));
             for (int i = 0; i < 4; i++)
             {
                 Vector3 p = new Vector3(-6f + i * 4f, 0.65f, i % 2 == 0 ? -5.2f : 5.2f);
-                CreatePrimitive(PrimitiveType.Cube, "Abandoned car", p, new Vector3(3.2f, 1.1f, 1.7f), carPaint, worldRoot);
+                GameObject body = CreatePrimitive(PrimitiveType.Cube, "Abandoned car body", p, new Vector3(3.2f, 1.1f, 1.7f), carPaint, worldRoot);
+                body.transform.rotation = Quaternion.Euler(0f, (i % 2 == 0 ? -5f : 7f), 0f);
                 CreatePrimitive(PrimitiveType.Cube, "Car cabin", p + Vector3.up * 0.85f, new Vector3(1.8f, 0.75f, 1.5f), glass, worldRoot);
+                for (int axle = -1; axle <= 1; axle += 2)
+                {
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector3 wheelPos = p + new Vector3(axle * 1.02f, -0.34f, side * 0.88f);
+                        GameObject wheel = CreatePrimitive(PrimitiveType.Cylinder, "Wrecked car tyre", wheelPos, new Vector3(0.72f, 0.22f, 0.72f), rubber, worldRoot);
+                        wheel.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                        GameObject hubCap = CreatePrimitive(PrimitiveType.Cylinder, "Damaged wheel hub", wheelPos + new Vector3(0f, 0f, side * 0.13f), new Vector3(0.32f, 0.08f, 0.32f), hub, worldRoot);
+                        hubCap.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                    }
+                }
+                CreatePrimitive(PrimitiveType.Cube, "Broken windshield", p + new Vector3(0f, 1.23f, -0.68f), new Vector3(1.45f, 0.035f, 0.62f), rust, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Missing door panel", p + new Vector3(0f, 0.72f, 0.87f), new Vector3(1.05f, 0.62f, 0.045f), rust, worldRoot);
             }
         }
 
@@ -223,7 +245,15 @@ namespace LastDays
                 zombie.GetComponent<CapsuleCollider>().enabled = false;
                 CharacterController cc = zombie.AddComponent<CharacterController>();
                 cc.height = 1.8f; cc.radius = 0.38f; cc.center = Vector3.zero;
-                zombie.GetComponent<Renderer>().material = Mat(new Color(0.28f, 0.36f, 0.25f));
+                Color[] infectedTones = {
+                    new Color(0.28f, 0.36f, 0.25f),
+                    new Color(0.34f, 0.31f, 0.25f),
+                    new Color(0.22f, 0.30f, 0.29f),
+                    new Color(0.39f, 0.34f, 0.29f)
+                };
+                zombie.GetComponent<Renderer>().material = Mat(infectedTones[i % infectedTones.Length]);
+                GameObject head = CreatePrimitive(PrimitiveType.Sphere, "Infected head", position + Vector3.up * 0.92f, new Vector3(0.48f, 0.48f, 0.46f), Mat(infectedTones[i % infectedTones.Length]), zombie.transform);
+                head.transform.localPosition = new Vector3(0f, 0.88f, 0f);
                 zombie.AddComponent<ZombieAI>();
             }
         }
