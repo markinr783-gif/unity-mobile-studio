@@ -350,6 +350,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private var lastY = 0f
     private var dragging = false
     private var gestureMoved = false
+    private val vertexDragInverseMvp = FloatArray(16)
+    private var vertexDragDepth = 0f
+    private var vertexDragReady = false
     @Volatile private var selectedVertex = -1
     @Volatile private var vertexMoveMode = false
     @Volatile private var faceSelectMode = false
@@ -775,27 +778,68 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    @Synchronized
     fun touch(x: Float, y: Float, down: Boolean) {
         if (down || !dragging) {
             lastX = x
             lastY = y
             dragging = true
             gestureMoved = false
+            vertexDragReady = false
+            if (vertexMoveMode && selectedVertex >= 0) {
+                val item = objects.getOrNull(selected)
+                if (item != null) {
+                    val modelMatrix = FloatArray(16)
+                    val objectMvp = FloatArray(16)
+                    Matrix.setIdentityM(modelMatrix, 0)
+                    Matrix.rotateM(modelMatrix, 0, angleX, 1f, 0f, 0f)
+                    Matrix.rotateM(modelMatrix, 0, angleY, 0f, 1f, 0f)
+                    Matrix.translateM(modelMatrix, 0, item.x, item.y, item.z)
+                    Matrix.rotateM(modelMatrix, 0, item.rotX, 1f, 0f, 0f)
+                    Matrix.rotateM(modelMatrix, 0, item.rotY, 0f, 1f, 0f)
+                    Matrix.rotateM(modelMatrix, 0, item.rotZ, 0f, 0f, 1f)
+                    Matrix.scaleM(modelMatrix, 0, item.scale, item.scale, item.scale)
+                    Matrix.multiplyMM(objectMvp, 0, vp, 0, modelMatrix, 0)
+                    val inverse = FloatArray(16)
+                    if (Matrix.invertM(inverse, 0, objectMvp, 0)) {
+                        val vertices = meshVertices(item)
+                        val base = selectedVertex * 3
+                        if (base + 2 < vertices.size) {
+                            val point = floatArrayOf(vertices[base], vertices[base + 1], vertices[base + 2], 1f)
+                            val clip = FloatArray(4)
+                            Matrix.multiplyMV(clip, 0, objectMvp, 0, point, 0)
+                            if (clip[3] > 0.001f) {
+                                val depth = clip[2] / clip[3]
+                                if (depth in -1f..1f) {
+                                    System.arraycopy(inverse, 0, vertexDragInverseMvp, 0, 16)
+                                    vertexDragDepth = depth
+                                    vertexDragReady = true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             return
         }
         val dx = x - lastX
         val dy = y - lastY
         if (dx * dx + dy * dy > 64f) gestureMoved = true
-        if (vertexMoveMode && selectedVertex >= 0 && objects.isNotEmpty()) {
-            val item = objects[selected.coerceIn(0, objects.lastIndex)]
-            val vertices = meshVertices(item).copyOf()
-            val base = selectedVertex * 3
-            if (base + 2 < vertices.size) {
-                // Screen-space drag maps to the mesh's local XY plane.
-                // This gives a predictable first-pass vertex sculpting control.
-                vertices[base] = (vertices[base] + dx * 0.012f).coerceIn(-100f, 100f)
-                vertices[base + 1] = (vertices[base + 1] - dy * 0.012f).coerceIn(-100f, 100f)
-                item.mesh = vertices
+        if (vertexMoveMode && selectedVertex >= 0 && vertexDragReady) {
+            val item = objects.getOrNull(selected)
+            if (item != null) {
+                val previous = screenToLocal(lastX, lastY, vertexDragDepth, vertexDragInverseMvp)
+                val current = screenToLocal(x, y, vertexDragDepth, vertexDragInverseMvp)
+                if (previous != null && current != null) {
+                    val vertices = meshVertices(item).copyOf()
+                    val base = selectedVertex * 3
+                    if (base + 2 < vertices.size) {
+                        vertices[base] = (vertices[base] + current[0] - previous[0]).coerceIn(-100f, 100f)
+                        vertices[base + 1] = (vertices[base + 1] + current[1] - previous[1]).coerceIn(-100f, 100f)
+                        vertices[base + 2] = (vertices[base + 2] + current[2] - previous[2]).coerceIn(-100f, 100f)
+                        item.mesh = vertices
+                    }
+                }
             }
         } else {
             angleY = (angleY + dx * 0.65f) % 360f
@@ -805,7 +849,25 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         lastY = y
     }
 
-    @Synchronized
+    private fun screenToLocal(
+        screenX: Float, screenY: Float, depth: Float, inverseMvp: FloatArray
+    ): FloatArray? {
+        val ndc = floatArrayOf(
+            2f * screenX / viewportWidth.coerceAtLeast(1) - 1f,
+            1f - 2f * screenY / viewportHeight.coerceAtLeast(1),
+            depth, 1f
+        )
+        val local = FloatArray(4)
+        Matrix.multiplyMV(local, 0, inverseMvp, 0, ndc, 0)
+        val w = local[3]
+        if (!w.isFinite() || kotlin.math.abs(w) < 0.000001f) return null
+        val x = local[0] / w
+        val y = local[1] / w
+        val z = local[2] / w
+        if (!x.isFinite() || !y.isFinite() || !z.isFinite()) return null
+        return floatArrayOf(x, y, z)
+    }
+
     fun sceneSummary(): String = objects.size.toString() + " OBJECTS"
 
     @Synchronized
