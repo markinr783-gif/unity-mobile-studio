@@ -8,6 +8,9 @@ namespace LastDays
         public PlayerController Player { get; private set; }
         public SurvivalStats PlayerStats { get; private set; }
         public bool IsGameOver { get; private set; }
+        public int Kills => kills;
+        public bool RadioUnlocked => supplies >= 2 && !radioReached;
+        public Vector3 RadioStationPosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Соберите воду и еду (0/2).";
         private MobileHUD hud;
         private int supplies;
@@ -169,10 +172,11 @@ namespace LastDays
         {
             Material metal = Mat(new Color(0.24f, 0.27f, 0.28f));
             Vector3 basePosition = new Vector3(43, 0, 39);
+            RadioStationPosition = basePosition + new Vector3(2f, 1.2f, 0f);
             CreatePrimitive(PrimitiveType.Cylinder, "Radio mast", basePosition + new Vector3(0, 6, 0), new Vector3(0.16f, 6f, 0.16f), metal, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Radio station cabin", basePosition + new Vector3(4, 1.4f, 0), new Vector3(5, 2.8f, 5), Mat(new Color(0.35f, 0.34f, 0.27f)), worldRoot);
             GameObject zone = new GameObject("Radio transmission zone");
-            zone.transform.position = basePosition + new Vector3(2, 1.2f, 0);
+            zone.transform.position = RadioStationPosition;
             SphereCollider trigger = zone.AddComponent<SphereCollider>();
             trigger.isTrigger = true; trigger.radius = 4f;
             zone.AddComponent<RadioStationTrigger>();
@@ -232,6 +236,6 @@ namespace LastDays
             hud.SetMessage("Сигнал пойман. Кто-то ещё жив.");
         }
 
-        public void OnZombieKilled() { kills++; }
+        public void OnZombieKilled() { kills++; hud?.SetMessage("Заражённый устранён."); }
     }
 }
