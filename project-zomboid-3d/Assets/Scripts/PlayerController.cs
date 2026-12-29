@@ -8,6 +8,14 @@ namespace LastDays
         [SerializeField] private float walkSpeed = 3.4f;
         [SerializeField] private float runSpeed = 5.2f;
         [SerializeField] private float turnSpeed = 14f;
+        [Header("Isometric Camera")]
+        [SerializeField, Range(25f, 60f)] private float isometricPitch = 42f;
+        [SerializeField, Range(0f, 360f)] private float isometricYaw = 45f;
+        [SerializeField, Range(6f, 20f)] private float isometricDistance = 15f;
+        [SerializeField, Range(7f, 16f)] private float isometricZoom = 11f;
+        [SerializeField, Range(0.02f, 0.3f)] private float cameraFollowSmoothTime = 0.09f;
+        private Vector3 cameraFollowVelocity;
+        private bool cameraPoseInitialized;
         private CharacterController controller;
         private Camera playerCamera;
         private float yaw;
@@ -64,12 +72,15 @@ namespace LastDays
             if (controller == null || !controller.enabled) return;
 
             Vector2 look = MobileHUD.ConsumeLookDelta();
-            float dpiScale = Screen.dpi > 0f ? Mathf.Clamp(160f / Screen.dpi, 0.45f, 1.6f) : 1f;
-            yaw += look.x * MobileHUD.LookSensitivity * dpiScale;
-            pitch = Mathf.Clamp(pitch - look.y * 0.10f * dpiScale, 5f, 55f);
+            if (!IsIsometric)
+            {
+                float dpiScale = Screen.dpi > 0f ? Mathf.Clamp(160f / Screen.dpi, 0.45f, 1.6f) : 1f;
+                yaw += look.x * MobileHUD.LookSensitivity * dpiScale;
+                pitch = Mathf.Clamp(pitch - look.y * 0.10f * dpiScale, 5f, 55f);
+            }
 
 #if UNITY_EDITOR || UNITY_STANDALONE
-            if (Input.GetMouseButton(1))
+            if (!IsIsometric && Input.GetMouseButton(1))
             {
                 yaw += Input.GetAxis("Mouse X") * 3f;
                 pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 3f, 5f, 55f);
@@ -192,6 +203,8 @@ namespace LastDays
         public void ToggleCameraMode()
         {
             IsIsometric = !IsIsometric;
+            cameraPoseInitialized = false;
+            cameraFollowVelocity = Vector3.zero;
             ResolveCamera();
             ApplyCameraMode();
             UpdateCamera();
@@ -202,7 +215,7 @@ namespace LastDays
         {
             if (playerCamera == null) return;
             playerCamera.orthographic = IsIsometric;
-            if (IsIsometric) playerCamera.orthographicSize = 11f;
+            if (IsIsometric) playerCamera.orthographicSize = isometricZoom;
             else playerCamera.fieldOfView = 65f;
         }
 
@@ -237,12 +250,26 @@ namespace LastDays
             Vector3 target = transform.position + Vector3.up * 0.8f;
             if (IsIsometric)
             {
-                Quaternion rotation = Quaternion.Euler(42f, yaw, 0f);
-                Vector3 offset = rotation * new Vector3(0f, 0f, -15f);
+                // Keep a stable 3/4 top-down angle; only the player moves beneath it.
+                Quaternion rotation = Quaternion.Euler(isometricPitch, isometricYaw, 0f);
+                Vector3 offset = rotation * new Vector3(0f, 0f, -isometricDistance);
+                Vector3 desiredPosition = target + offset;
+                Quaternion desiredRotation = Quaternion.LookRotation(target - desiredPosition, Vector3.up);
                 playerCamera.orthographic = true;
-                playerCamera.orthographicSize = 11f;
-                playerCamera.transform.position = target + offset;
-                playerCamera.transform.rotation = Quaternion.LookRotation(target - playerCamera.transform.position, Vector3.up);
+                playerCamera.orthographicSize = isometricZoom;
+                if (!cameraPoseInitialized)
+                {
+                    playerCamera.transform.SetPositionAndRotation(desiredPosition, desiredRotation);
+                    cameraPoseInitialized = true;
+                }
+                else
+                {
+                    playerCamera.transform.position = Vector3.SmoothDamp(
+                        playerCamera.transform.position, desiredPosition, ref cameraFollowVelocity,
+                        cameraFollowSmoothTime, Mathf.Infinity, Time.deltaTime);
+                    playerCamera.transform.rotation = Quaternion.Slerp(
+                        playerCamera.transform.rotation, desiredRotation, 1f - Mathf.Exp(-12f * Time.deltaTime));
+                }
             }
             else
             {
@@ -250,8 +277,21 @@ namespace LastDays
                 Vector3 offset = rotation * new Vector3(0f, 2.15f, -4.7f);
                 playerCamera.orthographic = false;
                 playerCamera.fieldOfView = 65f;
-                playerCamera.transform.position = target + offset + Vector3.up * 0.45f;
-                playerCamera.transform.rotation = Quaternion.LookRotation(target + Vector3.up * 0.45f - playerCamera.transform.position, Vector3.up);
+                Vector3 desiredPosition = target + offset + Vector3.up * 0.45f;
+                Quaternion desiredRotation = Quaternion.LookRotation(target + Vector3.up * 0.45f - desiredPosition, Vector3.up);
+                if (!cameraPoseInitialized)
+                {
+                    playerCamera.transform.SetPositionAndRotation(desiredPosition, desiredRotation);
+                    cameraPoseInitialized = true;
+                }
+                else
+                {
+                    playerCamera.transform.position = Vector3.SmoothDamp(
+                        playerCamera.transform.position, desiredPosition, ref cameraFollowVelocity,
+                        cameraFollowSmoothTime, Mathf.Infinity, Time.deltaTime);
+                    playerCamera.transform.rotation = Quaternion.Slerp(
+                        playerCamera.transform.rotation, desiredRotation, 1f - Mathf.Exp(-12f * Time.deltaTime));
+                }
             }
         }
 
