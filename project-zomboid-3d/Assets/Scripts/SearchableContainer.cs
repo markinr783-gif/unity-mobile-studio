@@ -8,6 +8,9 @@ namespace LastDays
         private PickupType loot;
         private bool searched;
         private string persistenceKey;
+        private string missionKey;
+        private Renderer cachedRenderer;
+        private Collider cachedCollider;
 
         public string DisplayName => gameObject.name;
 
@@ -16,10 +19,34 @@ namespace LastDays
             Nearby = null;
         }
 
-        public void Initialize(PickupType containedLoot, string key)
+        public void Initialize(PickupType containedLoot, string key, string objectiveKey = null)
         {
             loot = containedLoot;
             persistenceKey = key;
+            missionKey = objectiveKey;
+            cachedRenderer = GetComponent<Renderer>();
+            cachedCollider = GetComponent<Collider>();
+            RefreshMissionAvailability();
+        }
+
+        private bool IsAvailable(GameBootstrap game)
+        {
+            return string.IsNullOrEmpty(missionKey) || (game != null && game.CanSearchCampObjective(missionKey));
+        }
+
+        private void RefreshMissionAvailability()
+        {
+            if (string.IsNullOrEmpty(missionKey)) return;
+            GameBootstrap game = GameBootstrap.Instance;
+            bool available = IsAvailable(game);
+            if (cachedRenderer != null && cachedRenderer.enabled != available) cachedRenderer.enabled = available;
+            if (cachedCollider != null && cachedCollider.enabled != available) cachedCollider.enabled = available;
+            if (!available && Nearby == this) Nearby = null;
+        }
+
+        private void Update()
+        {
+            RefreshMissionAvailability();
         }
 
         private void OnTriggerEnter(Collider other)
@@ -36,7 +63,7 @@ namespace LastDays
 
         private void ConsiderAsNearby(PlayerController player)
         {
-            if (searched || player == null) return;
+            if (searched || player == null || !IsAvailable(GameBootstrap.Instance)) return;
             float candidateDistance = (player.transform.position - transform.position).sqrMagnitude;
             SearchableContainer current = Nearby;
             if (current == null || current.searched ||
@@ -55,7 +82,8 @@ namespace LastDays
             SearchableContainer container = Nearby;
             GameBootstrap game = GameBootstrap.Instance;
             if (container == null || container.searched || !container.isActiveAndEnabled ||
-                !container.gameObject.activeInHierarchy || game == null || game.Player == null)
+                !container.gameObject.activeInHierarchy || game == null || game.Player == null ||
+                !container.IsAvailable(game))
                 return false;
             if ((game.Player.transform.position - container.transform.position).sqrMagnitude > 3.4f * 3.4f)
             {
@@ -70,7 +98,8 @@ namespace LastDays
                 PlayerPrefs.Save();
             }
             Nearby = null;
-            game.Collect(container.loot);
+            if (string.IsNullOrEmpty(container.missionKey)) game.Collect(container.loot);
+            else game.CompleteCampObjective(container.missionKey);
             Destroy(container.gameObject);
             return true;
         }
