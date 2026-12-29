@@ -839,7 +839,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .map { it to distance(playerX, playerZ, it.x, it.z) }
             .filter { it.second < 5.2f }
             .minByOrNull { it.second }?.first
-        if (target == null) return if (!prologueComplete && prologueStage == 7) "NO PURSUERS IN RANGE" else "NO TARGET IN RANGE"
+        if (target == null) return if (!prologueComplete && prologueStage == 8) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
         actors.remove(target)
         if (!prologueComplete && prologueStage == 4) {
             return "ОХРАННИК УСТРАНЁН / ОСВОБОДИ МАЙКЛА"
@@ -1423,7 +1423,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bright = root.optBoolean("bright", true)
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 6)
             prologueComplete = root.optBoolean("prologueComplete", false)
-            prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 9)
+            prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 10)
             selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
             if (cityWorld && root.optInt("storyVersion", 0) < 3) {
