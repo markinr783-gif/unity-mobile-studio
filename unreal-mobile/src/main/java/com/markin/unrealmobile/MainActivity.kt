@@ -92,6 +92,15 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             })
         }
+        tool("Heroes") {
+            val names = arrayOf("Michael De Santa", "Franklin Clinton", "Trevor Philips")
+            AlertDialog.Builder(this)
+                .setTitle("ВЫБРАТЬ ГЕРОЯ")
+                .setItems(names) { _, which -> refresh(renderer.selectHero(which)) }
+                .setNegativeButton("Закрыть", null)
+                .show()
+        }
+        tool("Talk") { refresh(renderer.interactNearby()) }
         tool("Story") {
             AlertDialog.Builder(this)
                 .setTitle("BAD THEF AUTO · СЮЖЕТ")
@@ -289,6 +298,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var medkitInventory = 0
     private var sprinting = false
     private var missionStage = 0
+    @Volatile private var selectedHero = 1 // Franklin is the default protagonist.
     private var lastPlayerMoveNanos = 0L
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
@@ -300,17 +310,39 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         floatArrayOf(0.58f, 0.22f, 0.34f, 1f),
         floatArrayOf(0.78f, 0.48f, 0.12f, 1f),
         floatArrayOf(0.12f, 0.58f, 0.32f, 1f),
-        floatArrayOf(0.72f, 0.12f, 0.12f, 1f)
+        floatArrayOf(0.72f, 0.12f, 0.12f, 1f),
+        floatArrayOf(0.16f, 0.22f, 0.30f, 1f), // Michael: dark casual jacket
+        floatArrayOf(0.70f, 0.66f, 0.56f, 1f), // Trevor: worn pale shirt
+        floatArrayOf(0.10f, 0.38f, 0.22f, 1f), // Franklin: green streetwear
+        floatArrayOf(0.55f, 0.34f, 0.18f, 1f), // Brad: muted workwear
+        floatArrayOf(0.30f, 0.12f, 0.34f, 1f)  // Lamar: purple streetwear
     )
     private val characterPants = arrayOf(
         floatArrayOf(0.12f, 0.16f, 0.23f, 1f),
         floatArrayOf(0.25f, 0.23f, 0.20f, 1f),
-        floatArrayOf(0.16f, 0.24f, 0.28f, 1f)
+        floatArrayOf(0.16f, 0.24f, 0.28f, 1f),
+        floatArrayOf(0.08f, 0.10f, 0.15f, 1f),
+        floatArrayOf(0.18f, 0.20f, 0.24f, 1f),
+        floatArrayOf(0.10f, 0.14f, 0.18f, 1f)
     )
-    private val characterSkin = floatArrayOf(0.78f, 0.57f, 0.43f, 1f)
+    private val characterSkins = arrayOf(
+        floatArrayOf(0.78f, 0.57f, 0.43f, 1f),
+        floatArrayOf(0.78f, 0.57f, 0.43f, 1f),
+        floatArrayOf(0.78f, 0.57f, 0.43f, 1f),
+        floatArrayOf(0.78f, 0.57f, 0.43f, 1f),
+        floatArrayOf(0.78f, 0.57f, 0.43f, 1f),
+        floatArrayOf(0.78f, 0.57f, 0.43f, 1f),
+        floatArrayOf(0.80f, 0.61f, 0.48f, 1f), // Michael
+        floatArrayOf(0.78f, 0.65f, 0.55f, 1f), // Trevor
+        floatArrayOf(0.43f, 0.27f, 0.19f, 1f), // Franklin
+        floatArrayOf(0.82f, 0.69f, 0.57f, 1f), // Brad
+        floatArrayOf(0.38f, 0.23f, 0.16f, 1f)  // Lamar
+    )
     private val characterHair = arrayOf(
-        floatArrayOf(0.12f, 0.085f, 0.06f, 1f),
-        floatArrayOf(0.28f, 0.16f, 0.08f, 1f)
+        floatArrayOf(0.10f, 0.075f, 0.055f, 1f),
+        floatArrayOf(0.28f, 0.16f, 0.08f, 1f),
+        floatArrayOf(0.43f, 0.34f, 0.22f, 1f),
+        floatArrayOf(0.055f, 0.05f, 0.045f, 1f)
     )
     private val characterEyes = floatArrayOf(0.055f, 0.045f, 0.04f, 1f)
     private val characterMouth = floatArrayOf(0.34f, 0.12f, 0.11f, 1f)
@@ -650,6 +682,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addCivilian(1.1f, 12.4f, 3f)
         addCivilian(-1.1f, -12.4f, 4f)
 
+        // Story cast: Lamar opens the first mission beside Franklin's starting street.
+        // Brad appears later at the garage. Michael and Trevor are selectable protagonists.
+        actors.add(WorldActor(27, 1.55f, 5.05f, style = 10)) // Lamar — supporting NPC
+        actors.add(WorldActor(27, 2.8f, -10.35f, style = 9)) // Brad — supporting NPC
+        selectedHero = 1 // Franklin starts the "Franklin & Lamar" mission.
+
         playerX = 0f
         playerZ = 5.2f
         score = 0
@@ -879,13 +917,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun storyText(): String {
         if (!cityWorld) return "СЮЖЕТ ГОРОДА\nПереключись в режим City World, чтобы начать кампанию."
         return when (missionStage) {
-            0 -> "ПРОЛОГ — ЧУЖОЙ ДОЛГ\n\nЛеон Вейл возвращается в старый район и получает от курьера Мары запечатанные пакеты. Внутри — документы, из-за которых крупная городская компания может потерять всё.\n\nМАРА: «Собери восемь пакетов. Не открывай их на улице — за районом уже наблюдают».\n\nЗАДАНИЕ: собери 8 пакетов."
-            1 -> "ГЛАВА 1 — СЛЕДЫ\n\nПакеты собраны. На записях камер уже появился Леон, а неизвестный отправитель вызвал патруль. Мара просит не идти домой.\n\nМАРА: «Бери машину и уходи. Я попробую выяснить, кто слил маршрут».\n\nЗАДАНИЕ: найди свободную машину и сядь за руль."
-            2 -> "ГЛАВА 1 — ГОРОД НЕ СПИТ\n\nПолиция получила ориентировку на машину. Заказчик явно знает каждый шаг Леона.\n\nМАРА ПО СВЯЗИ: «Не возвращайся к моему пункту. Сбрось хвост и не попадайся патрулям».\n\nЗАДАНИЕ: оторвись от полиции и дождись исчезновения уровня розыска."
-            3 -> "ГЛАВА 1 — СТАРЫЙ ГАРАЖ\n\nПосле погони Мара признаётся, что не вызывала полицию. Она отправляет Леона к механику Иво в южный гараж. Там можно проверить документы.\n\nМАРА: «Иво давно держит мастерскую. Он поймёт, что спрятано в этих бумагах».\n\nЗАДАНИЕ: доберись до гаража на юге города."
-            4 -> "ГЛАВА 1 — ТРИ КЛЮЧА\n\nИво обнаруживает в документах координаты трёх городских ретрансляторов. На них хранятся копии платежей и переписки.\n\nИВО: «Это не просто махинации. В контракте стоит подпись Виктора Восса. Забери три носителя, пока серверы не очистили».\n\nЗАДАНИЕ: собери носители данных $score/$coinTarget."
-            5 -> "ГЛАВА 1 — ОБРАТНЫЙ ПУТЬ\n\nВсе три носителя у Леона. В логах есть платежи, связывающие Восса с подставными фирмами. Но теперь Восс знает, что кто-то добрался до архива.\n\nИВО: «Возвращайся в гараж. Дальше решим, кому можно доверять».\n\nЗАДАНИЕ: вернись к Иво в южный гараж."
-            else -> "ГЛАВА 1 ЗАВЕРШЕНА — ЦЕНА ПРАВДЫ\n\nИво делает копию архива. Имя Виктора Восса встречается в каждом важном документе. Последняя запись указывает на грузовой терминал старого порта.\n\nИВО: «Теперь это больше, чем история одного района. Восс не отдаст архив без борьбы».\n\nПРОДОЛЖЕНИЕ: следующая глава приведёт Леона к порту."
+            0 -> "МИССИЯ 1 — ФРАНКЛИН И ЛАМАР\n\nФранклин начинает день на своём районе. Ламар ждёт его у парковки: им поручили забрать автомобиль, владелец которого давно не платит по договору. Но у машины есть неожиданный секрет.\n\nЛАМАР: «Йо, Фрэнк! Ты опять заставляешь меня ждать. Пошли за тачкой — сегодня без лишней суеты».\nФРАНКЛИН: «С тобой тихо не бывает. Давай просто заберём ключи и уедем».\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
+            1 -> "МИССИЯ 1 — ЗАБРАТЬ МАШИНУ\n\nЛамар нашёл нужную парковку, но владелец оставил машину рядом с оживлённой улицей. Франклин должен сесть за руль и вывести автомобиль из квартала.\n\nЛАМАР: «Я прикрою. Только не царапай её — нам за это не доплатят».\n\nЗАДАНИЕ: сядь в ближайшую машину."
+            2 -> "МИССИЯ 1 — НЕУДАЧНЫЙ ПОВОРОТ\n\nСигнализация подняла шум, и патруль уже рядом. Ламар спорит по телефону с диспетчером, а Франклин пытается вывести машину из района.\n\nФРАНКЛИН: «Ты говорил, что всё согласовано!»\nЛАМАР: «Я говорил, что почти всё согласовано!»\n\nЗАДАНИЕ: оторвись от полиции и сбрось розыск."
+            3 -> "ПОСЛЕ ПОГОНИ — БРЭД\n\nВ гараже Франклина ждёт Брэд — старый знакомый, который неожиданно объявился с информацией о машине. Он утверждает, что в ней спрятан носитель с записями чужих сделок.\n\nБРЭД: «Вы забрали не ту машину. Хотя, возможно, именно ту, что нам и нужна».\n\nЗАДАНИЕ: найди Брэда у южного гаража и поговори с ним."
+            4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nБрэд объясняет, что копии файлов хранятся в трёх тайниках по городу. Франклин должен собрать их, пока владельцы не удалили данные.\n\nФРАНКЛИН: «Сначала машина, теперь охота за флешками. У тебя всегда такие планы?»\nБРЭД: «Только когда дело того стоит».\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
+            5 -> "ВОЗВРАЩЕНИЕ К БРЭДУ\n\nВсе носители собраны. Брэд обещает объяснить, почему эта машина оказалась в центре чужой сделки.\n\nЗАДАНИЕ: вернись к Брэдy у южного гаража и нажми TALK."
+            else -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин узнаёт, что за обычным возвратом автомобиля скрывается цепочка подставных компаний. Брэд передаёт копию файлов Майклу и Тревору: теперь у каждого своя причина вмешаться.\n\nПРОДОЛЖЕНИЕ: команда готовится к первой большой операции."
         }
     }
 
@@ -893,15 +931,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun statusText(): String {
         return if (playing) {
             val mission = if (!cityWorld) "COINS $score/$coinTarget" else when (missionStage) {
-                0 -> "PROLOGUE: PACKETS $score/$coinTarget"
-                1 -> "CH1: STEAL A CAR"
-                2 -> "CH1: ESCAPE POLICE"
-                3 -> "CH1: REACH SOUTH GARAGE"
-                4 -> "CH1: DATA DRIVES $score/$coinTarget"
-                5 -> "CH1: RETURN TO GARAGE"
+                0 -> "FRANKLIN & LAMAR: TALK TO LAMAR"
+                1 -> "FRANKLIN & LAMAR: GET THE CAR"
+                2 -> "FRANKLIN & LAMAR: LOSE THE COPS"
+                3 -> "MEET BRAD AT THE GARAGE"
+                4 -> "FIND DATA DRIVES $score/$coinTarget"
+                5 -> "RETURN TO BRAD"
                 else -> "CHAPTER 1 COMPLETE"
             }
-            (if (driving) "DRIVING" else if (sprinting) "SPRINTING" else "ON FOOT") +
+            heroName() + "  /  " + (if (driving) "DRIVING" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "  /  HP " + health +
                 "  /  HEAT " + (if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel)) +
                 "  /  MED " + medkitInventory +
@@ -959,21 +997,65 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
         // Story chapter 1: meet Ivo at the south garage, recover three data drives,
         // then return to the same safehouse to close the chapter.
-        if (cityWorld && distance(playerX, playerZ, 2.8f, -12.0f) < 1.85f) {
-            if (missionStage == 3) {
-                missionStage = 4
-                score = 0
-                coinTarget = 3
-                actors.add(WorldActor(2, -12.2f, -6.0f))
-                actors.add(WorldActor(2, 12.2f, 6.0f))
-                actors.add(WorldActor(2, -6.0f, 12.2f))
-            } else if (missionStage == 5) {
-                missionStage = 6
-                cash += 800
-            }
-        }
         return true
     }
+
+    @Synchronized
+    fun interactNearby(): String {
+        if (!playing || !cityWorld) return "START CITY STORY FIRST"
+        if (missionStage == 0) {
+            val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
+            if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.4f) {
+                missionStage = 1
+                return "LAMAR: "Let's grab that car."  /  FRANKLIN: "Just keep it simple.""
+            }
+        }
+        if (missionStage == 3 || missionStage == 5) {
+            val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+            if (brad != null && distance(playerX, playerZ, brad.x, brad.z) < 2.25f) {
+                if (missionStage == 3) {
+                    missionStage = 4
+                    score = 0
+                    coinTarget = 3
+                    actors.removeAll { it.kind == 2 }
+                    actors.add(WorldActor(2, -12.2f, -6.0f))
+                    actors.add(WorldActor(2, 12.2f, 6.0f))
+                    actors.add(WorldActor(2, -6.0f, 12.2f))
+                    return "BRAD: "The car had more inside it than anyone knew.""
+                }
+                missionStage = 6
+                cash += 800
+                return "BRAD: "That's enough to start something bigger."  /  CASH +$800"
+            }
+        }
+        return "NO STORY CHARACTER CLOSE ENOUGH"
+    }
+
+    @Synchronized
+    fun selectHero(hero: Int): String {
+        if (!cityWorld) return "OPEN CITY WORLD FIRST"
+        selectedHero = hero.coerceIn(0, 2)
+        return "PLAYING AS " + when (selectedHero) {
+            0 -> "MICHAEL"
+            1 -> "FRANKLIN"
+            else -> "TREVOR"
+        }
+    }
+
+    private fun selectedHeroStyle(): Int = when (selectedHero) {
+        0 -> 6 // Michael
+        2 -> 7 // Trevor
+        else -> 8 // Franklin
+    }
+
+    @Synchronized
+    fun heroName(): String = when (selectedHero) {
+        0 -> "MICHAEL"
+        2 -> "TREVOR"
+        else -> "FRANKLIN"
+    }
+
+
 
     private fun distance(ax: Float, az: Float, bx: Float, bz: Float): Float {
         val dx = ax - bx
@@ -1010,6 +1092,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("sprinting", sprinting)
             .put("bright", bright)
             .put("missionStage", missionStage)
+            .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("playing", playing)
             .put("driving", false)
@@ -1032,7 +1115,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 26),
+                    item.optInt("kind", 1).coerceIn(1, 27),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
@@ -1052,6 +1135,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             sprinting = root.optBoolean("sprinting", false)
             bright = root.optBoolean("bright", true)
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 6)
+            selectedHero = root.optInt("selectedHero", 1).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
             wantedEscapeStartNanos = 0L
             driving = false
@@ -1140,7 +1224,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; else -> "garage_station" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -1266,6 +1350,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     val phase = (frameNowNanos / 190_000_000.0 + actor.x * 1.6 + actor.z).toFloat()
                     drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 4), phase, true)
                 }
+                27 -> {
+                    val showBrad = actor.style != 9 || missionStage >= 3
+                    if (showBrad) {
+                        val phase = (frameNowNanos / 260_000_000.0 + actor.x * 1.3 + actor.z).toFloat()
+                        drawHumanoid(actor.x, actor.z, actor.style.coerceIn(6, 10), phase, false)
+                    }
+                }
                 in 4..26 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
@@ -1316,20 +1407,22 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         } else {
             val playerMoving = playing && frameNowNanos - lastPlayerMoveNanos < 520_000_000L
             val playerPhase = (frameNowNanos / (if (sprinting) 78_000_000L else 118_000_000L)).toFloat()
-            drawHumanoid(snapshot.second, snapshot.third, 4, playerPhase, playerMoving, true)
+            drawHumanoid(snapshot.second, snapshot.third, selectedHeroStyle(), playerPhase, playerMoving, true)
         }
     }
 
     private fun drawHumanoid(x: Float, z: Float, outfit: Int, phase: Float, moving: Boolean, player: Boolean = false) {
         val walkAmplitude = if (sprinting && player) 34f else 23f
         val walk = if (moving) sin(phase) * walkAmplitude else sin(phase * 0.35f) * 2.2f
-        val paletteIndex = outfit.coerceIn(0, 5)
+        val paletteIndex = outfit.coerceIn(0, 10)
         val shirt = characterShirts[paletteIndex]
         val pants = characterPants[paletteIndex % characterPants.size]
-        val hair = characterHair[paletteIndex % characterHair.size]
-        val sweptHair = paletteIndex == 1 || paletteIndex == 3 || paletteIndex == 5
+        val hairIndex = when (paletteIndex) { 7 -> 2; 8, 10 -> 3; 9 -> 1; else -> 0 }
+        val hair = characterHair[hairIndex]
+        val skin = characterSkins[paletteIndex]
+        val sweptHair = paletteIndex == 1 || paletteIndex == 3 || paletteIndex == 5 || paletteIndex == 6 || paletteIndex == 9
         drawCharacterPart(x, z, 0f, -0.14f, 0f, 0.34f, 0.46f, 0.23f, shirt)
-        drawCharacterPart(x, z, 0f, 0.30f, 0f, 0.22f, 0.24f, 0.22f, characterSkin, round = true)
+        drawCharacterPart(x, z, 0f, 0.30f, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
         drawCharacterPart(x, z, if (sweptHair) -0.035f else 0f, 0.47f, -0.015f,
             if (sweptHair) 0.25f else 0.23f, if (sweptHair) 0.085f else 0.10f, 0.23f, hair)
         // Small front-facing eyes and a mouth make characters readable at street distance.
