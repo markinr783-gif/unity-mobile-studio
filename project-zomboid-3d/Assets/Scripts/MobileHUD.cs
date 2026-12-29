@@ -9,6 +9,7 @@ namespace LastDays
         public static Vector2 MoveInput { get; private set; }
         public static bool SprintHeld { get; private set; }
         private static Vector2 lookDelta;
+        private static readonly string[] DirectionArrows = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" };
         private Text statusText;
         private Text objectiveText;
         private Text messageText;
@@ -69,8 +70,7 @@ namespace LastDays
                 toRadio.y = 0f;
                 float angle = (Vector3.SignedAngle(GameBootstrap.Instance.Player.transform.forward, toRadio, Vector3.up) + 360f) % 360f;
                 int sector = Mathf.RoundToInt(angle / 45f) % 8;
-                string[] arrows = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" };
-                objective += $"\nРАДИОСТАНЦИЯ  {toRadio.magnitude:0} м  {arrows[sector]}";
+                objective += $"\nРАДИОСТАНЦИЯ  {toRadio.magnitude:0} м  {DirectionArrows[sector]}";
             }
             objectiveText.text = objective;
             if (sprintLabel != null) sprintLabel.text = SprintHeld ? "WALK" : "RUN";
