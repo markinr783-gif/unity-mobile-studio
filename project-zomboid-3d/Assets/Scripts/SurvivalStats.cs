@@ -77,6 +77,7 @@ namespace LastDays
             if (FoodItems <= 0 || Hunger >= 99f) return false;
             FoodItems--;
             Hunger = Mathf.Min(100f, Hunger + 42f);
+            GameBootstrap.Instance?.SaveGame();
             return true;
         }
 
@@ -85,6 +86,7 @@ namespace LastDays
             if (WaterBottles <= 0 || Thirst >= 99f) return false;
             WaterBottles--;
             Thirst = Mathf.Min(100f, Thirst + 48f);
+            GameBootstrap.Instance?.SaveGame();
             return true;
         }
 
@@ -93,6 +95,7 @@ namespace LastDays
             if (Medkits <= 0 || Health >= 99f) return false;
             Medkits--;
             Health = Mathf.Min(100f, Health + 48f);
+            GameBootstrap.Instance?.SaveGame();
             return true;
         }
 
