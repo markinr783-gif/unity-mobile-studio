@@ -409,36 +409,47 @@ namespace LastDays
             {
                 Vector2 circle = Random.insideUnitCircle.normalized * Random.Range(11f, 43f);
                 Vector3 position = new Vector3(circle.x, 1f, circle.y);
-                GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                zombie.name = "Infected";
-                zombie.transform.position = position;
-                zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
-                zombie.GetComponent<CapsuleCollider>().enabled = false;
-                CharacterController cc = zombie.AddComponent<CharacterController>();
-                cc.height = 1.8f; cc.radius = 0.38f; cc.center = Vector3.zero;
-                Color[] infectedTones = {
-                    new Color(0.28f, 0.36f, 0.25f),
-                    new Color(0.34f, 0.31f, 0.25f),
-                    new Color(0.22f, 0.30f, 0.29f),
-                    new Color(0.39f, 0.34f, 0.29f)
-                };
-                zombie.GetComponent<Renderer>().enabled = false;
-                if (!TryAttachCharacterAsset(zombie.transform, "LastDays/Characters/Zombie"))
-                    BuildInfectedVisual(zombie.transform, infectedTones[i % infectedTones.Length], i);
-
-                // A restrained ground ring makes infected easier to pick out in
-                // the isometric view without adding expensive outline shaders.
-                GameObject threatRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                threatRing.name = "Isometric Threat Ring";
-                threatRing.transform.SetParent(zombie.transform, false);
-                threatRing.transform.localPosition = new Vector3(0f, -0.88f, 0f);
-                threatRing.transform.localScale = new Vector3(1.08f, 0.018f, 1.08f);
-                Collider ringCollider = threatRing.GetComponent<Collider>();
-                if (ringCollider != null) ringCollider.enabled = false;
-                threatRing.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.48f, 0.12f, 0.09f));
-                threatRing.GetComponent<Renderer>().enabled = false;
-                zombie.AddComponent<ZombieAI>();
+                CreateInfected(position, i);
             }
+
+            // Two infected have settled inside abandoned homes. Their positions
+            // are kept clear of the main furniture and near walkable room space.
+            CreateInfected(new Vector3(17.2f, 1f, -18.1f), 14);
+            CreateInfected(new Vector3(-23.1f, 1f, 18.1f), 15);
+        }
+
+        private void CreateInfected(Vector3 position, int variant)
+        {
+            GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            zombie.name = variant >= 14 ? "House infected" : "Infected";
+            zombie.transform.position = position;
+            zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
+            zombie.GetComponent<CapsuleCollider>().enabled = false;
+            CharacterController cc = zombie.AddComponent<CharacterController>();
+            cc.height = 1.8f;
+            cc.radius = 0.38f;
+            cc.center = Vector3.zero;
+
+            Color[] infectedTones = {
+                new Color(0.28f, 0.36f, 0.25f),
+                new Color(0.34f, 0.31f, 0.25f),
+                new Color(0.22f, 0.30f, 0.29f),
+                new Color(0.39f, 0.34f, 0.29f)
+            };
+            zombie.GetComponent<Renderer>().enabled = false;
+            if (!TryAttachCharacterAsset(zombie.transform, "LastDays/Characters/Zombie"))
+                BuildInfectedVisual(zombie.transform, infectedTones[variant % infectedTones.Length], variant);
+
+            GameObject threatRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            threatRing.name = "Isometric Threat Ring";
+            threatRing.transform.SetParent(zombie.transform, false);
+            threatRing.transform.localPosition = new Vector3(0f, -0.88f, 0f);
+            threatRing.transform.localScale = new Vector3(1.08f, 0.018f, 1.08f);
+            Collider ringCollider = threatRing.GetComponent<Collider>();
+            if (ringCollider != null) ringCollider.enabled = false;
+            threatRing.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.48f, 0.12f, 0.09f));
+            threatRing.GetComponent<Renderer>().enabled = false;
+            zombie.AddComponent<ZombieAI>();
         }
 
         // Optional imported models live in Assets/Resources/LastDays/Characters/.
@@ -733,6 +744,8 @@ namespace LastDays
             // The second and third houses now have their own indoor loot points.
             CreateSearchableContainer("Кладовка второго дома", new Vector3(15.1f, 0.55f, -22.6f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
             CreateSearchableContainer("Аптечный ящик третьего дома", new Vector3(-19.6f, 0.55f, 14.2f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
+            // Rare ammunition cache hidden in the back room of the third house.
+            CreateSearchableContainer("Запертый оружейный тайник", new Vector3(-26.1f, 0.55f, 19.4f), PickupType.Ammo, new Color(0.38f, 0.32f, 0.16f));
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
