@@ -129,13 +129,13 @@ class MainActivity : Activity() {
 
     private fun showVertexDialog() {
         val editor = EditText(this).apply {
-            hint = "Индекс вершины, X,Y,Z — например: 0,-1,-1,1"
+            hint = "Индекс вершины, X,Y,Z — выбранная: ${renderer.selectedVertexIndex()}"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
             setSingleLine(true)
         }
         AlertDialog.Builder(this)
             .setTitle("Редактирование вершины меша")
-            .setMessage("Введи индекс вершины и новые локальные координаты. Для стандартного куба доступны вершины 0–35 (треугольная сетка).")
+            .setMessage("Коснись вершины модели в 3D-окне, затем введи индекс и новые локальные координаты X,Y,Z. Вершина подсвечивается красной точкой.")
             .setView(editor)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Применить") { _, _ ->
@@ -315,6 +315,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private var lastX = 0f
     private var lastY = 0f
     private var dragging = false
+    private var gestureMoved = false
     @Volatile private var selectedVertex = -1
     @Volatile private var viewportWidth = 1
     @Volatile private var viewportHeight = 1
@@ -341,6 +342,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val n = objects.size
         objects.add(SceneObject(type, ((n % 3) - 1) * 1.35f, 0f, -(n / 3) * 1.35f, 0.85f, n % 4))
         selected = objects.lastIndex
+        selectedVertex = -1
     }
 
     @Synchronized
@@ -379,6 +381,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun selectNext() {
         if (objects.isNotEmpty()) selected = (selected + 1) % objects.size
+        selectedVertex = -1
     }
 
     @Synchronized
@@ -420,6 +423,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         vertices[base + 1] = y.coerceIn(-100f, 100f)
         vertices[base + 2] = z.coerceIn(-100f, 100f)
         item.mesh = vertices
+        selectedVertex = index
     }
 
     @Synchronized
@@ -427,6 +431,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun pickVertex(screenX: Float, screenY: Float): Int {
+        if (gestureMoved) {
+            gestureMoved = false
+            return -1
+        }
         val item = objects.getOrNull(selected) ?: return -1
         val vertices = meshVertices(item)
         Matrix.setIdentityM(model, 0)
@@ -478,6 +486,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val source = objects[selected.coerceIn(0, objects.lastIndex)]
         objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f, mesh = source.mesh?.copyOf()))
         selected = objects.lastIndex
+        selectedVertex = -1
     }
 
     @Synchronized
@@ -485,6 +494,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         if (objects.size <= 1) return
         objects.removeAt(selected.coerceIn(0, objects.lastIndex))
         selected = objects.lastIndex
+        selectedVertex = -1
     }
 
     @Synchronized
@@ -505,10 +515,14 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             lastX = x
             lastY = y
             dragging = true
+            gestureMoved = false
             return
         }
-        angleY += (x - lastX) * 0.65f
-        angleX += (y - lastY) * 0.65f
+        val dx = x - lastX
+        val dy = y - lastY
+        if (dx * dx + dy * dy > 64f) gestureMoved = true
+        angleY += dx * 0.65f
+        angleX += dy * 0.65f
         lastX = x
         lastY = y
     }
