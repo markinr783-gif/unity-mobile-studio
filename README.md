@@ -22,6 +22,15 @@ The GitHub Actions workflow named **Build Blender and Unreal Android APKs** runs
 These are original Android prototypes built with Kotlin and OpenGL ES 2.0, not official ports of Blender or Unreal Engine. The OBJ pipeline currently transfers basic triangle geometry; advanced materials, textures, rigging, animation timelines, scripting graphs and production game packaging are not included yet.
 
 
+## Direct Android share bridge
+
+The editors can now receive AI Bridge command JSON through Android's **Share** menu:
+1. Ask ChatGPT to prepare a JSON command block for Blender Mobile or Unreal Mobile.
+2. Use Android's Share action for that text and choose the matching editor.
+3. The editor recognises the shared JSON, validates the command batch, applies it, and saves the scene/level.
+
+The in-app **AI Bridge → Передать сцену** action still sends the current editor state out to ChatGPT. This is a share-sheet handoff, not continuous remote control or an always-on MCP connection.
+
 ## Bank level workflow
 
 The editor apps now include a starter kit for the **Bad Thef Auto** bank prologue:
