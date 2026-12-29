@@ -1213,7 +1213,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 6 -> "ПРОЛОГ — ПОЛИЦЕЙСКАЯ ПОГОНЯ\\n\\nМайкл ведёт машину через заснеженный Людендорф. Патрули преследуют команду.\\n\\nЗАДАНИЕ: оторвись от полиции и сбрось уровень розыска."
                 7 -> "ПРОЛОГ — ЖЕЛЕЗНОДОРОЖНЫЙ ПЕРЕЕЗД\\n\\nВпереди переезд. Машину ждёт столкновение с поездом.\\n\\nЗАДАНИЕ: доедь до переезда."
                 8 -> "ПРОЛОГ — ПЕРЕСТРЕЛКА ЗА ТРЕВОРА\\n\\nПосле аварии управление у Тревора. Он отбивается от полицейских и пытается добраться до Майкла и Брэда.\\n\\nЗАДАНИЕ: перестреляй полицейских кнопкой FIRE, затем подойди к Брэду."
-                else -> "ПРОЛОГ — ЗАСАДА ФИБ\\n\\nДэйв Нортон стреляет в Брэда настоящей пулей — Брэд погибает. В Майкла попадает красящий заряд: он падает и притворяется мёртвым. Тревор не знает правды и убегает.\n\nЗАДАНИЕ: подойди к телу Брэда, чтобы завершить пролог."
+                9 -> "ПРОЛОГ — ЗАСАДА ФИБ\n\nДэйв Нортон убивает Брэда настоящей пулей. Майкл падает после попадания красящего заряда и притворяется мёртвым.\n\nЗАДАНИЕ: подойди к телу Брэда."
+                10 -> "ПРОЛОГ — ПОБЕГ ТРЕВОРА\n\nТревор хватает заложницу, чтобы прорваться через полицейский кордон.\n\nЗАДАНИЕ: подойди к заложнице."
+                else -> "ПРОЛОГ — ПОХОРОНЫ МАЙКЛА\n\nМайкл жив и тайно наблюдает за собственными похоронами.\n\nЗАДАНИЕ: найди Майкла у ограды."
             }
         }
         return when (missionStage) {
@@ -1240,7 +1242,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 6 -> "PROLOGUE: LOSE THE POLICE"
                 7 -> "PROLOGUE: REACH THE RAIL CROSSING"
                 8 -> if (actors.any { it.kind == 3 }) "PROLOGUE: TREVOR VS POLICE" else "PROLOGUE: APPROACH BRAD"
-                else -> "PROLOGUE: FIB AMBUSH — BRAD DOWN, MICHAEL FAKES DEATH"
+                9 -> "PROLOGUE: FIB AMBUSH — BRAD DOWN, MICHAEL FAKES DEATH"
+                10 -> "PROLOGUE: TREVOR ESCAPE — REACH THE HOSTAGE"
+                else -> "PROLOGUE: MICHAEL'S FUNERAL — FIND MICHAEL"
             } else when (missionStage) {
                 0 -> "FRANKLIN & LAMAR: TALK TO LAMAR"
                 1 -> "FRANKLIN & LAMAR: GET THE CAR"
@@ -1418,18 +1422,45 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 9 -> {
                     val bradBody = actors.firstOrNull { it.kind == 29 && it.style == 9 }
                     if (bradBody != null && distance(playerX, playerZ, bradBody.x, bradBody.z) < 2.7f) {
+                        actors.removeAll { it.kind == 3 || it.kind == 22 || it.kind == 29 }
+                        actors.add(WorldActor(27, 5.1f, -13.0f, style = 4))
+                        prologueStage = 10
+                        playerX = 3.35f
+                        playerZ = -13.2f
+                        selectedHero = 2
+                        return "ТРЕВОР: \"БРЭД! МАЙКЛ!\"\n\nПОЛИЦИЯ ПРИБЛИЖАЕТСЯ. ТРЕВОР ХВАТАЕТ ЗАЛОЖНИЦУ, ЧТОБЫ ПРОРВАТЬСЯ ЧЕРЕЗ КОРДОН.\n\nЗАДАНИЕ: ПОДОЙДИ К ЗАЛОЖНИЦЕ."
+                    }
+                }
+                10 -> {
+                    val hostage = actors.firstOrNull { it.kind == 27 && it.style == 4 }
+                    if (hostage != null && distance(playerX, playerZ, hostage.x, hostage.z) < 2.8f) {
+                        actors.remove(hostage)
+                        actors.removeAll { it.kind == 27 }
+                        actors.add(WorldActor(27, -2.2f, -1.0f, style = 6))
+                        actors.add(WorldActor(27, 0.0f, -1.0f, style = 5))
+                        actors.add(WorldActor(27, 2.2f, -1.0f, style = 4))
+                        actors.add(WorldActor(18, -2.2f, -2.3f, bankBox(0f, -0.30f, 0f, 0.75f, 0.25f, 0.22f)))
+                        prologueStage = 11
+                        playerX = 5.0f
+                        playerZ = -3.0f
+                        return "ТРЕВОР ПРОРЫВАЕТСЯ ЧЕРЕЗ КОРДОН И СКРЫВАЕТСЯ В СНЕГУ.\n\nНЕСКОЛЬКО ДНЕЙ СПУСТЯ — ПОХОРОНЫ МАЙКЛА ТАУНЛИ.\n\nЗАДАНИЕ: ОСМОТРИ ЦЕРЕМОНИЮ И ПОДОЙДИ К МАЙКЛУ, КОТОРЫЙ НАБЛЮДАЕТ ИЗДАЛЕКА."
+                    }
+                }
+                11 -> {
+                    val hiddenMichael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
+                    if (hiddenMichael != null && distance(playerX, playerZ, hiddenMichael.x, hiddenMichael.z) < 3.4f) {
                         val reward = cash + 500
                         buildCityKit(false)
                         cash = reward
                         prologueComplete = true
-                        prologueStage = 10
+                        prologueStage = 12
                         missionStage = 0
                         selectedHero = 1
                         score = 0
                         coinTarget = 8
                         wantedLevel = 0
                         playing = true
-                        return "ТРЕВОР УХОДИТ, СЧИТАЯ МАЙКЛА ПОГИБШИМ.\n\nНЕСКОЛЬКО ЛЕТ СПУСТЯ — ЛОС-САНТОС.\n\nФРАНКЛИН И ЛАМАР"
+                        return "МАЙКЛ ЖИВ И НАБЛЮДАЕТ ЗА СОБСТВЕННЫМИ ПОХОРОНАМИ.\n\nТАЙНА ЕГО СДЕЛКИ С ФБР ОСТАЁТСЯ СКРЫТОЙ ОТ ТРЕВОРА.\n\nДЕВЯТЬ ЛЕТ СПУСТЯ — ЛОС-САНТОС.\n\nФРАНКЛИН И ЛАМАР"
                     }
                 }
             }
@@ -1439,6 +1470,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 4 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ОХРАННИКА КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
                 8 -> if (actors.any { it.kind == 3 }) "ПЕРЕСТРЕЛКА: УСТРАНИ ПОЛИЦЕЙСКИХ ЗА ТРЕВОРА" else "ПОДОЙДИ К БРЭДУ"
                 9 -> "ПОСМОТРИ НА БРЭДА — ОН ПОГИБ"
+                10 -> "ПОДОЙДИ К ЗАЛОЖНИЦЕ, ЧТОБЫ ТРЕВОР МОГ ПРОРВАТЬСЯ ЧЕРЕЗ ПОЛИЦЕЙСКИЙ КОРДОН"
+                11 -> "ПОХОРОНЫ МАЙКЛА ТАУНЛИ: НАЙДИ МАЙКЛА, КОТОРЫЙ ТАЙНО НАБЛЮДАЕТ ЗА ЦЕРЕМОНИЕЙ"
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
