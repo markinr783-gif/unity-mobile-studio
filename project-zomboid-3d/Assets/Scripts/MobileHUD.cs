@@ -24,6 +24,9 @@ namespace LastDays
         private bool settingsVisible;
         private bool minimapVisible = true;
         private bool inventoryVisible;
+        private int graphicsPreset = 1;
+        private bool graphicsShadows = true;
+        private int graphicsFps = 45;
         private Transform canvasRoot;
 
         public static Vector2 ConsumeLookDelta()
@@ -53,6 +56,10 @@ namespace LastDays
             SprintHeld = false;
             LookSensitivity = PlayerPrefs.GetFloat("LastDays.LookSensitivity", 0.12f);
             AudioListener.volume = PlayerPrefs.GetFloat("LastDays.Volume", 1f);
+            graphicsPreset = PlayerPrefs.GetInt("LastDays.GraphicsPreset", 1);
+            graphicsShadows = PlayerPrefs.GetInt("LastDays.GraphicsShadows", 1) != 0;
+            graphicsFps = PlayerPrefs.GetInt("LastDays.GraphicsFPS", 45);
+            ApplyGraphicsSettings();
             lookDelta = Vector2.zero;
             GameObject canvasObject = new GameObject("Mobile HUD Canvas");
             Canvas canvas = canvasObject.AddComponent<Canvas>();
@@ -218,8 +225,11 @@ namespace LastDays
                 }
             }
 
-            GUI.Label(new Rect(panel.x + 20f, panel.y + panelHeight * 0.88f,
-                panelWidth - 40f, 32f * scale), "МОБИЛЬНАЯ ВЕРСИЯ", subtitle);
+            Rect graphicsMenuRect = new Rect(panel.center.x - buttonWidth * 0.5f, panel.y + panelHeight * 0.89f, buttonWidth, buttonHeight * 0.58f);
+            if (GUI.Button(graphicsMenuRect, "НАСТРОЙКИ ГРАФИКИ", buttonStyle)) settingsVisible = !settingsVisible;
+            GUI.Label(new Rect(panel.x + 20f, panel.y + panelHeight * 0.96f,
+                panelWidth - 40f, 25f * scale), "МОБИЛЬНАЯ ВЕРСИЯ", subtitle);
+            if (settingsVisible) DrawGraphicsSettings();
 
             GUI.color = previousColor;
             GUI.depth = previousDepth;
@@ -280,21 +290,81 @@ namespace LastDays
                 GUI.Label(new Rect(panel.x + 28f, panel.y + 286f, 400f, 46f), "Используй кнопки ЕДА, ВОДА и АПТЕЧКА на экране.", row);
                 if (GUI.Button(new Rect(panel.x + 145f, panel.y + 330f, 170f, 38f), "ЗАКРЫТЬ")) inventoryVisible = false;
             }
-            if (settingsVisible)
-            {
-                Rect panel = new Rect(Screen.width * 0.5f - 220f, Screen.height * 0.5f - 135f, 440f, 270f);
-                GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.96f); GUI.DrawTexture(panel, Texture2D.whiteTexture); GUI.color = Color.white;
-                GUI.Label(new Rect(panel.x + 20, panel.y + 18, 400, 30), "НАСТРОЙКИ");
-                GUI.Label(new Rect(panel.x + 20, panel.y + 68, 190, 25), "Чувствительность");
-                float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 210, panel.y + 76, 200, 22), LookSensitivity, 0.04f, 0.30f);
-                if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
-                GUI.Label(new Rect(panel.x + 20, panel.y + 115, 190, 25), "Громкость");
-                float volume = GUI.HorizontalSlider(new Rect(panel.x + 210, panel.y + 123, 200, 22), AudioListener.volume, 0f, 1f);
-                AudioListener.volume = volume; PlayerPrefs.SetFloat("LastDays.Volume", volume);
-                if (GUI.Button(new Rect(panel.x + 135, panel.y + 205, 170, 45), "ЗАКРЫТЬ")) settingsVisible = false;
-            }
+            if (settingsVisible) DrawGraphicsSettings();
             GUI.color = Color.white;
         }
+        private void DrawGraphicsSettings()
+        {
+            float scale = Mathf.Clamp(Screen.height / 900f, 0.58f, 1f);
+            float width = Mathf.Min(Screen.width * 0.92f, 590f * scale);
+            float height = Mathf.Min(Screen.height * 0.88f, 520f * scale);
+            Rect panel = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
+            GUI.color = new Color(0.018f, 0.03f, 0.035f, 0.98f);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            GUIStyle heading = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(27f * scale), fontStyle = FontStyle.Bold, normal = { textColor = Color.white } };
+            GUIStyle label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(19f * scale), normal = { textColor = new Color(0.82f, 0.88f, 0.85f) } };
+            GUI.Label(new Rect(panel.x + 22f, panel.y + 15f, width - 44f, 38f), "ГРАФИКА И УПРАВЛЕНИЕ", heading);
+
+            GUI.Label(new Rect(panel.x + 24f, panel.y + 65f, width - 48f, 28f), "Качество графики", label);
+            string[] presets = { "НИЗКОЕ", "СРЕДНЕЕ", "ВЫСОКОЕ" };
+            float gap = 8f;
+            float buttonWidth = (width - 64f - gap * 2f) / 3f;
+            for (int i = 0; i < presets.Length; i++)
+            {
+                Rect r = new Rect(panel.x + 24f + i * (buttonWidth + gap), panel.y + 98f, buttonWidth, 43f * scale);
+                string caption = graphicsPreset == i ? "✓ " + presets[i] : presets[i];
+                if (GUI.Button(r, caption)) { graphicsPreset = i; ApplyGraphicsSettings(); }
+            }
+
+            GUI.Label(new Rect(panel.x + 24f, panel.y + 158f, width - 48f, 28f), "Тени: " + (graphicsShadows ? "ВКЛ" : "ВЫКЛ"), label);
+            if (GUI.Button(new Rect(panel.x + width - 180f, panel.y + 154f, 150f, 38f * scale), graphicsShadows ? "ОТКЛЮЧИТЬ" : "ВКЛЮЧИТЬ"))
+            {
+                graphicsShadows = !graphicsShadows;
+                PlayerPrefs.SetInt("LastDays.GraphicsShadows", graphicsShadows ? 1 : 0);
+                ApplyGraphicsSettings();
+            }
+
+            GUI.Label(new Rect(panel.x + 24f, panel.y + 207f, width - 48f, 28f), "Частота кадров: " + graphicsFps + " FPS", label);
+            if (GUI.Button(new Rect(panel.x + 24f, panel.y + 240f, width - 48f, 38f * scale), "ИЗМЕНИТЬ 30 / 45 / 60"))
+            {
+                graphicsFps = graphicsFps == 30 ? 45 : graphicsFps == 45 ? 60 : 30;
+                ApplyGraphicsSettings();
+            }
+
+            GUI.Label(new Rect(panel.x + 24f, panel.y + 292f, width - 48f, 28f), "Чувствительность камеры", label);
+            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + 325f, width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
+            if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
+
+            GUI.Label(new Rect(panel.x + 24f, panel.y + 356f, width - 48f, 28f), "Громкость", label);
+            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + 389f, width - 48f, 22f), AudioListener.volume, 0f, 1f);
+            AudioListener.volume = volume;
+            PlayerPrefs.SetFloat("LastDays.Volume", volume);
+
+            if (GUI.Button(new Rect(panel.center.x - 95f, panel.y + height - 57f, 190f, 42f * scale), "ГОТОВО"))
+            {
+                PlayerPrefs.Save();
+                settingsVisible = false;
+            }
+        }
+
+        private void ApplyGraphicsSettings()
+        {
+            graphicsPreset = Mathf.Clamp(graphicsPreset, 0, 2);
+            QualitySettings.shadows = graphicsPreset == 0 || !graphicsShadows ? ShadowQuality.Disable : ShadowQuality.HardOnly;
+            QualitySettings.shadowResolution = graphicsPreset == 2 ? ShadowResolution.High : ShadowResolution.Low;
+            QualitySettings.shadowDistance = graphicsPreset == 2 ? 55f : graphicsPreset == 1 ? 32f : 0f;
+            QualitySettings.antiAliasing = graphicsPreset == 2 ? 2 : 0;
+            QualitySettings.pixelLightCount = graphicsPreset == 2 ? 2 : 1;
+            QualitySettings.lodBias = graphicsPreset == 0 ? 0.65f : graphicsPreset == 1 ? 1f : 1.35f;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = graphicsFps;
+            PlayerPrefs.SetInt("LastDays.GraphicsPreset", graphicsPreset);
+            PlayerPrefs.SetInt("LastDays.GraphicsFPS", graphicsFps);
+            PlayerPrefs.SetInt("LastDays.GraphicsShadows", graphicsShadows ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
         private static Vector2 WorldToMap(Vector3 world, Rect map)
         {
             float x = Mathf.InverseLerp(-60f, 60f, world.x); float z = Mathf.InverseLerp(-60f, 60f, world.z);
