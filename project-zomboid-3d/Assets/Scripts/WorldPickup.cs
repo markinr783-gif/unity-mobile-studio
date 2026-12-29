@@ -11,12 +11,18 @@ namespace LastDays
         private float spin;
         private Vector3 startPosition;
         private bool collected;
+        private string persistenceKey;
 
         public string DisplayName => gameObject.name;
 
         public static void ClearNearby()
         {
             Nearby = null;
+        }
+
+        public void Initialize(string key)
+        {
+            persistenceKey = key;
         }
 
         private void Start()
@@ -77,6 +83,11 @@ namespace LastDays
             }
 
             pickup.collected = true;
+            if (!string.IsNullOrEmpty(pickup.persistenceKey))
+            {
+                PlayerPrefs.SetInt(pickup.persistenceKey, 1);
+                PlayerPrefs.Save();
+            }
             Nearby = null;
             GameBootstrap.Instance.Collect(pickup.Type);
             Destroy(pickup.gameObject);
