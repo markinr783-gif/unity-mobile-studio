@@ -637,6 +637,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         }
     }
 
+    private fun pineCone(baseY: Float, height: Float, radius: Float, sides: Int = 10): FloatArray {
+        val vertices = ArrayList<Float>(sides * 9)
+        for (i in 0 until sides) {
+            val a1 = i * Math.PI * 2.0 / sides
+            val a2 = (i + 1) * Math.PI * 2.0 / sides
+            val x1 = cos(a1).toFloat() * radius
+            val z1 = sin(a1).toFloat() * radius
+            val x2 = cos(a2).toFloat() * radius
+            val z2 = sin(a2).toFloat() * radius
+            // One solid low-poly face per segment; the open base is hidden by the next tier.
+            vertices.add(x1); vertices.add(baseY); vertices.add(z1)
+            vertices.add(x2); vertices.add(baseY); vertices.add(z2)
+            vertices.add(0f); vertices.add(baseY + height); vertices.add(0f)
+        }
+        return vertices.toFloatArray()
+    }
+
     private fun bankPart(kind: Int, vararg pieces: FloatArray) {
         val merged = ArrayList<Float>(pieces.sumOf { it.size })
         pieces.forEach { piece -> piece.forEach { merged.add(it) } }
@@ -876,6 +893,28 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bankBox(-2.0f, 0.75f, -1.0f, 0.65f, 0.04f, 0.18f),
             bankBox(0f, 0.75f, -1.0f, 0.65f, 0.04f, 0.18f),
             bankBox(2.0f, 0.75f, -1.0f, 0.65f, 0.04f, 0.18f))
+
+        // Layered low-poly pines give the snowy street a stronger silhouette.
+        // Canopy and snow meshes are shared between instances to keep the mobile draw cost low.
+        val pineCanopy = mergeCityMeshes(
+            pineCone(-0.30f, 1.12f, 0.78f),
+            pineCone(0.20f, 1.08f, 0.61f),
+            pineCone(0.68f, 0.96f, 0.44f)
+        )
+        val pineSnow = mergeCityMeshes(
+            bankSphere(-0.38f, 0.25f, 0.12f, 0.20f, 0.09f, 0.17f),
+            bankSphere(0.34f, 0.36f, -0.10f, 0.19f, 0.08f, 0.16f),
+            bankSphere(-0.18f, 0.78f, -0.15f, 0.15f, 0.07f, 0.13f),
+            bankSphere(0.16f, 0.98f, 0.12f, 0.13f, 0.06f, 0.11f)
+        )
+        for ((pineX, pineZ) in listOf(
+            Pair(-9.3f, -12.0f), Pair(-9.3f, 0.0f), Pair(-9.3f, 13.0f),
+            Pair(9.3f, -12.0f), Pair(9.3f, 0.0f), Pair(9.3f, 13.0f)
+        )) {
+            actors.add(WorldActor(21, pineX, pineZ, bankBox(0f, -0.39f, 0f, 0.17f, 0.46f, 0.17f)))
+            actors.add(WorldActor(20, pineX, pineZ, pineCanopy))
+            actors.add(WorldActor(5, pineX, pineZ, pineSnow))
+        }
 
         // Snowy roadside buildings and a rail crossing beyond the bank.
         bankPart(18,
