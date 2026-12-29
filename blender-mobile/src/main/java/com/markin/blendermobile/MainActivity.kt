@@ -778,7 +778,6 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
-    @Synchronized
     fun touch(x: Float, y: Float, down: Boolean) {
         if (down || !dragging) {
             lastX = x
