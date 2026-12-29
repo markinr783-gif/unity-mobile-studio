@@ -38,6 +38,12 @@ namespace LastDays
             QualitySettings.pixelLightCount = 1;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
+
+            // Create the start screen first so a later world-generation issue
+            // cannot leave the player with a blank screen.
+            hud = gameObject.AddComponent<MobileHUD>();
+            hud.Build();
+
             worldRoot = new GameObject("Riverton World").transform;
             BuildLighting();
             BuildWorld();
@@ -45,8 +51,7 @@ namespace LastDays
             BuildZombies();
             BuildPickups();
             BuildRadioStation();
-            hud = gameObject.AddComponent<MobileHUD>();
-            hud.Build();
+            Debug.Log("[LastDays] World initialization completed.");
         }
 
         private void Update()
