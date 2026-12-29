@@ -374,6 +374,22 @@ if old_touch not in viewport:
 viewport = viewport.replace(old_touch, new_touch, 1)
 
 
+# Give the performance test build its own package identity so it can be
+# installed alongside the currently installed app without removing its data.
+app_gradle_path = root.parent.parent / "build.gradle.kts"
+app_gradle = app_gradle_path.read_text()
+app_gradle = app_gradle.replace(
+    'applicationId = "com.unitymobilestudio"',
+    'applicationId = "com.unitymobilestudio.next"'
+)
+app_gradle = app_gradle.replace("versionCode = 1", "versionCode = 2")
+app_gradle = app_gradle.replace('versionName = "0.1.0"', 'versionName = "0.6.0"')
+app_gradle_path.write_text(app_gradle)
+manifest = manifest.replace(
+    'android:label="Unity Mobile Studio"',
+    'android:label="Unity Mobile Studio 0.6"'
+)
+
 renderer_path.write_text(renderer)
 viewport_path.write_text(viewport)
 manifest_path.write_text(manifest)
