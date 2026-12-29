@@ -114,4 +114,13 @@ namespace LastDays
                 GameBootstrap.Instance?.ReachRadioStation();
         }
     }
+
+    public sealed class SchoolCampTrigger : MonoBehaviour
+    {
+        private void OnTriggerEnter(Collider other)
+        {
+            if (other.GetComponent<PlayerController>())
+                GameBootstrap.Instance?.ReachSchoolCamp();
+        }
+    }
 }
