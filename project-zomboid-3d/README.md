@@ -67,3 +67,7 @@ This cloud path replaces the old GitHub Actions/GameCI workflow because that wor
 5. Expand the campaign with survivor NPCs, dialogue, branching missions and endings.
 
 This is an early greybox prototype. Placeholder geometry is intentionally used so the project remains lightweight and can be iterated before final art production.
+
+## Story continuation
+
+The first campaign outline is in [`STORY_RU.md`](STORY_RU.md). A complete ten-chapter sequel, **«Последние дни II — Северный рубеж»**, with branching outcomes and carry-over choices, is documented in [`STORY_SEQUEL_RU.md`](STORY_SEQUEL_RU.md). These are narrative design documents; the sequel missions are not yet implemented in gameplay.
