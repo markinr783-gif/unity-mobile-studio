@@ -9,6 +9,8 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.text.InputType
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.Button
@@ -148,13 +150,44 @@ class MainActivity : Activity() {
             setPadding(4, 3, 4, 5)
         }
         fun moveButton(label: String, dx: Float, dz: Float) {
+            val repeatHandler = Handler(Looper.getMainLooper())
+            var held = false
+            var repeated = false
+            val repeatMove = object : Runnable {
+                override fun run() {
+                    if (!held) return
+                    repeated = true
+                    val moved = renderer.movePlayer(dx * 0.12f, dz * 0.12f)
+                    refresh(if (moved) null else "PRESS PLAY TO MOVE")
+                    repeatHandler.postDelayed(this, 85L)
+                }
+            }
             pad.addView(Button(this).apply {
                 text = label
                 isAllCaps = false
                 minWidth = 62
                 setOnClickListener {
-                    val moved = renderer.movePlayer(dx, dz)
-                    refresh(if (moved) null else "PRESS PLAY TO MOVE")
+                    if (!repeated) {
+                        val moved = renderer.movePlayer(dx * 0.35f, dz * 0.35f)
+                        refresh(if (moved) null else "PRESS PLAY TO MOVE")
+                    }
+                    repeated = false
+                }
+                setOnTouchListener { _, event ->
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> {
+                            held = true
+                            repeated = false
+                            repeatHandler.postDelayed(repeatMove, 220L)
+                            false
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            held = false
+                            repeatHandler.removeCallbacks(repeatMove)
+                            false
+                        }
+                        else -> false
+                    }
                 }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -296,6 +329,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var wantedLevel = 0
     private var lastAiUpdateNanos = 0L
     private var lastPoliceImpactNanos = 0L
+    private var lastProloguePoliceShotNanos = 0L
     private var wantedEscapeStartNanos = 0L
     private var medkitInventory = 0
     private var sprinting = false
@@ -688,6 +722,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         wantedLevel = 0
         lastAiUpdateNanos = 0L
         lastPoliceImpactNanos = 0L
+        lastProloguePoliceShotNanos = 0L
         wantedEscapeStartNanos = 0L
         driving = false
         drivingVehicle = null
@@ -879,6 +914,51 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             npc.z += (sin(phase) * dt * 0.10).toFloat()
             npc.x = npc.x.coerceIn(-15.0f, 15.0f)
             npc.z = npc.z.coerceIn(-15.0f, 15.0f)
+        }
+
+        // North Yankton firefight: officers reposition around Trevor and return fire.
+        // This runs independently from the city wanted-level patrol system.
+        if (!prologueComplete && prologueStage == 8) {
+            val officers = actors.filter { it.kind == 3 }
+            officers.forEachIndexed { index, officer ->
+                val dx = playerX - officer.x
+                val dz = playerZ - officer.z
+                val distanceToPlayer = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
+                if (distanceToPlayer > 2.8f) {
+                    val advance = (dt * 0.42f).coerceAtMost(distanceToPlayer - 2.8f)
+                    officer.x += dx / distanceToPlayer * advance
+                    officer.z += dz / distanceToPlayer * advance
+                } else {
+                    val direction = if (index % 2 == 0) 1f else -1f
+                    officer.x += (-dz / distanceToPlayer) * direction * dt * 0.22f
+                    officer.z += (dx / distanceToPlayer) * direction * dt * 0.22f
+                }
+                officer.x = officer.x.coerceIn(-14.5f, 14.5f)
+                officer.z = officer.z.coerceIn(-14.5f, 14.5f)
+            }
+
+            val closestOfficer = officers.minOfOrNull {
+                distance(playerX, playerZ, it.x, it.z)
+            }
+            if (closestOfficer != null && closestOfficer < 7.0f &&
+                now - lastProloguePoliceShotNanos >= 1_250_000_000L) {
+                lastProloguePoliceShotNanos = now
+                val damage = if (closestOfficer < 3.6f) 10 else 7
+                health = (health - damage).coerceAtLeast(0)
+                if (health == 0) {
+                    // A checkpoint keeps the short prologue firefight playable on mobile.
+                    health = 65
+                    playerX = 0f
+                    playerZ = -10.3f
+                    officers.forEachIndexed { index, officer ->
+                        officer.x = if (index % 2 == 0) -1.8f else 1.8f
+                        officer.z = -8.0f
+                    }
+                }
+            } else if (officers.isEmpty()) {
+                lastProloguePoliceShotNanos = 0L
+            }
+            return
         }
 
         if (wantedLevel <= 0) {
@@ -1131,6 +1211,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             prologueStage = 8
             selectedHero = 2
             wantedLevel = 0
+            health = 100
+            lastProloguePoliceShotNanos = 0L
             playerX = 0f
             playerZ = -10.3f
             actors.removeAll { it.kind == 22 || it.kind == 3 || (it.kind == 27 && it.style == 6) }
