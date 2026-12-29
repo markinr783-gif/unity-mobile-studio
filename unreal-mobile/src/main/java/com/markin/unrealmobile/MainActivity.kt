@@ -947,6 +947,33 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             npc.z = npc.z.coerceIn(-15.0f, 15.0f)
         }
 
+        // Bank guard rushes Michael, grabs him and tears off his mask.
+        // The player remains in control of Trevor while this short beat plays.
+        if (!prologueComplete && prologueStage == 4) {
+            val guard = actors.firstOrNull { it.kind == 3 }
+            val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
+            if (guard != null && michael != null) {
+                val dx = michael.x - guard.x
+                val dz = michael.z - guard.z
+                val gap = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
+                if (gap > 0.72f) {
+                    val step = minOf(gap - 0.72f, dt * 1.45f)
+                    guard.x += dx / gap * step
+                    guard.z += dz / gap * step
+                } else {
+                    michael.x = guard.x - 0.34f
+                    michael.z = guard.z + 0.12f
+                    if (actors.none { it.kind == 32 }) {
+                        val tornMask = mergeCityMeshes(
+                            bankBox(-0.04f, -0.35f, 0f, 0.16f, 0.035f, 0.07f),
+                            bankBox(0.04f, -0.34f, 0.025f, 0.055f, 0.025f, 0.07f)
+                        )
+                        actors.add(WorldActor(32, michael.x + 0.34f, michael.z + 0.18f, tornMask))
+                    }
+                }
+            }
+        }
+
         // North Yankton firefight: officers reposition around Trevor and return fire.
         // This runs independently from the city wanted-level patrol system.
         if (!prologueComplete && prologueStage == 8) {
@@ -1517,7 +1544,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 31),
+                    item.optInt("kind", 1).coerceIn(1, 32),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
@@ -1648,7 +1675,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -1790,7 +1817,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
-                in 4..31 -> {
+                in 4..32 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
@@ -1818,6 +1845,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         28 -> floatArrayOf(1.0f, 0.12f, 0.48f, 1f) // Paint splatter on Michael's jacket
                         30 -> floatArrayOf(0.055f, 0.065f, 0.075f, 1f) // Dave's pistol
                         31 -> floatArrayOf(0.18f, 0.18f, 0.20f, 1f) // planted charge
+                        32 -> floatArrayOf(0.035f, 0.04f, 0.05f, 1f) // Michael's torn mask
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
