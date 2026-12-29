@@ -42,7 +42,7 @@ namespace LastDays
 
             Vector2 look = MobileHUD.ConsumeLookDelta();
             float dpiScale = Screen.dpi > 0f ? Mathf.Clamp(160f / Screen.dpi, 0.45f, 1.6f) : 1f;
-            yaw += look.x * 0.12f * dpiScale;
+            yaw += look.x * MobileHUD.LookSensitivity * dpiScale;
             pitch = Mathf.Clamp(pitch - look.y * 0.10f * dpiScale, 5f, 55f);
 
 #if UNITY_EDITOR || UNITY_STANDALONE
