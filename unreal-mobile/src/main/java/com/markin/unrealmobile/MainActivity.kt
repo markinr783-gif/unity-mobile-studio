@@ -358,6 +358,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var prologueComplete = false
     private var chargePlaced = false
     private var trevorReturning = false
+    private var ambushStartNanos = 0L
+    private var ambushResolved = false
     @Volatile private var selectedHero = 0 // The campaign opens with Michael.
     private var lastPlayerMoveNanos = 0L
     private var cash = 300
@@ -454,6 +456,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         prologueComplete = false
         chargePlaced = false
         trevorReturning = false
+        ambushStartNanos = 0L
+        ambushResolved = false
         selectedHero = 0
         cash = 300
         wantedEscapeStartNanos = 0L
@@ -925,6 +929,43 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val dt = ((now - lastAiUpdateNanos) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
         lastAiUpdateNanos = now
 
+        // Dave Norton enters the snowfield, raises his weapon, then the ambush resolves.
+        if (cityWorld && !prologueComplete && prologueStage == 9) {
+            val dave = actors.firstOrNull { it.kind == 27 && it.style == 5 }
+            if (ambushStartNanos == 0L) ambushStartNanos = now
+            if (dave != null && !ambushResolved) {
+                val dx = 1.35f - dave.x
+                val dz = -13.1f - dave.z
+                val d = sqrt(dx * dx + dz * dz)
+                if (d > 0.22f) {
+                    val step = minOf(d, dt * 1.25f)
+                    dave.x += dx / d * step
+                    dave.z += dz / d * step
+                    actors.firstOrNull { it.kind == 30 }?.let { gun ->
+                        gun.x = dave.x
+                        gun.z = dave.z
+                    }
+                } else if (now - ambushStartNanos > 2_400_000_000L) {
+                    val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+                    val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
+                    val bx = brad?.x ?: 3.35f
+                    val bz = brad?.z ?: -12.4f
+                    val mx = michael?.x ?: -1.45f
+                    val mz = michael?.z ?: -11.2f
+                    actors.removeAll { it.kind == 27 && (it.style == 9 || it.style == 6) }
+                    actors.add(WorldActor(29, bx, bz, style = 9))
+                    actors.add(WorldActor(29, mx, mz, style = 6))
+                    val paintMark = mergeCityMeshes(
+                        bankSphere(0f, -0.34f, 0.36f, 0.14f, 0.10f, 0.055f),
+                        bankSphere(-0.09f, -0.31f, 0.34f, 0.075f, 0.055f, 0.045f),
+                        bankSphere(0.10f, -0.38f, 0.34f, 0.07f, 0.06f, 0.045f)
+                    )
+                    actors.add(WorldActor(28, mx, mz, paintMark))
+                    ambushResolved = true
+                }
+            }
+        }
+
         // Brad autonomously plants the second charge on the outer gate.
         if (cityWorld && !prologueComplete && prologueStage == 13) {
             val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
@@ -1298,7 +1339,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 6 -> "ПРОЛОГ — ПОЛИЦЕЙСКАЯ ПОГОНЯ\\n\\nМайкл ведёт машину через заснеженный Людендорф. Патрули преследуют команду.\\n\\nЗАДАНИЕ: оторвись от полиции и сбрось уровень розыска."
                 7 -> "ПРОЛОГ — ЖЕЛЕЗНОДОРОЖНЫЙ ПЕРЕЕЗД\\n\\nВпереди переезд. Машину ждёт столкновение с поездом.\\n\\nЗАДАНИЕ: доедь до переезда."
                 8 -> "ПРОЛОГ — ПЕРЕСТРЕЛКА ЗА ТРЕВОРА\\n\\nПосле аварии управление у Тревора. Он отбивается от полицейских и пытается добраться до Майкла и Брэда.\\n\\nЗАДАНИЕ: перестреляй полицейских кнопкой FIRE, затем подойди к Брэду."
-                9 -> "ПРОЛОГ — ЗАСАДА ФИБ\n\nДэйв Нортон убивает Брэда настоящей пулей. Майкл падает после попадания красящего заряда и притворяется мёртвым.\n\nЗАДАНИЕ: подойди к телу Брэда."
+                9 -> if (ambushResolved) "ПРОЛОГ — ПОСЛЕДСТВИЯ ЗАСАДЫ ФИБ\\n\\nБрэд погибает от настоящей пули. Майкл падает после попадания красящего заряда и притворяется мёртвым. Тревор не знает, что Майкл выжил.\\n\\nЗАДАНИЕ: подойди к Брэду." else "ПРОЛОГ — ЗАСАДА ФИБ\\n\\nДэйв Нортон выходит из-за кордона и медленно приближается с оружием.\\n\\nЗАДАНИЕ: наблюдай за сценой."
                 10 -> "ПРОЛОГ — ПОБЕГ ТРЕВОРА\n\nТревор хватает заложницу, чтобы прорваться через полицейский кордон.\n\nЗАДАНИЕ: подойди к заложнице."
                 11 -> "ПРОЛОГ — ПОБЕГ ЧЕРЕЗ СНЕГ\n\nТревор отпускает заложницу и убегает от полиции через снежное поле.\n\nЗАДАНИЕ: доберись до края местности."
                 else -> "ПРОЛОГ — ПОХОРОНЫ МАЙКЛА\n\nМайкл жив и тайно наблюдает за собственными похоронами.\n\nЗАДАНИЕ: найди Майкла у ограды."
@@ -1510,31 +1551,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         val michaelX = michael?.x ?: -1.45f
                         val michaelZ = michael?.z ?: -11.2f
 
-                        // Scripted ambush: Brad takes a fatal live round; Michael is hit with paint.
-                        actors.removeAll { it.kind == 27 && (it.style == 9 || it.style == 6) }
-                        actors.add(WorldActor(29, bradX, bradZ, style = 9))
-                        actors.add(WorldActor(29, michaelX, michaelZ, style = 6))
-                        val paintMark = mergeCityMeshes(
-                            bankSphere(0f, -0.34f, 0.36f, 0.14f, 0.10f, 0.055f),
-                            bankSphere(-0.09f, -0.31f, 0.34f, 0.075f, 0.055f, 0.045f),
-                            bankSphere(0.10f, -0.38f, 0.34f, 0.07f, 0.06f, 0.045f)
-                        )
-                        actors.add(WorldActor(28, michaelX, michaelZ, paintMark))
-                        val daveX = 1.35f
+                        // Dave enters from the perimeter; the fatal shot is a timed story beat.
+                        val daveX = 7.2f
                         val daveZ = -13.1f
-                        actors.add(WorldActor(27, daveX, daveZ, style = 5)) // Dave Norton
+                        actors.add(WorldActor(27, daveX, daveZ, style = 5))
                         val pistol = mergeCityMeshes(
                             bankBox(0f, 0.26f, 0.18f, 0.075f, 0.075f, 0.30f),
                             bankBox(0f, 0.18f, 0.34f, 0.065f, 0.12f, 0.09f)
                         )
                         actors.add(WorldActor(30, daveX, daveZ, pistol))
+                        ambushStartNanos = System.nanoTime()
+                        ambushResolved = false
                         prologueStage = 9
-                        return "ЗАСАДА ДЭЙВА НОРТОНА!\n\nВЫСТРЕЛ — БРЭД ПОЛУЧАЕТ НАСТОЯЩУЮ ПУЛЮ И ПОГИБАЕТ.\n\nМАЙКЛ ПАДАЕТ ПОСЛЕ ПОПАДАНИЯ КРАСЯЩЕГО ЗАРЯДА. ОН ЖИВ, НО ТРЕВОР ДУМАЕТ, ЧТО МАЙКЛА УБИЛИ.\n\nТРЕВОР: \"БРЭД! МАЙКЛ! НЕТ!\""
+                        return "ЗАСАДА ФИБ! ДЭЙВ НОРТОН ВЫХОДИТ ИЗ-ЗА ПОЛИЦЕЙСКОГО КОРДОНА И ПОДНИМАЕТ ОРУЖИЕ.\n\nТРЕВОР: \"ЭЙ! КТО ТАМ?!\"\n\nЗАДАНИЕ: СМОТРИ, ЧТО ПРОИЗОЙДЁТ."
                     }
                 }
                 9 -> {
                     val bradBody = actors.firstOrNull { it.kind == 29 && it.style == 9 }
-                    if (bradBody != null && distance(playerX, playerZ, bradBody.x, bradBody.z) < 2.7f) {
+                    if (ambushResolved && bradBody != null && distance(playerX, playerZ, bradBody.x, bradBody.z) < 2.7f) {
                         actors.removeAll { it.kind == 3 || it.kind == 22 || it.kind == 29 || it.kind == 34 || it.kind == 35 }
                         actors.add(WorldActor(27, 5.1f, -13.0f, style = 4))
                         prologueStage = 10
@@ -1580,7 +1614,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 14 -> "ПЕРЕСТРЕЛКА У БАНКА: ОТСТРЕЛИ ПОЛИЦЕЙСКИХ"
                 15 -> "ДОБЕРИСЬ ДО АВТОМОБИЛЯ ДЛЯ ПОБЕГА"
                 8 -> if (actors.any { it.kind == 3 }) "ПЕРЕСТРЕЛКА: УСТРАНИ ПОЛИЦЕЙСКИХ ЗА ТРЕВОРА" else "ПОДОЙДИ К БРЭДУ"
-                9 -> "ПОСМОТРИ НА БРЭДА — ОН ПОГИБ"
+                9 -> if (ambushResolved) "БРЭД ПОГИБ. ПОДОЙДИ К ЕГО ТЕЛУ" else "ДЭЙВ НОРТОН ПРИБЛИЖАЕТСЯ — ЗАСАДА ФИБ"
                 10 -> "ПОДОЙДИ К ЗАЛОЖНИЦЕ, ЧТОБЫ ТРЕВОР МОГ ПРОРВАТЬСЯ ЧЕРЕЗ ПОЛИЦЕЙСКИЙ КОРДОН"
                 11 -> "УБЕГИ ЧЕРЕЗ СНЕЖНОЕ ПОЛЕ И ДОБЕРИСЬ ДО КРАЯ МЕСТНОСТИ"
                 12 -> "ПОХОРОНЫ МАЙКЛА ТАУНЛИ: НАЙДИ МАЙКЛА, КОТОРЫЙ ТАЙНО НАБЛЮДАЕТ ЗА ЦЕРЕМОНИЕЙ"
