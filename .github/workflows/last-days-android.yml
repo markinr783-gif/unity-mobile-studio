@@ -1,0 +1,108 @@
+name: Last Days - Android APK
+
+on:
+  push:
+    branches:
+      - feature/project-zomboid-android
+    paths:
+      - "project-zomboid-3d/**"
+      - ".github/workflows/last-days-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-unity-license:
+    name: Check Unity build credentials
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check required Unity secrets
+        id: check
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Unity credentials are configured."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Unity license required"
+              echo
+              echo "The Android build was not started because one or more Unity secrets are missing."
+              echo
+              echo "Add these in **Settings → Secrets and variables → Actions**:"
+              echo "- `UNITY_LICENSE` — contents of your Unity Personal `.ulf` license file"
+              echo "- `UNITY_EMAIL` — email for the Unity account"
+              echo "- `UNITY_PASSWORD` — password for the Unity account"
+              echo
+              echo "Do not post the license file or account password in chat."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  build-android:
+    name: Build Last Days Android APK
+    needs: check-unity-license
+    if: needs.check-unity-license.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Unity game project
+        uses: actions/checkout@v4
+        with:
+          ref: feature/project-zomboid-android
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: project-zomboid-3d/Library
+          key: Library-Android-${{ hashFiles('project-zomboid-3d/Assets/**', 'project-zomboid-3d/Packages/**', 'project-zomboid-3d/ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Build Android APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: auto
+          projectPath: project-zomboid-3d
+          buildsPath: build
+          buildName: LastDays-Android
+          androidExportType: androidPackage
+          androidVersionCode: 2
+          androidTargetSdkVersion: 35
+          versioning: Custom
+          version: 0.1.0
+
+      - name: Verify and prepare APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          APK_PATH="$(find build project-zomboid-3d/build -type f -name '*.apk' -print -quit 2>/dev/null || true)"
+          if [ -z "$APK_PATH" ]; then
+            echo "Unity finished without producing an APK."
+            find build project-zomboid-3d/build -maxdepth 5 -type f 2>/dev/null | head -100 || true
+            exit 1
+          fi
+          cp "$APK_PATH" artifacts/LastDays-Epidemic-Android.apk
+          test -s artifacts/LastDays-Epidemic-Android.apk
+          ls -lh artifacts/LastDays-Epidemic-Android.apk
+
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LastDays-Epidemic-Android-APK
+          path: artifacts/LastDays-Epidemic-Android.apk
+          if-no-files-found: error
+          retention-days: 30
