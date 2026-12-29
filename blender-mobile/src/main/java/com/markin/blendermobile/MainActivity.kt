@@ -907,6 +907,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         // Treat a command batch as one transaction: an invalid later command
         // must not leave the scene half-modified.
         val backupState = save()
+        val backupAngleX = angleX
+        val backupAngleY = angleY
         val backupVertex = selectedVertex
         val backupFace = selectedFace
         val backupEdgeA = selectedEdgeA
@@ -961,6 +963,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             return "выполнено команд: $done"
         } catch (error: Exception) {
             load(backupState)
+            angleX = backupAngleX
+            angleY = backupAngleY
             selectedVertex = backupVertex
             selectedFace = backupFace
             selectedEdgeA = backupEdgeA
@@ -1037,16 +1041,12 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.capacity() / 3)
             if (index == selected && selectedFace >= 0 && selectedFace < mesh.capacity() / 9) {
-                val source = item.mesh ?: when (item.type) {
-                    1 -> sphereVertices(18, 24)
-                    2 -> cylinderVertices(24)
-                    3 -> planeVertices()
-                    else -> cubeVertices()
-                }
                 val start = selectedFace * 9
-                if (start + 8 < source.size) {
+                if (start + 8 < mesh.capacity()) {
+                    // Read the selected triangle from the existing mesh buffer.
+                    // Avoid regenerating a full sphere or cylinder every frame.
                     faceHighlightBuffer.clear()
-                    faceHighlightBuffer.put(source, start, 9)
+                    for (vertex in start until start + 9) faceHighlightBuffer.put(mesh.get(vertex))
                     faceHighlightBuffer.position(0)
                     GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL)
                     GLES20.glPolygonOffset(-1f, -1f)
