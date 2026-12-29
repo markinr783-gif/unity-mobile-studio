@@ -669,6 +669,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val projected = FloatArray(4)
         var bestIndex = -1
         var bestDistance = 42f * 42f
+        var bestDepth = Float.POSITIVE_INFINITY
         for (index in 0 until vertices.size / 3) {
             point[0] = vertices[index * 3]
             point[1] = vertices[index * 3 + 1]
@@ -678,13 +679,18 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             if (projected[3] <= 0.001f) continue
             val nx = projected[0] / projected[3]
             val ny = projected[1] / projected[3]
+            val depth = projected[2] / projected[3]
+            if (depth !in -1f..1f) continue
             val px = (nx + 1f) * 0.5f * viewportWidth
             val py = (1f - ny) * 0.5f * viewportHeight
             val dx = px - screenX
             val dy = py - screenY
             val distance = dx * dx + dy * dy
-            if (distance < bestDistance) {
+            val clearlyCloserOnScreen = distance < bestDistance - 0.5f
+            val sameScreenHit = kotlin.math.abs(distance - bestDistance) <= 0.5f
+            if (clearlyCloserOnScreen || (sameScreenHit && depth < bestDepth)) {
                 bestDistance = distance
+                bestDepth = depth
                 bestIndex = index
             }
         }
@@ -814,7 +820,13 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     item.optDouble("rotY", 0.0).toFloat(),
                     item.optDouble("rotZ", 0.0).toFloat(),
                     item.optJSONArray("mesh")?.let { meshArray ->
-                        FloatArray(meshArray.length()) { meshArray.optDouble(it, 0.0).toFloat() }
+                        // Each editable mesh is a triangle soup: 9 floats per face.
+                        if (meshArray.length() >= 9 && meshArray.length() % 9 == 0) {
+                            val parsed = FloatArray(meshArray.length()) {
+                                meshArray.optDouble(it, Double.NaN).toFloat()
+                            }
+                            if (parsed.all { it.isFinite() }) parsed else null
+                        } else null
                     }
                 ))
             }
@@ -824,6 +836,12 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             objects.clear()
             objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
             selected = 0
+        } finally {
+            // Imported scenes invalidate all component indices from the old mesh.
+            selectedVertex = -1
+            selectedFace = -1
+            selectedEdgeA = -1
+            selectedEdgeB = -1
         }
     }
 
