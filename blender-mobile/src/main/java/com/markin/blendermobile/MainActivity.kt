@@ -87,6 +87,7 @@ class MainActivity : Activity() {
             title.text = "BLENDER MOBILE  /  " + message + "  /  " + renderer.sceneSummary()
         }
         tool("AI Bridge") { showAiBridge() }
+        tool("Bank Props") { renderer.buildBankProps(); refresh("BANK PROPS READY") }
         tool("Add Cube") { renderer.addObject(0); refresh("CUBE ADDED") }
         tool("Add Sphere") { renderer.addObject(1); refresh("SPHERE ADDED") }
         tool("Duplicate") { renderer.duplicateSelected(); refresh("DUPLICATED") }
@@ -224,6 +225,39 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun buildBankProps() {
+        objects.clear()
+        fun put(type: Int, x: Float, y: Float, z: Float, scale: Float, material: Int) {
+            objects.add(SceneObject(type, x, y, z, scale, material))
+        }
+        // Modular bank lobby kit: floor, walls, teller counters, glass, vault, desks and waiting area.
+        put(0, 0f, -0.62f, 0f, 2.7f, 2)
+        put(0, 0f, 0.75f, -2.25f, 2.35f, 3)
+        put(0, -2.2f, 0.45f, -0.25f, 2.05f, 3)
+        put(0, 2.2f, 0.45f, -0.25f, 2.05f, 3)
+        put(0, -1.35f, -0.1f, -0.8f, 0.76f, 0)
+        put(0, 1.35f, -0.1f, -0.8f, 0.76f, 0)
+        put(0, -1.35f, 0.65f, -0.8f, 0.58f, 1)
+        put(0, 1.35f, 0.65f, -0.8f, 0.58f, 1)
+        put(0, 0f, 0.2f, -2.0f, 0.88f, 1)
+        put(0, 0f, -0.25f, 1.55f, 0.82f, 0)
+        put(0, -1.7f, -0.26f, 1.15f, 0.48f, 3)
+        put(0, 1.7f, -0.26f, 1.15f, 0.48f, 3)
+        put(0, -2.25f, -0.2f, 1.25f, 0.42f, 1)
+        put(0, 2.25f, -0.2f, 1.25f, 0.42f, 1)
+        // Low-poly people: body and head pairs for the guard and three customers.
+        put(0, 1.75f, 0.12f, -0.15f, 0.38f, 0)
+        put(1, 1.75f, 0.58f, -0.15f, 0.22f, 3)
+        put(0, -1.6f, -0.05f, 0.35f, 0.34f, 2)
+        put(1, -1.6f, 0.36f, 0.35f, 0.2f, 3)
+        put(0, 0f, -0.05f, 0.55f, 0.34f, 1)
+        put(1, 0f, 0.36f, 0.55f, 0.2f, 3)
+        put(0, 1.55f, -0.05f, 0.65f, 0.34f, 0)
+        put(1, 1.55f, 0.36f, 0.65f, 0.2f, 3)
+        selected = objects.lastIndex
+    }
+
+    @Synchronized
     fun duplicateSelected() {
         if (objects.isEmpty()) return
         val source = objects[selected.coerceIn(0, objects.lastIndex)]
@@ -356,6 +390,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 "add" -> addObject(if (command.optString("type", "cube") == "sphere") 1 else 0)
                 "add_cube" -> addObject(0)
                 "add_sphere" -> addObject(1)
+                "build_bank_props" -> buildBankProps()
                 "duplicate" -> duplicateSelected()
                 "delete" -> deleteSelected()
                 "material_next" -> nextMaterial()
