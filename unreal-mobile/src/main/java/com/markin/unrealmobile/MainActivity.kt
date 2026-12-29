@@ -35,6 +35,15 @@ class MainActivity : Activity() {
     private lateinit var viewport: GLSurfaceView
     private lateinit var renderer: WorldRenderer
     private val importRequest = 52
+    // Keep the mission/status line in sync with world AI and mission progression.
+    private val hudRefresh = object : Runnable {
+        override fun run() {
+            if (::title.isInitialized && ::renderer.isInitialized) {
+                title.text = "BAD THEF AUTO  /  " + renderer.statusText()
+                title.postDelayed(this, 500L)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -223,6 +232,7 @@ class MainActivity : Activity() {
         root.addView(pad)
         setContentView(root)
         refresh()
+        title.post(hudRefresh)
         handleIncomingBridgeIntent(intent)
     }
 
@@ -309,6 +319,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        if (::title.isInitialized) title.removeCallbacks(hudRefresh)
         if (::renderer.isInitialized) {
             getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                 .putString("level", renderer.save()).apply()
@@ -320,6 +331,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::viewport.isInitialized) viewport.onResume()
+        if (::title.isInitialized) title.post(hudRefresh)
     }
 }
 
