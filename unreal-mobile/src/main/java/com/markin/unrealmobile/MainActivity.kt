@@ -89,12 +89,12 @@ class MainActivity : Activity() {
                         true
                     }
                     MotionEvent.ACTION_POINTER_DOWN -> {
-                        multiTouch = true
+                        cameraMultiTouch = true
                         renderer.endTouch()
                         true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        if (event.pointerCount == 1 && !multiTouch) {
+                        if (event.pointerCount == 1 && !cameraMultiTouch) {
                             renderer.touch(event.x, event.y, false)
                         }
                         true
@@ -103,12 +103,12 @@ class MainActivity : Activity() {
                         if (event.pointerCount == 2) {
                             val remaining = if (event.actionIndex == 0) 1 else 0
                             renderer.touch(event.getX(remaining), event.getY(remaining), true)
-                            multiTouch = false
+                            cameraMultiTouch = false
                         }
                         true
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        multiTouch = false
+                        cameraMultiTouch = false
                         renderer.endTouch()
                         true
                     }
