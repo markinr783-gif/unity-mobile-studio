@@ -675,9 +675,6 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addPoliceCar(5.3f, 11.5f)
         actors.add(WorldActor(27, 1.55f, 0.75f, style = 9))
         actors.add(WorldActor(27, -1.55f, 0.75f, style = 7))
-        actors.add(WorldActor(2, -1.45f, -4.65f))
-        actors.add(WorldActor(2, 0f, -4.4f))
-        actors.add(WorldActor(2, 1.45f, -4.65f))
 
         playerX = 0f
         playerZ = 2.0f
@@ -1192,6 +1189,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     if (distance(playerX, playerZ, 0f, -5.6f) < 2.5f) {
                         prologueStage = 3
                         score = 0
+                        actors.removeAll { it.kind == 12 }
+                        actors.add(WorldActor(2, -1.45f, -4.65f))
+                        actors.add(WorldActor(2, 0f, -4.4f))
+                        actors.add(WorldActor(2, 1.45f, -4.65f))
                         return "ВЗРЫВ! ДВЕРЬ ХРАНИЛИЩА ОТКРЫТА / ЗАБЕРИ ТРИ СУМКИ"
                     }
                 }
