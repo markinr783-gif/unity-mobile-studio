@@ -159,6 +159,8 @@ namespace LastDays
                 Material wall = i % 2 == 0 ? concrete : brick;
                 if (i == 0)
                     BuildStarterHouseInterior(p, wall, concrete, roof);
+                else if (i == 1)
+                    BuildLootHouseInterior(p, wall, concrete, roof);
                 else
                     CreatePrimitive(PrimitiveType.Cube, "Abandoned house " + i, p + new Vector3(0, 2.1f, 0), new Vector3(10, 4.2f, 8), wall, worldRoot);
                 GameObject roofObject = CreatePrimitive(PrimitiveType.Cube, "Roof " + i, p + new Vector3(0, 4.35f, 0), new Vector3(10.8f, 0.45f, 8.8f), roof, worldRoot);
@@ -172,16 +174,15 @@ namespace LastDays
                     CreatePrimitive(PrimitiveType.Cube, "Front window glass", p + new Vector3(wx, 2.55f, 4.15f), new Vector3(1.28f, 1.08f, 0.05f), glass, worldRoot);
                     CreatePrimitive(PrimitiveType.Cube, "Broken window divider", p + new Vector3(wx, 2.55f, 4.19f), new Vector3(0.06f, 1.08f, 0.04f), concrete, worldRoot);
                 }
-                if (i == 0)
+                if (i == 0 || i == 1)
                 {
-                    CreatePrimitive(PrimitiveType.Cube, "Door frame left post", p + new Vector3(-2.94f, 1.05f, 4.08f), new Vector3(0.14f, 2.15f, 0.16f), concrete, worldRoot);
-                    CreatePrimitive(PrimitiveType.Cube, "Door frame right post", p + new Vector3(-1.46f, 1.05f, 4.08f), new Vector3(0.14f, 2.15f, 0.16f), concrete, worldRoot);
-                    CreatePrimitive(PrimitiveType.Cube, "Door frame lintel", p + new Vector3(-2.2f, 2.12f, 4.08f), new Vector3(1.55f, 0.16f, 0.16f), concrete, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame left post " + i, p + new Vector3(-2.94f, 1.05f, 4.08f), new Vector3(0.14f, 2.15f, 0.16f), concrete, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame right post " + i, p + new Vector3(-1.46f, 1.05f, 4.08f), new Vector3(0.14f, 2.15f, 0.16f), concrete, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame lintel " + i, p + new Vector3(-2.2f, 2.12f, 4.08f), new Vector3(1.55f, 0.16f, 0.16f), concrete, worldRoot);
                 }
                 else
-                    CreatePrimitive(PrimitiveType.Cube, "Door frame", p + new Vector3(-2.2f, 1.05f, 4.08f), new Vector3(1.55f, 2.15f, 0.16f), concrete, worldRoot);
-                if (i != 0)
                 {
+                    CreatePrimitive(PrimitiveType.Cube, "Door frame", p + new Vector3(-2.2f, 1.05f, 4.08f), new Vector3(1.55f, 2.15f, 0.16f), concrete, worldRoot);
                     CreatePrimitive(PrimitiveType.Cube, "Front door", p + new Vector3(-2.2f, 1f, 4.18f), new Vector3(1.3f, 2f, 0.12f), roof, worldRoot);
                     CreatePrimitive(PrimitiveType.Cube, "Door handle", p + new Vector3(-1.72f, 1f, 4.27f), new Vector3(0.07f, 0.07f, 0.06f), Mat(new Color(0.62f, 0.55f, 0.34f)), worldRoot);
                 }
@@ -265,6 +266,54 @@ namespace LastDays
                 new Vector3(1.3f, 2f, 0.12f), roof, hinge.transform);
             door.transform.localPosition = new Vector3(0.65f, 1f, 0.06f);
             GameObject handle = CreatePrimitive(PrimitiveType.Sphere, "Front door handle", Vector3.zero,
+                new Vector3(0.10f, 0.10f, 0.10f), Mat(new Color(0.68f, 0.57f, 0.32f)), door.transform);
+            handle.transform.localPosition = new Vector3(0.43f, 0f, 0.07f);
+
+            BoxCollider proximity = hinge.AddComponent<BoxCollider>();
+            proximity.isTrigger = true;
+            proximity.size = new Vector3(2.5f, 2.5f, 3.2f);
+            Rigidbody body = hinge.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            hinge.AddComponent<BuildingDoor>();
+        }
+
+        private void BuildLootHouseInterior(Vector3 p, Material wall, Material concrete, Material roof)
+        {
+            Material floor = Mat(new Color(0.24f, 0.23f, 0.20f));
+            Material furniture = Mat(new Color(0.20f, 0.16f, 0.12f));
+            Material fabric = Mat(new Color(0.30f, 0.28f, 0.24f));
+
+            // Second accessible house: a compact living room and storage corner.
+            CreatePrimitive(PrimitiveType.Cube, "Loot house floor", p + new Vector3(0f, 0.02f, 0f),
+                new Vector3(9.75f, 0.16f, 7.75f), floor, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house rear wall", p + new Vector3(0f, 2.1f, -3.94f),
+                new Vector3(10f, 4.2f, 0.12f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house left wall", p + new Vector3(-4.94f, 2.1f, 0f),
+                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house right wall", p + new Vector3(4.94f, 2.1f, 0f),
+                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house front left wall", p + new Vector3(-4f, 2.1f, 3.94f),
+                new Vector3(2f, 4.2f, 0.12f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house front right wall", p + new Vector3(1.8f, 2.1f, 3.94f),
+                new Vector3(6.4f, 4.2f, 0.12f), wall, worldRoot);
+
+            CreatePrimitive(PrimitiveType.Cube, "Loot house storage shelf", p + new Vector3(3.55f, 1.0f, -2.7f),
+                new Vector3(1.8f, 1.9f, 0.55f), furniture, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house dining table", p + new Vector3(0.9f, 0.78f, -0.2f),
+                new Vector3(1.7f, 0.12f, 1.1f), furniture, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house sofa", p + new Vector3(-3.2f, 0.48f, -1.7f),
+                new Vector3(2.2f, 0.82f, 0.95f), fabric, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Loot house fallen cabinet", p + new Vector3(2.7f, 0.55f, 2.3f),
+                new Vector3(1.25f, 1.0f, 0.65f), roof, worldRoot);
+
+            GameObject hinge = new GameObject("Loot house hinged front door");
+            hinge.transform.SetParent(worldRoot);
+            hinge.transform.position = p + new Vector3(-2.85f, 0f, 4.02f);
+            GameObject door = CreatePrimitive(PrimitiveType.Cube, "Loot house wooden door", Vector3.zero,
+                new Vector3(1.3f, 2f, 0.12f), roof, hinge.transform);
+            door.transform.localPosition = new Vector3(0.65f, 1f, 0.06f);
+            GameObject handle = CreatePrimitive(PrimitiveType.Sphere, "Loot house door handle", Vector3.zero,
                 new Vector3(0.10f, 0.10f, 0.10f), Mat(new Color(0.68f, 0.57f, 0.32f)), door.transform);
             handle.transform.localPosition = new Vector3(0.43f, 0f, 0.07f);
 
@@ -644,7 +693,7 @@ namespace LastDays
         private void BuildSearchableContainers()
         {
             CreateSearchableContainer("Аптечный шкаф", new Vector3(-25.5f, 0.55f, -18f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
-            CreateSearchableContainer("Ящик с припасами", new Vector3(24f, 0.55f, -20f), PickupType.Food, new Color(0.48f, 0.34f, 0.19f));
+            CreateSearchableContainer("Ящик с припасами", new Vector3(20.8f, 0.55f, -21.8f), PickupType.Food, new Color(0.48f, 0.34f, 0.19f));
             CreateSearchableContainer("Брошенный рюкзак", new Vector3(-29f, 0.55f, 17f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
             // Supplies inside the first walk-in house reward exploring indoors.
             CreateSearchableContainer("Кухонный шкаф", new Vector3(-16.3f, 0.55f, -19.2f), PickupType.Food, new Color(0.42f, 0.31f, 0.20f));
