@@ -366,6 +366,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var ambushResolved = false
     @Volatile private var selectedHero = 0 // The campaign opens with Michael.
     private var lastPlayerMoveNanos = 0L
+    private var lastPlayerDirectionX = 0f
+    private var lastPlayerDirectionZ = 0f
     private var lastShotNanos = 0L
     private var lastShotX = 0f
     private var lastShotZ = 0f
@@ -1227,9 +1229,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             addPoliceCar(spawn.first, spawn.second)
         }
         val patrols = actors.filter { it.kind == 22 }
-        patrols.forEach { police ->
-            val dx = playerX - police.x
-            val dz = playerZ - police.z
+        patrols.forEachIndexed { index, police ->
+            // Patrol cars aim slightly ahead of a moving player instead of following
+            // the exact current position. Different offsets make pursuit less robotic.
+            val leadSeconds = 0.55f + wantedLevel * 0.10f
+            val laneOffset = if (index % 2 == 0) 0.48f else -0.48f
+            val targetX = playerX + lastPlayerDirectionX * leadSeconds + lastPlayerDirectionZ * laneOffset
+            val targetZ = playerZ + lastPlayerDirectionZ * leadSeconds - lastPlayerDirectionX * laneOffset
+            val dx = targetX - police.x
+            val dz = targetZ - police.z
             val distanceToPlayer = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
             if (distanceToPlayer > 1.0f) {
                 val speed = 0.9f + wantedLevel * 0.25f
@@ -1482,7 +1490,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (blocked) return true
         playerX = nextX
         playerZ = nextZ
-        if (!driving) lastPlayerMoveNanos = System.nanoTime()
+        if (!driving) {
+            lastPlayerMoveNanos = System.nanoTime()
+            val directionLength = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
+            lastPlayerDirectionX = dx / directionLength
+            lastPlayerDirectionZ = dz / directionLength
+        }
         if (driving) {
             drivingVehicle?.x = playerX
             drivingVehicle?.z = playerZ
@@ -1872,6 +1885,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
             }
             wantedEscapeStartNanos = 0L
+            lastPlayerDirectionX = 0f
+            lastPlayerDirectionZ = 0f
+            covering = false
             driving = false
             drivingVehicle = null
             playing = root.optBoolean("playing", false) && cityWorld
