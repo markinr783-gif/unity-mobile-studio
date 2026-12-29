@@ -99,6 +99,9 @@ class MainActivity : Activity() {
         tool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
         tool("City World") { renderer.startCityGame(); refresh("CITY FREE ROAM") }
         tool("Drive") { refresh(renderer.vehicleActionText()) }
+        tool("Run") { refresh(renderer.toggleSprint()) }
+        tool("Heal") { refresh(renderer.useMedkit()) }
+        tool("Day / Night") { refresh(renderer.toggleLighting()) }
         tool("Fire") { refresh(renderer.fireWeapon()) }
         tool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -227,6 +230,10 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        if (::renderer.isInitialized) {
+            getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
+                .putString("level", renderer.save()).apply()
+        }
         super.onPause()
         if (::viewport.isInitialized) viewport.onPause()
     }
@@ -266,6 +273,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var wantedLevel = 0
     private var lastAiUpdateNanos = 0L
     private var lastPoliceImpactNanos = 0L
+    private var wantedEscapeStartNanos = 0L
+    private var medkitInventory = 0
+    private var sprinting = false
     private var program = 0
     private var positionHandle = 0
     private var mvpHandle = 0
@@ -297,6 +307,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerX = 0f
         playerZ = 1.8f
         score = 0
+        medkitInventory = 0
+        sprinting = false
+        wantedEscapeStartNanos = 0L
         driving = false
         drivingVehicle = null
         health = 100
@@ -478,6 +491,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         actors.add(WorldActor(23, x, z, person))
     }
 
+    private fun addHealthPickup(x: Float, z: Float) {
+        val kit = mergeCityMeshes(
+            bankBox(0f, -0.34f, 0f, 0.42f, 0.24f, 0.42f),
+            bankBox(0f, -0.12f, 0f, 0.12f, 0.035f, 0.30f),
+            bankBox(0f, -0.12f, 0f, 0.30f, 0.035f, 0.12f)
+        )
+        actors.add(WorldActor(25, x, z, kit))
+    }
+
     @Synchronized
     fun buildCityKit() {
         cityWorld = true
@@ -551,6 +573,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         actors.add(WorldActor(2, -6.0f, 12.2f))
         actors.add(WorldActor(2, 6.0f, -12.2f))
 
+        // Medical kits are placed around the outer streets for recovery.
+        addHealthPickup(0f, -7.3f)
+        addHealthPickup(11.5f, 3.8f)
+        addHealthPickup(-11.5f, -3.8f)
+
         // Civilians and street trouble make the block feel inhabited.
         addCivilian(-2.75f, -0.35f, 0f)
         addCivilian(2.75f, 0.35f, 0f)
@@ -567,10 +594,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerX = 0f
         playerZ = 5.2f
         score = 0
+        medkitInventory = 0
+        sprinting = false
         health = 100
         wantedLevel = 0
         lastAiUpdateNanos = 0L
         lastPoliceImpactNanos = 0L
+        wantedEscapeStartNanos = 0L
         coinTarget = 8
         driving = false
         drivingVehicle = null
@@ -632,7 +662,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             npc.z = npc.z.coerceIn(-15.0f, 15.0f)
         }
 
-        if (wantedLevel <= 0) return
+        if (wantedLevel <= 0) {
+            wantedEscapeStartNanos = 0L
+            return
+        }
         val desiredPolice = (1 + wantedLevel / 2).coerceAtMost(3)
         val currentPolice = actors.count { it.kind == 22 }
         if (currentPolice < desiredPolice) {
@@ -665,12 +698,31 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
             }
         }
+
+        // Lose the wanted level by staying out of police sight for seven seconds.
+        val closestPolice = actors.filter { it.kind == 22 }
+            .minOfOrNull { distance(playerX, playerZ, it.x, it.z) } ?: Float.MAX_VALUE
+        if (closestPolice > 9.0f) {
+            if (wantedEscapeStartNanos == 0L) wantedEscapeStartNanos = now
+            if (now - wantedEscapeStartNanos >= 7_000_000_000L) {
+                wantedLevel = (wantedLevel - 1).coerceAtLeast(0)
+                wantedEscapeStartNanos = 0L
+                val keepPolice = if (wantedLevel == 0) 0 else (1 + wantedLevel / 2).coerceAtMost(3)
+                actors.filter { it.kind == 22 }
+                    .sortedByDescending { distance(playerX, playerZ, it.x, it.z) }
+                    .drop(keepPolice)
+                    .forEach { actors.remove(it) }
+            }
+        } else {
+            wantedEscapeStartNanos = 0L
+        }
     }
 
     @Synchronized
     fun vehicleActionText(): String {
         if (!playing) return "START PLAY FIRST"
         if (driving) {
+            playerX = (playerX + 1.0f).coerceIn(-15.2f, 15.2f)
             driving = false
             drivingVehicle = null
             return "EXITED VEHICLE"
@@ -694,8 +746,26 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         showGrid = !showGrid
     }
 
-    fun toggleLighting() {
+    @Synchronized
+    fun toggleSprint(): String {
+        if (!playing) return "START PLAY FIRST"
+        sprinting = !sprinting
+        return if (sprinting) "SPRINT ON" else "SPRINT OFF"
+    }
+
+    @Synchronized
+    fun useMedkit(): String {
+        if (!playing) return "START PLAY FIRST"
+        if (medkitInventory <= 0) return "NO MEDKITS - FIND GREEN KITS"
+        if (health >= 100) return "HEALTH ALREADY FULL"
+        medkitInventory--
+        health = (health + 40).coerceAtMost(100)
+        return "MEDKIT USED / HP $health"
+    }
+
+    fun toggleLighting(): String {
         bright = !bright
+        return if (bright) "DAY LIGHTING" else "NIGHT LIGHTING"
     }
 
     @Synchronized
@@ -712,10 +782,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun statusText(): String {
         return if (playing) {
-            (if (driving) "DRIVING" else "ON FOOT") +
+            val mission = if (coinTarget > 0 && score >= coinTarget) "MISSION COMPLETE" else "COINS $score/$coinTarget"
+            (if (driving) "DRIVING" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "  /  HP " + health +
-                "  /  HEAT " + if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel) +
-                "  /  COINS " + score + " OF " + coinTarget
+                "  /  HEAT " + (if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel)) +
+                "  /  MED " + medkitInventory + "  /  " + mission
         } else {
             "CITY EDITOR  /  " + actors.size + " OBJECTS  /  CITY WORLD BUILDER"
         }
@@ -724,7 +795,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun movePlayer(dx: Float, dz: Float): Boolean {
         if (!playing) return false
-        val speed = if (driving) 2.0f else 1.0f
+        val speed = if (driving) 2.0f else if (sprinting) 1.55f else 1.0f
         val nextX = (playerX + dx * speed).coerceIn(-15.2f, 15.2f)
         val nextZ = (playerZ + dz * speed).coerceIn(-15.2f, 15.2f)
         val blocked = actors.any {
@@ -752,6 +823,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (found.isNotEmpty()) {
             actors.removeAll(found.toSet())
             score += found.size
+        }
+        val foundKits = actors.filter { it.kind == 25 && distance(playerX, playerZ, it.x, it.z) < 0.78f }
+        if (foundKits.isNotEmpty()) {
+            actors.removeAll(foundKits.toSet())
+            medkitInventory = (medkitInventory + foundKits.size).coerceAtMost(9)
         }
         return true
     }
@@ -784,6 +860,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("coinTarget", coinTarget)
             .put("health", health)
             .put("wantedLevel", wantedLevel)
+            .put("score", score)
+            .put("medkits", medkitInventory)
+            .put("sprinting", sprinting)
+            .put("bright", bright)
+            .put("playing", playing)
             .put("driving", false)
             .put("worldMode", if (cityWorld) "city" else "custom")
             .toString()
@@ -803,7 +884,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 24),
+                    item.optInt("kind", 1).coerceIn(1, 25),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh
@@ -816,10 +897,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             cityWorld = root.optString("worldMode", "custom") == "city"
             health = root.optInt("health", 100).coerceIn(1, 100)
             wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
+            score = root.optInt("score", 0).coerceAtLeast(0)
+            medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
+            sprinting = root.optBoolean("sprinting", false)
+            bright = root.optBoolean("bright", true)
+            wantedEscapeStartNanos = 0L
             driving = false
             drivingVehicle = null
-            score = 0
-            playing = false
+            playing = root.optBoolean("playing", false) && cityWorld
         } catch (_: Exception) {
             resetLevelData()
         }
@@ -903,7 +988,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; else -> "traffic_car" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; else -> "health_pickup" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("vertices", actor.mesh?.size?.div(3) ?: 0))
@@ -1022,7 +1107,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     Matrix.scaleM(itemMatrix, 0, 0.62f, 0.62f, 0.62f)
                     draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.92f, 0.18f, 0.24f, 1f), combine(itemMatrix))
                 }
-                in 4..24 -> {
+                in 4..25 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = buffer(actor.mesh ?: FloatArray(0))
                     val tint = when (actor.kind) {
@@ -1045,6 +1130,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         21 -> floatArrayOf(0.32f, 0.20f, 0.12f, 1f)
                         22 -> floatArrayOf(0.10f, 0.24f, 0.76f, 1f)
                         23 -> floatArrayOf(0.75f, 0.68f, 0.52f, 1f)
+                        25 -> floatArrayOf(0.16f, 0.88f, 0.40f, 1f)
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
@@ -1088,7 +1174,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private fun draw(mesh: FloatBuffer, mode: Int, count: Int, color: FloatArray, transform: FloatArray) {
         Matrix.multiplyMM(mvp, 0, vp, 0, transform, 0)
         GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
-        GLES20.glUniform4fv(colorHandle, 1, color, 0)
+        val litColor = if (bright) color else floatArrayOf(color[0] * 0.48f, color[1] * 0.54f, color[2] * 0.72f, color[3])
+        GLES20.glUniform4fv(colorHandle, 1, litColor, 0)
         mesh.position(0)
         GLES20.glEnableVertexAttribArray(positionHandle)
         GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
