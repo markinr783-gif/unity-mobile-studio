@@ -102,6 +102,7 @@ namespace LastDays
             CreatePrimitive(PrimitiveType.Plane, "Overgrown asphalt ground", new Vector3(0, -0.12f, 0), new Vector3(14, 1, 14), ground, worldRoot);
             Material road = Mat(new Color(0.12f, 0.13f, 0.14f));
             CreatePrimitive(PrimitiveType.Cube, "Main road", new Vector3(0, -0.02f, 0), new Vector3(13f, 0.08f, 7f), road, worldRoot);
+            BuildStreetDetails();
             Material concrete = Mat(new Color(0.38f, 0.39f, 0.36f));
             Material brick = Mat(new Color(0.42f, 0.24f, 0.18f));
             Material roof = Mat(new Color(0.16f, 0.18f, 0.19f));
@@ -117,8 +118,18 @@ namespace LastDays
                 Material wall = i % 2 == 0 ? concrete : brick;
                 CreatePrimitive(PrimitiveType.Cube, "Abandoned house " + i, p + new Vector3(0, 2.1f, 0), new Vector3(10, 4.2f, 8), wall, worldRoot);
                 CreatePrimitive(PrimitiveType.Cube, "Roof " + i, p + new Vector3(0, 4.35f, 0), new Vector3(10.8f, 0.45f, 8.8f), roof, worldRoot);
-                CreatePrimitive(PrimitiveType.Cube, "Window " + i, p + new Vector3(5.04f, 2.5f, 1.5f), new Vector3(0.08f, 1.2f, 1.5f), glass, worldRoot);
-                CreatePrimitive(PrimitiveType.Cube, "Door " + i, p + new Vector3(-2.2f, 1f, 4.06f), new Vector3(1.3f, 2f, 0.12f), roof, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Side window " + i, p + new Vector3(5.04f, 2.5f, 1.5f), new Vector3(0.08f, 1.2f, 1.5f), glass, worldRoot);
+                for (int w = 0; w < 3; w++)
+                {
+                    float wx = -3f + w * 3f;
+                    CreatePrimitive(PrimitiveType.Cube, "Front window frame", p + new Vector3(wx, 2.55f, 4.07f), new Vector3(1.55f, 1.35f, 0.12f), roof, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Front window glass", p + new Vector3(wx, 2.55f, 4.15f), new Vector3(1.28f, 1.08f, 0.05f), glass, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Broken window divider", p + new Vector3(wx, 2.55f, 4.19f), new Vector3(0.06f, 1.08f, 0.04f), concrete, worldRoot);
+                }
+                CreatePrimitive(PrimitiveType.Cube, "Door frame", p + new Vector3(-2.2f, 1.05f, 4.08f), new Vector3(1.55f, 2.15f, 0.16f), concrete, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Front door", p + new Vector3(-2.2f, 1f, 4.18f), new Vector3(1.3f, 2f, 0.12f), roof, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Door handle", p + new Vector3(-1.72f, 1f, 4.27f), new Vector3(0.07f, 0.07f, 0.06f), Mat(new Color(0.62f, 0.55f, 0.34f)), worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Roof vent", p + new Vector3(2.8f, 4.72f, -1.8f), new Vector3(1.1f, 0.35f, 0.9f), roof, worldRoot);
             }
             Material treeTrunk = Mat(new Color(0.20f, 0.13f, 0.08f));
             Material leaves = Mat(new Color(0.12f, 0.22f, 0.12f));
@@ -136,6 +147,53 @@ namespace LastDays
                 Vector3 p = new Vector3(-6f + i * 4f, 0.65f, i % 2 == 0 ? -5.2f : 5.2f);
                 CreatePrimitive(PrimitiveType.Cube, "Abandoned car", p, new Vector3(3.2f, 1.1f, 1.7f), carPaint, worldRoot);
                 CreatePrimitive(PrimitiveType.Cube, "Car cabin", p + Vector3.up * 0.85f, new Vector3(1.8f, 0.75f, 1.5f), glass, worldRoot);
+            }
+        }
+
+        private void BuildStreetDetails()
+        {
+            Material linePaint = Mat(new Color(0.72f, 0.68f, 0.48f));
+            Material curb = Mat(new Color(0.43f, 0.43f, 0.39f));
+            Material sidewalk = Mat(new Color(0.31f, 0.32f, 0.30f));
+            Material lampMetal = Mat(new Color(0.13f, 0.15f, 0.16f));
+            Material lampGlass = Mat(new Color(0.72f, 0.63f, 0.39f));
+
+            // Broken lane markings and raised sidewalks.
+            for (int i = 0; i < 7; i++)
+            {
+                float x = -5.7f + i * 1.9f;
+                CreatePrimitive(PrimitiveType.Cube, "Faded road centre line", new Vector3(x, 0.035f, 0), new Vector3(0.85f, 0.012f, 0.10f), linePaint, worldRoot);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float z = side * 4.05f;
+                CreatePrimitive(PrimitiveType.Cube, "Sidewalk", new Vector3(0, 0.02f, z), new Vector3(15f, 0.12f, 1.0f), sidewalk, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Concrete curb", new Vector3(0, 0.10f, side * 3.55f), new Vector3(15f, 0.22f, 0.16f), curb, worldRoot);
+            }
+
+            // A small number of street lamps keeps the mobile scene inexpensive.
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -4.8f + i * 4.8f;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 basePos = new Vector3(x, 0, side * 5.2f);
+                    CreatePrimitive(PrimitiveType.Cylinder, "Street lamp pole", basePos + Vector3.up * 2.5f, new Vector3(0.09f, 2.5f, 0.09f), lampMetal, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Street lamp arm", basePos + new Vector3(0.35f, 4.85f, 0), new Vector3(0.8f, 0.08f, 0.08f), lampMetal, worldRoot);
+                    CreatePrimitive(PrimitiveType.Cube, "Street lamp housing", basePos + new Vector3(0.72f, 4.78f, 0), new Vector3(0.42f, 0.16f, 0.24f), lampGlass, worldRoot);
+                }
+            }
+
+            // Roadside clutter gives the street a lived-in, abandoned feel.
+            Material rust = Mat(new Color(0.30f, 0.19f, 0.13f));
+            Material bin = Mat(new Color(0.19f, 0.25f, 0.22f));
+            for (int i = 0; i < 5; i++)
+            {
+                float x = -8f + i * 4f;
+                float z = i % 2 == 0 ? -7.2f : 7.2f;
+                CreatePrimitive(PrimitiveType.Cube, "Roadside debris", new Vector3(x, 0.22f, z), new Vector3(0.8f, 0.35f, 0.55f), rust, worldRoot);
+                if (i % 2 == 0)
+                    CreatePrimitive(PrimitiveType.Cylinder, "Abandoned trash bin", new Vector3(x + 1.1f, 0.55f, z), new Vector3(0.42f, 0.55f, 0.42f), bin, worldRoot);
             }
         }
 
