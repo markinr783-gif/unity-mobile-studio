@@ -368,6 +368,17 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private lateinit var plane: FloatBuffer
     private lateinit var faceHighlightBuffer: FloatBuffer
     private lateinit var edgeHighlightBuffer: FloatBuffer
+    // Keep render colors in reusable arrays instead of allocating them every frame.
+    private val objectPalette = arrayOf(
+        floatArrayOf(0.95f, 0.42f, 0.13f, 1f),
+        floatArrayOf(0.12f, 0.68f, 0.88f, 1f),
+        floatArrayOf(0.28f, 0.78f, 0.42f, 1f),
+        floatArrayOf(0.72f, 0.42f, 0.92f, 1f)
+    )
+    private val selectedObjectColor = floatArrayOf(1f, 0.82f, 0.28f, 1f)
+    private val faceHighlightColor = faceHighlightColor
+    private val edgeHighlightColor = edgeHighlightColor
+    private val vertexHighlightColor = vertexHighlightColor
     // Cache custom mesh buffers by scene index and source-array identity.
     // Mesh edits replace the FloatArray, which naturally invalidates one entry.
     private val customMeshBuffers = HashMap<Int, Pair<FloatArray, FloatBuffer>>()
@@ -892,47 +903,70 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         require(root.optInt("version", 1) == 1) { "Неизвестная версия команд" }
         val commands = root.getJSONArray("commands")
         require(commands.length() in 1..100) { "Нужно от 1 до 100 команд" }
-        var done = 0
-        for (i in 0 until commands.length()) {
-            val command = commands.getJSONObject(i)
-            when (command.getString("op")) {
-                "add" -> addObject(when (command.optString("type", "cube")) {
-                    "sphere" -> 1
-                    "cylinder" -> 2
-                    else -> 0
-                })
-                "add_cube" -> addObject(0)
-                "add_sphere" -> addObject(1)
-                "add_cylinder" -> addObject(2)
-                "add_plane" -> addObject(3)
-                "build_bank_props" -> buildBankProps()
-                "duplicate" -> duplicateSelected()
-                "delete" -> deleteSelected()
-                "material_next" -> nextMaterial()
-                "move_selected" -> moveSelected(
-                    command.optDouble("x", 0.0).toFloat(),
-                    command.optDouble("y", 0.0).toFloat(),
-                    command.optDouble("z", 0.0).toFloat()
-                )
-                "scale_selected" -> {
-                    require(objects.isNotEmpty()) { "Нет выбранного объекта" }
-                    setSelectedScale(command.optDouble("value", objects[selected.coerceIn(0, objects.lastIndex)].scale.toDouble()).toFloat())
+
+        // Treat a command batch as one transaction: an invalid later command
+        // must not leave the scene half-modified.
+        val backupState = save()
+        val backupVertex = selectedVertex
+        val backupFace = selectedFace
+        val backupEdgeA = selectedEdgeA
+        val backupEdgeB = selectedEdgeB
+        try {
+            var done = 0
+            for (i in 0 until commands.length()) {
+                val command = commands.getJSONObject(i)
+                when (command.getString("op")) {
+                    "add" -> addObject(when (command.optString("type", "cube")) {
+                        "sphere" -> 1
+                        "cylinder" -> 2
+                        else -> 0
+                    })
+                    "add_cube" -> addObject(0)
+                    "add_sphere" -> addObject(1)
+                    "add_cylinder" -> addObject(2)
+                    "add_plane" -> addObject(3)
+                    "build_bank_props" -> buildBankProps()
+                    "duplicate" -> duplicateSelected()
+                    "delete" -> deleteSelected()
+                    "material_next" -> nextMaterial()
+                    "move_selected" -> moveSelected(
+                        command.optDouble("x", 0.0).toFloat(),
+                        command.optDouble("y", 0.0).toFloat(),
+                        command.optDouble("z", 0.0).toFloat()
+                    )
+                    "scale_selected" -> {
+                        require(objects.isNotEmpty()) { "Нет выбранного объекта" }
+                        setSelectedScale(command.optDouble("value", objects[selected.coerceIn(0, objects.lastIndex)].scale.toDouble()).toFloat())
+                    }
+                    "rotate_selected" -> rotateSelected(
+                        command.optDouble("x", 0.0).toFloat(),
+                        command.optDouble("y", 0.0).toFloat(),
+                        command.optDouble("z", 0.0).toFloat()
+                    )
+                    "rotate_view" -> {
+                        val deltaX = command.optDouble("x", 0.0).toFloat()
+                        val deltaY = command.optDouble("y", 25.0).toFloat()
+                        require(deltaX.isFinite() && deltaY.isFinite()) { "Угол обзора должен быть конечным числом" }
+                        val nextX = angleX + deltaX
+                        val nextY = angleY + deltaY
+                        require(nextX.isFinite() && nextY.isFinite()) { "Слишком большое изменение угла обзора" }
+                        angleX = nextX % 360f
+                        angleY = nextY % 360f
+                    }
+                    "save" -> Unit
+                    else -> throw IllegalArgumentException("Неизвестная команда: " + command.optString("op"))
                 }
-                "rotate_selected" -> rotateSelected(
-                    command.optDouble("x", 0.0).toFloat(),
-                    command.optDouble("y", 0.0).toFloat(),
-                    command.optDouble("z", 0.0).toFloat()
-                )
-                "rotate_view" -> {
-                    angleY += command.optDouble("y", 25.0).toFloat()
-                    angleX += command.optDouble("x", 0.0).toFloat()
-                }
-                "save" -> Unit
-                else -> throw IllegalArgumentException("Неизвестная команда: " + command.optString("op"))
+                done++
             }
-            done++
+            return "выполнено команд: $done"
+        } catch (error: Exception) {
+            load(backupState)
+            selectedVertex = backupVertex
+            selectedFace = backupFace
+            selectedEdgeA = backupEdgeA
+            selectedEdgeB = backupEdgeB
+            throw error
         }
-        return "выполнено команд: $done"
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -972,10 +1006,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
         val snapshot = synchronized(this) { objects.map { it.copy() } }
-        val activeCustomIndices = snapshot.mapIndexedNotNull { index, item ->
-            if (item.mesh != null) index else null
-        }.toSet()
-        customMeshBuffers.keys.retainAll(activeCustomIndices)
+        customMeshBuffers.keys.removeAll { index ->
+            index >= snapshot.size || snapshot[index].mesh == null
+        }
         snapshot.forEachIndexed { index, item ->
             Matrix.setIdentityM(model, 0)
             Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
@@ -987,13 +1020,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
             Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
             GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
-            val palette = arrayOf(
-                floatArrayOf(0.95f, 0.42f, 0.13f, 1f),
-                floatArrayOf(0.12f, 0.68f, 0.88f, 1f),
-                floatArrayOf(0.28f, 0.78f, 0.42f, 1f),
-                floatArrayOf(0.72f, 0.42f, 0.92f, 1f)
-            )
-            val drawColor = if (index == selected) floatArrayOf(1f, 0.82f, 0.28f, 1f) else palette[item.material]
+            val drawColor = if (index == selected) selectedObjectColor else objectPalette[item.material.coerceIn(0, objectPalette.lastIndex)]
             GLES20.glUniform4fv(colorHandle, 1, drawColor, 0)
             val mesh = item.mesh?.let { source ->
                 val cached = customMeshBuffers[index]
