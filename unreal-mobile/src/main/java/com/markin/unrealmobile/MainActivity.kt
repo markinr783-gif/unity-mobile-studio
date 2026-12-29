@@ -739,11 +739,25 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val y = -0.62f + height * (0.18f + level * 0.19f)
             for (column in -1..1) {
                 val wx = column * width * 0.22f
+                val wz = column * depth * 0.22f
+                // Front and rear window bays.
                 windows.add(bankBox(wx, y, depth * 0.40f, 0.16f, 0.16f, 0.035f))
                 windows.add(bankBox(wx, y, -depth * 0.40f, 0.16f, 0.16f, 0.035f))
+                // Side-facing windows add depth when the player circles a block.
+                windows.add(bankBox(width * 0.48f, y, wz, 0.035f, 0.16f, 0.16f))
+                windows.add(bankBox(-width * 0.48f, y, wz, 0.035f, 0.16f, 0.16f))
             }
         }
+        // Recessed entrance, glass door and a small canopy.
+        windows.add(bankBox(0f, -0.37f, depth * 0.505f, 0.34f, 0.38f, 0.035f))
         actors.add(WorldActor(18, x, z, mergeCityMeshes(*windows.toTypedArray())))
+        // Roof cornice and lower facade plinth break up the plain box silhouette.
+        val trim = mergeCityMeshes(
+            bankBox(0f, -0.62f + height * 0.94f, 0f, width + 0.16f, 0.09f, depth + 0.16f),
+            bankBox(0f, -0.59f, 0f, width + 0.10f, 0.08f, depth + 0.10f),
+            bankBox(0f, -0.62f + height * 0.22f, depth * 0.53f, 0.62f, 0.07f, 0.16f)
+        )
+        actors.add(WorldActor(17, x, z, trim))
     }
 
     private fun addCityCar(x: Float, z: Float) {
