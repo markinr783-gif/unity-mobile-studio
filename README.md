@@ -39,3 +39,6 @@ Blender commands: \`add\` (\`cube\` / \`sphere\`), \`add_cube\`, \`add_sphere\`,
 Unreal commands: \`add\` (\`wall\` / \`coin\` / \`enemy\`), \`add_wall\`, \`add_coin\`, \`add_enemy\`, \`toggle_grid\`, \`toggle_lighting\`, \`new_level\`, \`play_toggle\`, \`start_play\`, \`stop_play\`, \`move_player\`, \`save\`.
 
 The app validates commands and limits each batch to 100 operations. This is a manual ChatGPT-to-app bridge, not a live remote MCP connection. Direct live connections require a compatible ChatGPT workspace and an HTTPS MCP endpoint or Secure MCP Tunnel; those are not available in every plan or mobile surface.
+
+
+The AI Bridge debug APKs use a `.bridge` application-id suffix, so they can be installed alongside the original editor builds without replacing their app data.

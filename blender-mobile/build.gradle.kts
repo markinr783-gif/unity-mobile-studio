@@ -16,6 +16,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".bridge"
+            versionNameSuffix = "-bridge"
+        }
+    }
     kotlinOptions {
         jvmTarget = "17"
     }
