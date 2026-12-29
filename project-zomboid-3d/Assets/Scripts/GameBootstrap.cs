@@ -293,6 +293,18 @@ namespace LastDays
                 zombie.GetComponent<Renderer>().enabled = false;
                 if (!TryAttachCharacterAsset(zombie.transform, "LastDays/Characters/Zombie"))
                     BuildInfectedVisual(zombie.transform, infectedTones[i % infectedTones.Length], i);
+
+                // A restrained ground ring makes infected easier to pick out in
+                // the isometric view without adding expensive outline shaders.
+                GameObject threatRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                threatRing.name = "Isometric Threat Ring";
+                threatRing.transform.SetParent(zombie.transform, false);
+                threatRing.transform.localPosition = new Vector3(0f, -0.88f, 0f);
+                threatRing.transform.localScale = new Vector3(1.08f, 0.018f, 1.08f);
+                Collider ringCollider = threatRing.GetComponent<Collider>();
+                if (ringCollider != null) ringCollider.enabled = false;
+                threatRing.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.48f, 0.12f, 0.09f));
+                threatRing.GetComponent<Renderer>().enabled = false;
                 zombie.AddComponent<ZombieAI>();
             }
         }
