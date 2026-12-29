@@ -345,6 +345,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private companion object {
         const val MAX_SCENE_OBJECTS = 500
         const val MAX_MESH_FLOATS = 900_000
+        const val MAX_TOTAL_MESH_FLOATS = 1_800_000
     }
 
     private val objects = mutableListOf<SceneObject>()
@@ -910,6 +911,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             // Parse into a temporary list. A damaged or oversized file must never
             // erase the currently open scene or leave it half-imported.
             val loadedObjects = ArrayList<SceneObject>(array.length())
+            var totalMeshFloats = 0
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
                 fun safeFloat(key: String, default: Float, minimum: Float, maximum: Float): Float {
@@ -920,6 +922,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     // Each editable mesh is a triangle soup: 9 floats per face.
                     require(meshArray.length() in 9..MAX_MESH_FLOATS && meshArray.length() % 9 == 0) {
                         "Некорректный размер сетки объекта ${i + 1}"
+                    }
+                    totalMeshFloats += meshArray.length()
+                    require(totalMeshFloats <= MAX_TOTAL_MESH_FLOATS) {
+                        "Слишком большой суммарный объём сеток в проекте"
                     }
                     val parsed = FloatArray(meshArray.length()) {
                         meshArray.optDouble(it, Double.NaN).toFloat()
