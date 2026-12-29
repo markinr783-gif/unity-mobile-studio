@@ -268,11 +268,20 @@ namespace LastDays
             CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor jacket", new Vector3(0f, 0.05f, 0f), new Vector3(0.78f, 0.92f, 0.42f), jacket);
             CreateCharacterPart(root, PrimitiveType.Sphere, "Survivor head", new Vector3(0f, 0.83f, 0.02f), new Vector3(0.38f, 0.42f, 0.36f), skin);
             CreateCharacterPart(root, PrimitiveType.Cube, "Survivor backpack", new Vector3(0f, 0.12f, -0.29f), new Vector3(0.48f, 0.62f, 0.22f), pack);
+
             for (int side = -1; side <= 1; side += 2)
             {
-                CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor arm", new Vector3(side * 0.48f, 0.08f, 0f), new Vector3(0.22f, 0.62f, 0.22f), jacket);
-                CreateCharacterPart(root, PrimitiveType.Capsule, "Survivor leg", new Vector3(side * 0.19f, -0.57f, 0f), new Vector3(0.25f, 0.66f, 0.27f), pants);
-                CreateCharacterPart(root, PrimitiveType.Cube, "Survivor boot", new Vector3(side * 0.19f, -0.91f, 0.08f), new Vector3(0.29f, 0.16f, 0.42f), pack);
+                bool left = side < 0;
+                GameObject armPivot = new GameObject(left ? "Animated Left Arm" : "Animated Right Arm");
+                armPivot.transform.SetParent(root, false);
+                armPivot.transform.localPosition = new Vector3(side * 0.43f, 0.34f, 0f);
+                CreateCharacterPart(armPivot.transform, PrimitiveType.Capsule, "Survivor arm", new Vector3(0f, -0.29f, 0f), new Vector3(0.22f, 0.62f, 0.22f), jacket);
+
+                GameObject legPivot = new GameObject(left ? "Animated Left Leg" : "Animated Right Leg");
+                legPivot.transform.SetParent(root, false);
+                legPivot.transform.localPosition = new Vector3(side * 0.19f, -0.25f, 0f);
+                CreateCharacterPart(legPivot.transform, PrimitiveType.Capsule, "Survivor leg", new Vector3(0f, -0.31f, 0f), new Vector3(0.25f, 0.66f, 0.27f), pants);
+                CreateCharacterPart(legPivot.transform, PrimitiveType.Cube, "Survivor boot", new Vector3(0f, -0.62f, 0.08f), new Vector3(0.29f, 0.16f, 0.42f), pack);
             }
         }
 
