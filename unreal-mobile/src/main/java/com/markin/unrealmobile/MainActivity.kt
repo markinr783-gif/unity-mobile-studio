@@ -1053,8 +1053,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 5 -> "ПРОЛОГ — ВЫХОД ИЗ БАНКА\\n\\nМайкл свободен. Команда покидает банк, впереди ждёт машина для побега.\\n\\nЗАДАНИЕ: доберись до машины и нажми DRIVE."
                 6 -> "ПРОЛОГ — ПОЛИЦЕЙСКАЯ ПОГОНЯ\\n\\nМайкл ведёт машину через заснеженный Людендорф. Патрули преследуют команду.\\n\\nЗАДАНИЕ: оторвись от полиции и сбрось уровень розыска."
                 7 -> "ПРОЛОГ — ЖЕЛЕЗНОДОРОЖНЫЙ ПЕРЕЕЗД\\n\\nВпереди переезд. Машину ждёт столкновение с поездом.\\n\\nЗАДАНИЕ: доедь до переезда."
-                8 -> "ПРОЛОГ — ПОСЛЕДНЯЯ ПЕРЕСТРЕЛКА\\n\\nПосле аварии управление снова у Тревора. Майкл ранен, Брэд рядом, полиция перекрывает путь.\\n\\nЗАДАНИЕ: устрани двух полицейских кнопкой FIRE и подойди к Майклу."
-                else -> "ПРОЛОГ — ЗАСАДА ФИБ\\n\\nНа месте встречи появляется агент ФИБ Дэйв Нортон. Брэд погибает, Майкл получает ранение, а Тревор вынужден спасаться. Для всех Майкл будет считаться погибшим.\\n\\nЗАДАНИЕ: подойди к Брэду и нажми TALK."
+                8 -> "ПРОЛОГ — ПЕРЕСТРЕЛКА ЗА ТРЕВОРА\\n\\nПосле аварии управление у Тревора. Он отбивается от полицейских и пытается добраться до Майкла и Брэда.\\n\\nЗАДАНИЕ: перестреляй полицейских кнопкой FIRE, затем подойди к Брэду."
+                else -> "ПРОЛОГ — ЗАСАДА ФИБ\\n\\nДэйв Нортон стреляет в Брэда настоящей пулей — Брэд погибает. В Майкла попадает красящий заряд: он падает и притворяется мёртвым. Тревор не знает правды и убегает.\n\nЗАДАНИЕ: подойди к телу Брэда, чтобы завершить пролог."
             }
         }
         return when (missionStage) {
@@ -1080,8 +1080,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 5 -> "PROLOGUE: GETAWAY CAR"
                 6 -> "PROLOGUE: LOSE THE POLICE"
                 7 -> "PROLOGUE: REACH THE RAIL CROSSING"
-                8 -> "PROLOGUE: RESCUE MICHAEL"
-                else -> "PROLOGUE: FINAL AMBUSH"
+                8 -> "PROLOGUE: TREVOR VS POLICE"
+                else -> "PROLOGUE: FIB AMBUSH — BRAD DOWN, MICHAEL FAKES DEATH"
             } else when (missionStage) {
                 0 -> "FRANKLIN & LAMAR: TALK TO LAMAR"
                 1 -> "FRANKLIN & LAMAR: GET THE CAR"
@@ -1223,28 +1223,52 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 8 -> {
-                    val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
-                    if (!actors.any { it.kind == 3 } && michael != null &&
-                        distance(playerX, playerZ, michael.x, michael.z) < 2.6f) {
+                    val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+                    if (!actors.any { it.kind == 3 } && brad != null &&
+                        distance(playerX, playerZ, brad.x, brad.z) < 3.0f) {
+                        val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
+                        val bradX = brad.x
+                        val bradZ = brad.z
+                        val michaelX = michael?.x ?: -1.45f
+                        val michaelZ = michael?.z ?: -11.2f
+
+                        // Scripted ambush: Brad takes a fatal live round; Michael is hit with paint.
+                        actors.removeAll { it.kind == 27 && (it.style == 9 || it.style == 6) }
+                        actors.add(WorldActor(29, bradX, bradZ, style = 9))
+                        actors.add(WorldActor(29, michaelX, michaelZ, style = 6))
+                        val paintMark = mergeCityMeshes(
+                            bankSphere(0f, -0.34f, 0.36f, 0.14f, 0.10f, 0.055f),
+                            bankSphere(-0.09f, -0.31f, 0.34f, 0.075f, 0.055f, 0.045f),
+                            bankSphere(0.10f, -0.38f, 0.34f, 0.07f, 0.06f, 0.045f)
+                        )
+                        actors.add(WorldActor(28, michaelX, michaelZ, paintMark))
+                        val daveX = 1.35f
+                        val daveZ = -13.1f
+                        actors.add(WorldActor(27, daveX, daveZ, style = 5)) // Dave Norton
+                        val pistol = mergeCityMeshes(
+                            bankBox(0f, 0.26f, 0.18f, 0.075f, 0.075f, 0.30f),
+                            bankBox(0f, 0.18f, 0.34f, 0.065f, 0.12f, 0.09f)
+                        )
+                        actors.add(WorldActor(30, daveX, daveZ, pistol))
                         prologueStage = 9
-                        return "TREVOR: \"Майкл, держись! Брэд, к выходу!\" / MICHAEL: \"Уходи, Тревор!\""
+                        return "ЗАСАДА ДЭЙВА НОРТОНА!\n\nВЫСТРЕЛ — БРЭД ПОЛУЧАЕТ НАСТОЯЩУЮ ПУЛЮ И ПОГИБАЕТ.\n\nМАЙКЛ ПАДАЕТ ПОСЛЕ ПОПАДАНИЯ КРАСЯЩЕГО ЗАРЯДА. ОН ЖИВ, НО ТРЕВОР ДУМАЕТ, ЧТО МАЙКЛА УБИЛИ.\n\nТРЕВОР: \"БРЭД! МАЙКЛ! НЕТ!\""
                     }
                 }
                 9 -> {
-                    val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
-                    if (brad != null && distance(playerX, playerZ, brad.x, brad.z) < 2.7f) {
+                    val bradBody = actors.firstOrNull { it.kind == 29 && it.style == 9 }
+                    if (bradBody != null && distance(playerX, playerZ, bradBody.x, bradBody.z) < 2.7f) {
                         val reward = cash + 500
                         buildCityKit(false)
                         cash = reward
                         prologueComplete = true
-                        prologueStage = 9
+                        prologueStage = 10
                         missionStage = 0
                         selectedHero = 1
                         score = 0
                         coinTarget = 8
                         wantedLevel = 0
                         playing = true
-                        return "ЗАСАДА ФИБ: БРЭД ПОГИБАЕТ, МАЙКЛ ПОЛУЧАЕТ РАНЕНИЕ, ТРЕВОР СКРЫВАЕТСЯ.\n\nНЕСКОЛЬКО ЛЕТ СПУСТЯ — ЛОС-САНТОС.\n\nФРАНКЛИН И ЛАМАР"
+                        return "ТРЕВОР УХОДИТ, СЧИТАЯ МАЙКЛА ПОГИБШИМ.\n\nНЕСКОЛЬКО ЛЕТ СПУСТЯ — ЛОС-САНТОС.\n\nФРАНКЛИН И ЛАМАР"
                     }
                 }
             }
@@ -1254,7 +1278,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 2 -> "ПОДОЙДИ К ДВЕРИ ХРАНИЛИЩА"
                 4 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ОХРАННИКА КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
                 8 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ПОЛИЦЕЙСКИХ КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
-                9 -> "ПОДОЙДИ К БРЭДУ НА МЕСТЕ ВСТРЕЧИ"
+                8 -> if (actors.any { it.kind == 3 }) "ПЕРЕСТРЕЛКА: УСТРАНИ ПОЛИЦЕЙСКИХ ЗА ТРЕВОРА" else "ПОДОЙДИ К БРЭДУ"
+                9 -> "ПОСМОТРИ НА БРЭДА — ОН ПОГИБ"
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
@@ -1351,9 +1376,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("sprinting", sprinting)
             .put("bright", bright)
             .put("missionStage", missionStage)
-            .put("prologueStage", prologueStage)
+            .put("prologueStage", prologueStage.coerceIn(0, 10))
             .put("prologueComplete", prologueComplete)
-            .put("storyVersion", 2)
+            .put("storyVersion", 3)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("playing", playing)
@@ -1377,7 +1402,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 27),
+                    item.optInt("kind", 1).coerceIn(1, 30),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
@@ -1401,7 +1426,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 9)
             selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
-            if (cityWorld && root.optInt("storyVersion", 0) < 2) {
+            if (cityWorld && root.optInt("storyVersion", 0) < 3) {
                 val oldCash = cash
                 val oldHealth = health
                 val oldMedkits = medkitInventory
@@ -1636,10 +1661,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     val showBrad = actor.style != 9 || !prologueComplete || missionStage >= 3
                     if (showBrad) {
                         val phase = (frameNowNanos / 260_000_000.0 + actor.x * 1.3 + actor.z).toFloat()
-                        drawHumanoid(actor.x, actor.z, actor.style.coerceIn(6, 10), phase, false)
+                        drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 10), phase, false)
                     }
                 }
-                in 4..26 -> {
+                29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
+                in 4..30 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
@@ -1664,6 +1690,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         23 -> floatArrayOf(0.75f, 0.68f, 0.52f, 1f)
                         25 -> floatArrayOf(0.16f, 0.88f, 0.40f, 1f)
                         26 -> floatArrayOf(0.95f, 0.64f, 0.12f, 1f)
+                        28 -> floatArrayOf(1.0f, 0.12f, 0.48f, 1f) // Paint splatter on Michael's jacket
+                        30 -> floatArrayOf(0.055f, 0.065f, 0.075f, 1f) // Dave's pistol
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
@@ -1715,6 +1743,22 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         drawCharacterPart(x, z, 0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
         drawCharacterPart(x, z, -0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
         drawCharacterPart(x, z, 0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
+    }
+
+    private fun drawDownedCharacter(x: Float, z: Float, style: Int) {
+        val outfit = if (style == 9) 9 else 6
+        val shirt = characterShirts[outfit]
+        val pants = characterPants[outfit % characterPants.size]
+        val skin = characterSkins[outfit]
+        val hair = characterHair[if (outfit == 9) 1 else 0]
+        // A low horizontal silhouette shows that the character has fallen.
+        drawCharacterPart(x, z, 0f, -0.52f, 0f, 0.30f, 0.12f, 0.52f, shirt)
+        drawCharacterPart(x, z, 0f, -0.48f, 0.54f, 0.17f, 0.13f, 0.17f, skin, round = true)
+        drawCharacterPart(x, z, 0f, -0.39f, 0.54f, 0.18f, 0.045f, 0.17f, hair)
+        drawCharacterPart(x, z, -0.13f, -0.53f, -0.54f, 0.12f, 0.10f, 0.34f, pants)
+        drawCharacterPart(x, z, 0.13f, -0.53f, -0.54f, 0.12f, 0.10f, 0.34f, pants)
+        drawCharacterPart(x, z, -0.39f, -0.51f, 0.02f, 0.30f, 0.09f, 0.12f, shirt)
+        drawCharacterPart(x, z, 0.39f, -0.51f, 0.02f, 0.30f, 0.09f, 0.12f, shirt)
     }
 
     private fun drawCharacterPart(
