@@ -437,15 +437,17 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         }
         val item = objects.getOrNull(selected) ?: return -1
         val vertices = meshVertices(item)
-        Matrix.setIdentityM(model, 0)
-        Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
-        Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
-        Matrix.translateM(model, 0, item.x, item.y, item.z)
-        Matrix.rotateM(model, 0, item.rotX, 1f, 0f, 0f)
-        Matrix.rotateM(model, 0, item.rotY, 0f, 1f, 0f)
-        Matrix.rotateM(model, 0, item.rotZ, 0f, 0f, 1f)
-        Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
-        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
+        val pickModel = FloatArray(16)
+        val pickMvp = FloatArray(16)
+        Matrix.setIdentityM(pickModel, 0)
+        Matrix.rotateM(pickModel, 0, angleX, 1f, 0f, 0f)
+        Matrix.rotateM(pickModel, 0, angleY, 0f, 1f, 0f)
+        Matrix.translateM(pickModel, 0, item.x, item.y, item.z)
+        Matrix.rotateM(pickModel, 0, item.rotX, 1f, 0f, 0f)
+        Matrix.rotateM(pickModel, 0, item.rotY, 0f, 1f, 0f)
+        Matrix.rotateM(pickModel, 0, item.rotZ, 0f, 0f, 1f)
+        Matrix.scaleM(pickModel, 0, item.scale, item.scale, item.scale)
+        Matrix.multiplyMM(pickMvp, 0, vp, 0, pickModel, 0)
         val point = FloatArray(4)
         val projected = FloatArray(4)
         var bestIndex = -1
@@ -455,7 +457,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             point[1] = vertices[index * 3 + 1]
             point[2] = vertices[index * 3 + 2]
             point[3] = 1f
-            Matrix.multiplyMV(projected, 0, mvp, 0, point, 0)
+            Matrix.multiplyMV(projected, 0, pickMvp, 0, point, 0)
             if (projected[3] <= 0.001f) continue
             val nx = projected[0] / projected[3]
             val ny = projected[1] / projected[3]
