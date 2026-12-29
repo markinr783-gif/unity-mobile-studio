@@ -418,9 +418,24 @@ namespace LastDays
 
         private void Update()
         {
-            // Poll the owning finger as a fallback for Android devices that stop
-            // sending UI drag callbacks after a focus or multi-touch transition.
-            if (activePointerId == int.MinValue || background == null) return;
+            if (background == null || knob == null) return;
+
+            // Do not depend on EventSystem.OnPointerDown: acquire a finger directly
+            // when it begins inside the joystick, then keep polling that same finger.
+            if (activePointerId == int.MinValue)
+            {
+                for (int i = 0; i < Input.touchCount; i++)
+                {
+                    Touch touch = Input.GetTouch(i);
+                    if (touch.phase != TouchPhase.Began) continue;
+                    if (!RectTransformUtility.RectangleContainsScreenPoint(background, touch.position, null)) continue;
+                    activePointerId = touch.fingerId;
+                    ApplyScreenPosition(touch.position, null);
+                    return;
+                }
+                return;
+            }
+
             for (int i = 0; i < Input.touchCount; i++)
             {
                 Touch touch = Input.GetTouch(i);
@@ -433,6 +448,10 @@ namespace LastDays
                 ApplyScreenPosition(touch.position, null);
                 return;
             }
+
+            // The finger disappeared without an Ended callback (for example after
+            // an app focus change). Release the stick rather than leaving movement stuck.
+            ResetPointer();
         }
 
         private void ApplyScreenPosition(Vector2 screenPosition, Camera eventCamera)
