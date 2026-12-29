@@ -304,6 +304,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         floatArrayOf(0.12f, 0.085f, 0.06f, 1f),
         floatArrayOf(0.28f, 0.16f, 0.08f, 1f)
     )
+    private val characterEyes = floatArrayOf(0.055f, 0.045f, 0.04f, 1f)
+    private val characterMouth = floatArrayOf(0.34f, 0.12f, 0.11f, 1f)
     private val characterShoes = floatArrayOf(0.055f, 0.06f, 0.07f, 1f)
     private val carPaintColors = arrayOf(
         floatArrayOf(0.86f, 0.18f, 0.13f, 1f),
@@ -1282,9 +1284,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val shirt = characterShirts[paletteIndex]
         val pants = characterPants[paletteIndex % characterPants.size]
         val hair = characterHair[paletteIndex % characterHair.size]
+        val sweptHair = paletteIndex == 1 || paletteIndex == 3 || paletteIndex == 5
         drawCharacterPart(x, z, 0f, -0.14f, 0f, 0.34f, 0.46f, 0.23f, shirt)
         drawCharacterPart(x, z, 0f, 0.30f, 0f, 0.22f, 0.24f, 0.22f, characterSkin, round = true)
-        drawCharacterPart(x, z, 0f, 0.47f, -0.015f, 0.23f, 0.10f, 0.23f, hair)
+        drawCharacterPart(x, z, if (sweptHair) -0.035f else 0f, 0.47f, -0.015f,
+            if (sweptHair) 0.25f else 0.23f, if (sweptHair) 0.085f else 0.10f, 0.23f, hair)
+        // Small front-facing eyes and a mouth make characters readable at street distance.
+        drawCharacterPart(x, z, -0.075f, 0.325f, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
+        drawCharacterPart(x, z, 0.075f, 0.325f, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
+        drawCharacterPart(x, z, 0f, 0.245f, 0.205f, 0.055f, 0.018f, 0.014f, characterMouth)
         drawCharacterPart(x, z, -0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, walk)
         drawCharacterPart(x, z, 0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
         drawCharacterPart(x, z, -0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
