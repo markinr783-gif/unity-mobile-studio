@@ -519,7 +519,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         cash = 300
         magazineAmmo = 12
         reserveAmmo = 60
+        lastWeaponFireNanos = 0L
+        lastShotNanos = 0L
+        lastPlayerMoveNanos = 0L
+        lastProloguePoliceShotNanos = 0L
         wantedEscapeStartNanos = 0L
+        covering = false
         synchronized(meshBuffers) { meshBuffers.clear() }
         driving = false
         drivingVehicle = null
