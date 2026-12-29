@@ -113,6 +113,13 @@ namespace LastDays
             if (other.GetComponent<PlayerController>())
                 GameBootstrap.Instance?.ReachRadioStation();
         }
+
+        private void OnTriggerStay(Collider other)
+        {
+            GameBootstrap game = GameBootstrap.Instance;
+            if (other.GetComponent<PlayerController>() != null && game != null && game.RadioUnlocked)
+                game.ReachRadioStation();
+        }
     }
 
     public sealed class SchoolCampTrigger : MonoBehaviour
@@ -121,6 +128,13 @@ namespace LastDays
         {
             if (other.GetComponent<PlayerController>())
                 GameBootstrap.Instance?.ReachSchoolCamp();
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            GameBootstrap game = GameBootstrap.Instance;
+            if (other.GetComponent<PlayerController>() != null && game != null && game.SchoolCampUnlocked)
+                game.ReachSchoolCamp();
         }
     }
 }
