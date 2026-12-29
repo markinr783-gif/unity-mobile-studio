@@ -1217,9 +1217,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
         }
 
-        // North Yankton firefight: officers reposition around Trevor and return fire.
-        // This runs independently from the city wanted-level patrol system.
-        if (!prologueComplete && prologueStage == 8) {
+        // North Yankton firefights: officers reposition and return fire in both
+        // the roadside shootout and the later bank-yard escape.
+        if (!prologueComplete && prologueStage in listOf(8, 14)) {
             val officers = actors.filter { it.kind == 3 }
             officers.forEachIndexed { index, officer ->
                 val dx = playerX - officer.x
@@ -1247,13 +1247,22 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 val damage = if (covering) 2 else if (closestOfficer < 3.6f) 10 else 7
                 health = (health - damage).coerceAtLeast(0)
                 if (health == 0) {
-                    // A checkpoint keeps the short prologue firefight playable on mobile.
+                    // Stage-specific checkpoints keep both firefights playable on mobile.
                     health = 65
-                    playerX = 0f
-                    playerZ = -10.3f
-                    officers.forEachIndexed { index, officer ->
-                        officer.x = if (index % 2 == 0) -1.8f else 1.8f
-                        officer.z = -8.0f
+                    if (prologueStage == 14) {
+                        playerX = 0f
+                        playerZ = 4.2f
+                        officers.forEachIndexed { index, officer ->
+                            officer.x = when (index) { 0 -> -2.0f; 1 -> 0f; else -> 2.0f }
+                            officer.z = if (index == 1) 7.8f else 7.1f
+                        }
+                    } else {
+                        playerX = 0f
+                        playerZ = -10.3f
+                        officers.forEachIndexed { index, officer ->
+                            officer.x = if (index % 2 == 0) -1.8f else 1.8f
+                            officer.z = -8.0f
+                        }
                     }
                 }
             } else if (officers.isEmpty()) {
