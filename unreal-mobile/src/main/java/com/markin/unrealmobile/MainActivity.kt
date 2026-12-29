@@ -948,6 +948,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val laneMarks = ArrayList<FloatArray>()
         for (z in -6..6 step 2) laneMarks.add(bankBox(0f, -0.525f, z.toFloat(), 0.055f, 0.012f, 0.62f))
         for (x in -6..6 step 2) laneMarks.add(bankBox(x.toFloat(), -0.525f, 0f, 0.62f, 0.012f, 0.055f))
+        // Zebra crossings at the four approaches make the downtown intersection
+        // easier to read while moving on the small mobile screen.
+        for (crossingZ in listOf(-2.35f, 2.35f)) {
+            for (stripeX in -2..2) {
+                laneMarks.add(bankBox(stripeX * 0.34f, -0.515f, crossingZ, 0.13f, 0.012f, 0.58f))
+            }
+        }
+        for (crossingX in listOf(-2.35f, 2.35f)) {
+            for (stripeZ in -2..2) {
+                laneMarks.add(bankBox(crossingX, -0.515f, stripeZ * 0.34f, 0.58f, 0.012f, 0.13f))
+            }
+        }
         bankPart(14,
             bankBox(-8.8f, -0.575f, 0f, 2.35f, 0.035f, 34f),
             bankBox(8.8f, -0.575f, 0f, 2.35f, 0.035f, 34f),
