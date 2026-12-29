@@ -8,6 +8,7 @@ namespace LastDays
         public PlayerController Player { get; private set; }
         public SurvivalStats PlayerStats { get; private set; }
         public bool IsGameOver { get; private set; }
+        public bool IsFreeRoam { get; private set; }
         public int Kills => kills;
         public bool RadioUnlocked => hasFood && hasWater && !radioReached;
         public Vector3 RadioStationPosition { get; private set; }
@@ -367,6 +368,13 @@ namespace LastDays
             material.color = color;
             materialCache.Add(color, material);
             return material;
+        }
+
+        public void EnableFreeRoam()
+        {
+            IsFreeRoam = true;
+            CurrentObjective = "СВОБОДНЫЙ РЕЖИМ • Исследуй Ривертон, собирай припасы и выживай.";
+            hud?.SetMessage("Связь с лагерем потеряна. Теперь ты сам себе хозяин.");
         }
 
         public void Collect(PickupType type)
