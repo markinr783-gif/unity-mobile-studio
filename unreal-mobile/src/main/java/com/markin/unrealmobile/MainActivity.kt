@@ -144,7 +144,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         Matrix.setIdentityM(model,0)
         Matrix.rotateM(model,0,angleX,1f,0f,0f)
         Matrix.rotateM(model,0,angleY,0f,1f,0f)
-        if (showGrid) draw(grid, GLES20.GL_LINES, 84, floatArrayOf(0.20f,0.25f,0.32f,1f), model)
+        if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, floatArrayOf(0.20f,0.25f,0.32f,1f), model)
         val palette=arrayOf(floatArrayOf(0.15f,0.55f,0.88f,1f),floatArrayOf(0.95f,0.48f,0.16f,1f),floatArrayOf(0.25f,0.72f,0.42f,1f),floatArrayOf(0.65f,0.42f,0.88f,1f))
         for (i in 0 until actorCount) {
             val item=FloatArray(16)
