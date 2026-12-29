@@ -91,6 +91,7 @@ class MainActivity : Activity() {
         tool("Add Cube") { renderer.addObject(0); refresh("CUBE ADDED") }
         tool("Add Sphere") { renderer.addObject(1); refresh("SPHERE ADDED") }
         tool("Add Cylinder") { renderer.addObject(2); refresh("CYLINDER ADDED") }
+        tool("Add Plane") { renderer.addObject(3); refresh("PLANE ADDED") }
         tool("Select") { renderer.selectNext(); refresh("SELECTED") }
         tool("Move") { showTransformDialog(false) }
         tool("Scale") { showTransformDialog(true) }
@@ -287,6 +288,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private lateinit var cube: FloatBuffer
     private lateinit var sphere: FloatBuffer
     private lateinit var cylinder: FloatBuffer
+    private lateinit var plane: FloatBuffer
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val vp = FloatArray(16)
@@ -442,7 +444,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
                 objects.add(SceneObject(
-                    item.optInt("type", 0).coerceIn(0, 2),
+                    item.optInt("type", 0).coerceIn(0, 3),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("y", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
@@ -471,6 +473,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             val mesh = when (item.type) {
                 1 -> sphereVertices(12, 18)
                 2 -> cylinderVertices(18)
+                3 -> planeVertices()
                 else -> cubeVertices()
             }
             var i = 0
@@ -520,6 +523,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 "add_cube" -> addObject(0)
                 "add_sphere" -> addObject(1)
                 "add_cylinder" -> addObject(2)
+                "add_plane" -> addObject(3)
                 "build_bank_props" -> buildBankProps()
                 "duplicate" -> duplicateSelected()
                 "delete" -> deleteSelected()
@@ -568,6 +572,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         cube = buffer(cubeVertices())
         sphere = buffer(sphereVertices(18, 24))
         cylinder = buffer(cylinderVertices(24))
+        plane = buffer(planeVertices())
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -603,6 +608,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             val mesh = when (item.type) {
                 1 -> sphere
                 2 -> cylinder
+                3 -> plane
                 else -> cube
             }
             mesh.position(0)
@@ -665,6 +671,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         ny = x * srz + y * crz
         return floatArrayOf(nx + item.x, ny + item.y, z + item.z)
     }
+
+    private fun planeVertices(): FloatArray = floatArrayOf(
+        -1.5f, 0f, -1.5f,  1.5f, 0f, -1.5f,  1.5f, 0f, 1.5f,
+        -1.5f, 0f, -1.5f,  1.5f, 0f, 1.5f,  -1.5f, 0f, 1.5f
+    )
 
     private fun cylinderVertices(slices: Int): FloatArray {
         val out = ArrayList<Float>(slices * 36)
