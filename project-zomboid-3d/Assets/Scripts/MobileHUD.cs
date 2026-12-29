@@ -57,6 +57,7 @@ namespace LastDays
         public static void SetMove(Vector2 value) { MoveInput = Vector2.ClampMagnitude(value, 1f); }
         public static void SetSprint(bool value) { SprintHeld = value; }
         public static void AddLook(Vector2 value) { lookDelta += value; }
+        public static void ResetLookInput() { lookDelta = Vector2.zero; }
 
         private static void ResetTouchInput()
         {
@@ -940,16 +941,24 @@ namespace LastDays
             if (eventData.pointerId == activePointerId)
                 activePointerId = int.MinValue;
         }
-        private void OnDisable() { activePointerId = int.MinValue; }
+        private void OnDisable()
+        {
+            activePointerId = int.MinValue;
+            MobileHUD.ResetLookInput();
+        }
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused) activePointerId = int.MinValue;
+            if (!paused) return;
+            activePointerId = int.MinValue;
+            MobileHUD.ResetLookInput();
         }
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (!hasFocus) activePointerId = int.MinValue;
+            if (hasFocus) return;
+            activePointerId = int.MinValue;
+            MobileHUD.ResetLookInput();
         }
     }
 }
