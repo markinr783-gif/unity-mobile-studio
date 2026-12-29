@@ -383,6 +383,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         selected = objects.lastIndex
         selectedVertex = -1
         selectedFace = -1
+        selectedEdgeA = -1
+        selectedEdgeB = -1
     }
 
     @Synchronized
@@ -418,6 +420,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         selected = objects.lastIndex
         selectedFace = -1
         selectedVertex = -1
+        selectedEdgeA = -1
+        selectedEdgeB = -1
     }
 
     @Synchronized
@@ -425,6 +429,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         if (objects.isNotEmpty()) selected = (selected + 1) % objects.size
         selectedVertex = -1
         selectedFace = -1
+        selectedEdgeA = -1
+        selectedEdgeB = -1
     }
 
     @Synchronized
