@@ -14,6 +14,8 @@ namespace LastDays
         private float pitch = 16f;
         private float verticalVelocity;
         private float attackCooldown;
+        private static readonly Collider[] attackHits = new Collider[16];
+        public bool IsSprinting { get; private set; }
 
         private void Awake()
         {
@@ -56,6 +58,7 @@ namespace LastDays
             Quaternion cameraYaw = Quaternion.Euler(0f, yaw, 0f);
             Vector3 direction = cameraYaw * new Vector3(input.x, 0f, input.y);
             bool wantsSprint = MobileHUD.SprintHeld && GameBootstrap.Instance.PlayerStats.CanSprint && input.sqrMagnitude > 0.05f;
+            IsSprinting = wantsSprint;
             float speed = wantsSprint ? runSpeed : walkSpeed;
 
             if (direction.sqrMagnitude > 0.01f)
@@ -88,16 +91,21 @@ namespace LastDays
             if (attackCooldown > 0f || GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
             attackCooldown = 0.55f;
             Vector3 origin = transform.position + Vector3.up * 0.95f + transform.forward * 0.85f;
-            Collider[] hits = Physics.OverlapSphere(origin, 1.35f);
+            int hitCount = Physics.OverlapSphereNonAlloc(origin, 1.35f, attackHits);
             ZombieAI nearest = null;
             float nearestDistance = float.MaxValue;
-            foreach (Collider hit in hits)
+            for (int i = 0; i < hitCount; i++)
             {
-                ZombieAI zombie = hit.GetComponentInParent<ZombieAI>();
+                Collider hit = attackHits[i];
+                ZombieAI zombie = hit != null ? hit.GetComponentInParent<ZombieAI>() : null;
                 if (zombie == null) continue;
-                float distance = (zombie.transform.position - transform.position).sqrMagnitude;
+                Vector3 toZombie = zombie.transform.position - transform.position;
+                toZombie.y = 0f;
+                float distance = toZombie.sqrMagnitude;
+                if (distance > 4.8f || Vector3.Dot(transform.forward, toZombie.normalized) < 0.15f) continue;
                 if (distance < nearestDistance) { nearestDistance = distance; nearest = zombie; }
             }
+            for (int i = 0; i < hitCount; i++) attackHits[i] = null;
             if (nearest != null) nearest.TakeDamage(35f);
         }
     }
