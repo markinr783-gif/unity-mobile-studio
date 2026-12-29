@@ -2101,6 +2101,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 floatArrayOf(1f, 0.82f, 0.32f, 1f), combine(itemMatrix))
         }
 
+        // Compact muzzle flash at the player's firing position, synchronized with the tracer.
+        if (frameNowNanos - lastShotNanos in 0L..95_000_000L) {
+            val flashAge = (frameNowNanos - lastShotNanos).toFloat() / 95_000_000f
+            val flashSize = 0.075f + (1f - flashAge) * 0.075f
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, lastShotStartX, 0.43f, lastShotStartZ)
+            Matrix.scaleM(itemMatrix, 0, flashSize, flashSize * 0.72f, flashSize)
+            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
+                floatArrayOf(1f, 0.88f, 0.42f, 1f), combine(itemMatrix))
+        }
+
         // Brief impact spark makes successful mobile weapon shots readable.
         if (frameNowNanos - lastShotNanos in 0L..260_000_000L) {
             val age = (frameNowNanos - lastShotNanos).toFloat() / 260_000_000f
