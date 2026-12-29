@@ -1025,7 +1025,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
                 missionStage = 6
                 cash += 800
-                return """BRAD: "That's enough to start something bigger." / CASH +$800""
+                return "BRAD: \"That's enough to start something bigger.\" / CASH +800"
             }
         }
         return "NO STORY CHARACTER CLOSE ENOUGH"
