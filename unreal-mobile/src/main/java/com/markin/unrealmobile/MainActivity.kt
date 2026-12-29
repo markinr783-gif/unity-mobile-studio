@@ -338,6 +338,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var prologueStage = 0
     private var prologueComplete = false
     private var chargePlaced = false
+    private var trevorReturning = false
     @Volatile private var selectedHero = 0 // The campaign opens with Michael.
     private var lastPlayerMoveNanos = 0L
     private var cash = 300
@@ -433,6 +434,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         prologueStage = 0
         prologueComplete = false
         chargePlaced = false
+        trevorReturning = false
         selectedHero = 0
         cash = 300
         wantedEscapeStartNanos = 0L
@@ -644,6 +646,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         prologueStage = 0
         prologueComplete = false
         chargePlaced = false
+        trevorReturning = false
         selectedHero = 0
         cash = 300
 
@@ -904,20 +907,25 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         lastAiUpdateNanos = now
 
         // Trevor autonomously walks to the vault while the player remains Michael.
-        if (cityWorld && !prologueComplete && prologueStage == 1 && !chargePlaced) {
+        if (cityWorld && !prologueComplete && prologueStage == 1 && (!chargePlaced || trevorReturning)) {
             val trevor = actors.firstOrNull { it.kind == 27 && it.style == 7 }
             if (trevor != null) {
-                val dx = -trevor.x
-                val dz = -5.15f - trevor.z
+                val targetX = if (chargePlaced) -1.55f else 0f
+                val targetZ = if (chargePlaced) 0.75f else -5.15f
+                val dx = targetX - trevor.x
+                val dz = targetZ - trevor.z
                 val d = sqrt(dx * dx + dz * dz)
                 if (d > 0.30f) {
                     val step = minOf(d, dt * 1.15f)
                     trevor.x += dx / d * step
                     trevor.z += dz / d * step
-                } else {
+                } else if (!chargePlaced) {
                     chargePlaced = true
+                    trevorReturning = true
                     val charge = mergeCityMeshes(bankBox(0f, -0.42f, 0f, 0.18f, 0.10f, 0.12f), bankBox(0f, -0.30f, 0f, 0.08f, 0.06f, 0.08f))
                     actors.add(WorldActor(31, 0f, -5.15f, charge))
+                } else {
+                    trevorReturning = false
                 }
             }
         }
@@ -1295,6 +1303,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing || !cityWorld || prologueComplete) return "ТЕЛЕФОН ДОСТУПЕН ВО ВРЕМЯ ОГРАБЛЕНИЯ"
         if (prologueStage != 1) return "СЕЙЧАС НЕТ ПРИЧИНЫ ЗВОНИТЬ"
         if (!chargePlaced) return "ТРЕВОР ЕЩЁ НЕ УСТАНОВИЛ ЗАРЯД"
+        if (trevorReturning) return "ПОДОЖДИ, ТРЕВОР ВОЗВРАЩАЕТСЯ К КОМАНДЕ"
         chargePlaced = false
         prologueStage = 3
         score = 0
@@ -1482,6 +1491,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("missionStage", missionStage)
             .put("prologueStage", prologueStage.coerceIn(0, 10))
             .put("chargePlaced", chargePlaced)
+            .put("trevorReturning", trevorReturning)
             .put("prologueComplete", prologueComplete)
             .put("storyVersion", 4)
             .put("selectedHero", selectedHero)
@@ -1530,6 +1540,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             prologueComplete = root.optBoolean("prologueComplete", false)
             prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 10)
             chargePlaced = root.optBoolean("chargePlaced", false)
+            trevorReturning = root.optBoolean("trevorReturning", false)
             selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
             if (cityWorld && root.optInt("storyVersion", 0) < 4) {
