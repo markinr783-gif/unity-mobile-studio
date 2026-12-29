@@ -2197,7 +2197,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         } catch (_: Exception) {
             // A damaged campaign save must never strand the player in the level editor.
             // If its metadata still identifies a city save, restart the story safely.
-            val shouldRecoverCampaign = runCatching {
+            val shouldRecoverCampaign = data.length > 8_000_000 || runCatching {
                 JSONObject(data).optString("worldMode", "custom") == "city"
             }.getOrDefault(false)
             if (shouldRecoverCampaign) startCityGame() else resetLevelData()
