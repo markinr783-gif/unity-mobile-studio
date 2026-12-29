@@ -158,6 +158,15 @@ namespace LastDays
                 int sector = Mathf.RoundToInt(angle / 45f) % 8;
                 objective += $"\nЛАГЕРЬ  {toCamp.magnitude:0} м  {DirectionArrows[sector]}";
             }
+            else if (GameBootstrap.Instance.Player != null &&
+                GameBootstrap.Instance.TryGetCampObjectiveTarget(out Vector3 missionTarget, out string missionLabel))
+            {
+                Vector3 toTarget = missionTarget - GameBootstrap.Instance.Player.transform.position;
+                toTarget.y = 0f;
+                float angle = (Vector3.SignedAngle(GameBootstrap.Instance.Player.transform.forward, toTarget, Vector3.up) + 360f) % 360f;
+                int sector = Mathf.RoundToInt(angle / 45f) % 8;
+                objective += $"\n{missionLabel}  {toTarget.magnitude:0} м  {DirectionArrows[sector]}";
+            }
             objectiveText.text = objective;
             if (sprintLabel != null) sprintLabel.text = SprintHeld ? "WALK" : "RUN";
             if (foodLabel != null) foodLabel.text = $"ЕДА {s.FoodItems}";
