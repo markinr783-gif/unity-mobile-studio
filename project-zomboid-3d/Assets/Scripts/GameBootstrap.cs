@@ -671,6 +671,11 @@ namespace LastDays
             hud?.SetMessage("Связь с лагерем потеряна. Теперь ты сам себе хозяин.");
         }
 
+        public void SendSearchMessage(string value)
+        {
+            hud?.SetMessage(value);
+        }
+
         public void Collect(PickupType type)
         {
             switch (type)
