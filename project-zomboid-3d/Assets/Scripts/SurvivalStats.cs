@@ -14,6 +14,9 @@ namespace LastDays
         public int Medkits { get; private set; }
         public int AmmoBoxes { get; private set; }
 
+        [SerializeField] private float staminaRecoveryDelay = 0.8f;
+        private float staminaRecoveryAt;
+
         private void Update()
         {
             if (Health <= 0f) return;
@@ -27,9 +30,14 @@ namespace LastDays
             bool isActuallySprinting = GameBootstrap.Instance != null &&
                 GameBootstrap.Instance.Player != null && GameBootstrap.Instance.Player.IsSprinting;
             if (isActuallySprinting && Stamina > 0f)
+            {
                 Stamina = Mathf.Max(0f, Stamina - 18f * Time.deltaTime);
-            else
-                Stamina = Mathf.Min(100f, Stamina + 11f * Time.deltaTime);
+                staminaRecoveryAt = Time.time + staminaRecoveryDelay;
+            }
+            else if (Time.time >= staminaRecoveryAt)
+            {
+                Stamina = Mathf.Min(100f, Stamina + 14f * Time.deltaTime);
+            }
         }
 
         public void AddFoodItem() => FoodItems = Mathf.Min(99, FoodItems + 1);
