@@ -1005,11 +1005,32 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val fireNow = System.nanoTime()
         if (magazineAmmo <= 0) return "MAGAZINE EMPTY / PRESS RELOAD"
         if (lastWeaponFireNanos != 0L && fireNow - lastWeaponFireNanos < 380_000_000L) return "WEAPON COOLING DOWN"
+        // Prefer targets in the direction the player last moved. This gives the
+        // mobile controls a simple, predictable aiming cone instead of auto-hitting
+        // an enemy directly behind the player.
+        val aimLength = sqrt(lastPlayerDirectionX * lastPlayerDirectionX +
+            lastPlayerDirectionZ * lastPlayerDirectionZ)
+        val hasAimDirection = aimLength > 0.15f
         val target = actors.filter { it.kind == 3 }
-            .map { it to distance(playerX, playerZ, it.x, it.z) }
-            .filter { it.second < 5.2f }
+            .map { actor ->
+                val dx = actor.x - playerX
+                val dz = actor.z - playerZ
+                val range = sqrt(dx * dx + dz * dz)
+                val alignment = if (range > 0.001f && hasAimDirection) {
+                    (dx * lastPlayerDirectionX + dz * lastPlayerDirectionZ) / (range * aimLength)
+                } else 1f
+                Triple(actor, range, alignment)
+            }
+            .filter { it.second < 5.2f && (!hasAimDirection || it.third >= 0.25f) }
             .minByOrNull { it.second }?.first
-        if (target == null) return if (!prologueComplete && prologueStage in listOf(8, 14)) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
+        if (target == null) {
+            val nearbyEnemy = actors.any { it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 5.2f }
+            return when {
+                nearbyEnemy -> "ПОВЕРНИСЬ К ПРОТИВНИКУ"
+                !prologueComplete && prologueStage in listOf(8, 14) -> "NO POLICE IN RANGE"
+                else -> "NO TARGET IN RANGE"
+            }
+        }
         magazineAmmo--
         lastWeaponFireNanos = fireNow
         lastShotStartX = playerX
