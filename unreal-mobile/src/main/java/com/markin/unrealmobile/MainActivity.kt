@@ -2194,8 +2194,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             drivingVehicle = null
             playing = root.optBoolean("playing", false) && cityWorld
         } catch (_: Exception) {
-            // Fall back to a clean editor scene if the save cannot be safely restored.
-            resetLevelData()
+            // A damaged campaign save must never strand the player in the level editor.
+            // If its metadata still identifies a city save, restart the story safely.
+            val shouldRecoverCampaign = runCatching {
+                JSONObject(data).optString("worldMode", "custom") == "city"
+            }.getOrDefault(false)
+            if (shouldRecoverCampaign) startCityGame() else resetLevelData()
         }
     }
 
