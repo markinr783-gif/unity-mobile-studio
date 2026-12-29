@@ -647,8 +647,8 @@ namespace LastDays
             CreateSearchableContainer("Ящик с припасами", new Vector3(24f, 0.55f, -20f), PickupType.Food, new Color(0.48f, 0.34f, 0.19f));
             CreateSearchableContainer("Брошенный рюкзак", new Vector3(-29f, 0.55f, 17f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
             // Supplies inside the first walk-in house reward exploring indoors.
-            CreateSearchableContainer("Кухонный шкаф", new Vector3(-16.3f, 0.55f, -20.6f), PickupType.Food, new Color(0.42f, 0.31f, 0.20f));
-            CreateSearchableContainer("Домашняя аптечка", new Vector3(-21.8f, 0.55f, -16.3f), PickupType.Medkit, new Color(0.58f, 0.63f, 0.54f));
+            CreateSearchableContainer("Кухонный шкаф", new Vector3(-16.3f, 0.55f, -19.2f), PickupType.Food, new Color(0.42f, 0.31f, 0.20f));
+            CreateSearchableContainer("Домашняя аптечка", new Vector3(-22.5f, 0.55f, -18f), PickupType.Medkit, new Color(0.58f, 0.63f, 0.54f));
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
