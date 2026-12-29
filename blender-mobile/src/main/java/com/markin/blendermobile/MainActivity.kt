@@ -366,6 +366,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private lateinit var sphere: FloatBuffer
     private lateinit var cylinder: FloatBuffer
     private lateinit var plane: FloatBuffer
+    private lateinit var faceHighlightBuffer: FloatBuffer
+    private lateinit var edgeHighlightBuffer: FloatBuffer
+    // Cache custom mesh buffers by scene index and source-array identity.
+    // Mesh edits replace the FloatArray, which naturally invalidates one entry.
+    private val customMeshBuffers = HashMap<Int, Pair<FloatArray, FloatBuffer>>()
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val vp = FloatArray(16)
@@ -949,6 +954,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         sphere = buffer(sphereVertices(18, 24))
         cylinder = buffer(cylinderVertices(24))
         plane = buffer(planeVertices())
+        faceHighlightBuffer = buffer(FloatArray(9))
+        edgeHighlightBuffer = buffer(FloatArray(6))
+        customMeshBuffers.clear()
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -964,6 +972,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
         val snapshot = synchronized(this) { objects.map { it.copy() } }
+        val activeCustomIndices = snapshot.mapIndexedNotNull { index, item ->
+            if (item.mesh != null) index else null
+        }.toSet()
+        customMeshBuffers.keys.retainAll(activeCustomIndices)
         snapshot.forEachIndexed { index, item ->
             Matrix.setIdentityM(model, 0)
             Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
@@ -983,7 +995,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             )
             val drawColor = if (index == selected) floatArrayOf(1f, 0.82f, 0.28f, 1f) else palette[item.material]
             GLES20.glUniform4fv(colorHandle, 1, drawColor, 0)
-            val mesh = if (item.mesh != null) buffer(item.mesh!!) else when (item.type) {
+            val mesh = item.mesh?.let { source ->
+                val cached = customMeshBuffers[index]
+                if (cached != null && cached.first === source) cached.second
+                else buffer(source).also { customMeshBuffers[index] = Pair(source, it) }
+            } ?: when (item.type) {
                 1 -> sphere
                 2 -> cylinder
                 3 -> plane
@@ -1002,26 +1018,33 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 }
                 val start = selectedFace * 9
                 if (start + 8 < source.size) {
-                    val faceBuffer = buffer(source.copyOfRange(start, start + 9))
+                    faceHighlightBuffer.clear()
+                    faceHighlightBuffer.put(source, start, 9)
+                    faceHighlightBuffer.position(0)
                     GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL)
                     GLES20.glPolygonOffset(-1f, -1f)
                     GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(1f, 0.72f, 0.08f, 1f), 0)
-                    GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, faceBuffer)
+                    GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, faceHighlightBuffer)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
                     GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
                 }
             }
             if (index == selected && selectedEdgeA >= 0 && selectedEdgeB >= 0 && selectedEdgeA * 3 + 2 < mesh.capacity() && selectedEdgeB * 3 + 2 < mesh.capacity()) {
-                val edgeVertices = buffer(floatArrayOf(
-                    mesh.get(selectedEdgeA * 3), mesh.get(selectedEdgeA * 3 + 1), mesh.get(selectedEdgeA * 3 + 2),
-                    mesh.get(selectedEdgeB * 3), mesh.get(selectedEdgeB * 3 + 1), mesh.get(selectedEdgeB * 3 + 2)
-                ))
+                edgeHighlightBuffer.clear()
+                edgeHighlightBuffer.put(mesh.get(selectedEdgeA * 3))
+                edgeHighlightBuffer.put(mesh.get(selectedEdgeA * 3 + 1))
+                edgeHighlightBuffer.put(mesh.get(selectedEdgeA * 3 + 2))
+                edgeHighlightBuffer.put(mesh.get(selectedEdgeB * 3))
+                edgeHighlightBuffer.put(mesh.get(selectedEdgeB * 3 + 1))
+                edgeHighlightBuffer.put(mesh.get(selectedEdgeB * 3 + 2))
+                edgeHighlightBuffer.position(0)
                 GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(0.08f, 0.95f, 1f, 1f), 0)
                 GLES20.glLineWidth(4f)
-                GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-                GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, edgeVertices)
+                // Keep the edge visible on its own surface, but occlude its hidden parts.
+                GLES20.glDepthFunc(GLES20.GL_LEQUAL)
+                GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, edgeHighlightBuffer)
                 GLES20.glDrawArrays(GLES20.GL_LINES, 0, 2)
-                GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+                GLES20.glDepthFunc(GLES20.GL_LESS)
             }
             if (index == selected && selectedVertex in 0 until mesh.capacity() / 3) {
                 GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(1f, 0.12f, 0.08f, 1f), 0)
