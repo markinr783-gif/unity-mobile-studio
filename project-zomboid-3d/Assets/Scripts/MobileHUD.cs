@@ -200,7 +200,8 @@ namespace LastDays
             if (runtimeUiFont != null) GUI.skin.font = runtimeUiFont;
             DrawMenuBackground();
 
-            if (characterEditorVisible && !showGameOver) DrawCharacterEditor();
+            // A new attempt after death must still be able to open the character editor.
+            if (characterEditorVisible) DrawCharacterEditor();
             else DrawMainMenu(showGameOver);
 
             GUI.color = previousColor;
