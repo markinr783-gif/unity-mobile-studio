@@ -1218,9 +1218,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 } else if (wantedLevel == 0 && prologueComplete && missionStage == 2) {
                     missionStage = 3
                     cash += 1500
-                    if (actors.none { it.kind == 27 && it.style == 9 }) {
-                        actors.add(WorldActor(27, 1.0f, -12.0f, style = 9))
-                    }
+                    // Brad died in North Yankton; never recreate him in Los Santos.
+                    actors.removeAll { it.kind == 27 && it.style == 9 }
                 }
                 val keepPolice = if (wantedLevel == 0) 0 else (1 + wantedLevel / 2).coerceAtMost(3)
                 actors.filter { it.kind == 22 }
@@ -1358,9 +1357,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             0 -> "МИССИЯ 1 — ФРАНКЛИН И ЛАМАР\n\nПрошло несколько лет. Лос-Сантос. Франклин впервые появляется вместе с Ламаром: они отправляются забрать автомобиль.\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
             1 -> "МИССИЯ 1 — ЗАБРАТЬ МАШИНУ\n\nЛамар нашёл нужную машину. Франклин должен сесть за руль и вывести её из квартала.\n\nЗАДАНИЕ: сядь в ближайшую машину."
             2 -> "МИССИЯ 1 — УЙТИ ОТ ПОЛИЦИИ\n\nСигнализация подняла шум, и патруль уже рядом. Выведи машину из района.\n\nЗАДАНИЕ: оторвись от полиции."
-            3 -> "ПОСЛЕ ПОГОНИ — БРЭД\n\nВ гараже Франклина ждёт Брэд — старый знакомый с информацией о машине.\n\nЗАДАНИЕ: найди Брэда у южного гаража и поговори с ним."
+            3 -> "ПОСЛЕ ПОГОНИ — ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nИзбавившись от полиции, Франклин должен вернуться к Ламару и обсудить странности с угнанной машиной.\n\nЗАДАНИЕ: найди Ламара и поговори с ним."
             4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nФранклин должен найти три копии файлов.\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
-            5 -> "ВОЗВРАЩЕНИЕ К БРЭДУ\n\nВсе носители собраны. Вернись к Брэду.\n\nЗАДАНИЕ: нажми TALK."
+            5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nВсе носители собраны. Вернись к Ламару, чтобы завершить дело.\n\nЗАДАНИЕ: нажми TALK."
             else -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин узнаёт, что обычный возврат автомобиля оказался частью опасной истории. ПРОДОЛЖЕНИЕ СЛЕДУЕТ."
         }
     }
@@ -1389,7 +1388,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 0 -> "FRANKLIN & LAMAR: TALK TO LAMAR"
                 1 -> "FRANKLIN & LAMAR: GET THE CAR"
                 2 -> "FRANKLIN & LAMAR: LOSE THE COPS"
-                3 -> "MEET BRAD AT THE GARAGE"
+                3 -> "RETURN TO LAMAR AFTER THE CHASE"
                 4 -> "FIND DATA DRIVES $score/$coinTarget"
                 5 -> "RETURN TO BRAD"
                 else -> "CHAPTER 1 COMPLETE"
@@ -1638,8 +1637,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
         }
         if (missionStage == 3 || missionStage == 5) {
-            val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
-            if (brad != null && distance(playerX, playerZ, brad.x, brad.z) < 2.25f) {
+            val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
+            if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.25f) {
                 if (missionStage == 3) {
                     missionStage = 4
                     score = 0
@@ -1648,11 +1647,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     actors.add(WorldActor(2, -12.2f, -6.0f))
                     actors.add(WorldActor(2, 12.2f, 6.0f))
                     actors.add(WorldActor(2, -6.0f, 12.2f))
-                    return "БРЭД: \"В машине оказалось кое-что важнее самой машины.\""
+                    return "ЛАМАР: \"Сначала разберёмся, что было в этой тачке. Проверь район — там могли остаться копии файлов.\""
                 }
                 missionStage = 6
                 cash += 800
-                return "БРЭД: \"Теперь у нас есть зацепка для следующего дела.\" / CASH +800"
+                return "ЛАМАР: \"Неплохо сработано. Теперь мы знаем, что это была не обычная тачка.\" / CASH +800"
             }
         }
         return "NO STORY CHARACTER CLOSE ENOUGH"
@@ -1798,9 +1797,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else if (cityWorld && actors.none { it.kind == 27 && it.style == 10 }) {
                 actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
             }
-            if (cityWorld && prologueComplete && missionStage in 3..5 &&
-                actors.none { it.kind == 27 && it.style == 9 }) {
-                actors.add(WorldActor(27, 1.0f, -12.0f, style = 9))
+            if (cityWorld && prologueComplete) {
+                // Remove Brad from older saves; he only appears in the North Yankton prologue.
+                actors.removeAll { it.kind == 27 && it.style == 9 }
+                if (missionStage in 3..5 && actors.none { it.kind == 27 && it.style == 10 }) {
+                    actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
+                }
             }
             wantedEscapeStartNanos = 0L
             driving = false
