@@ -1000,7 +1000,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 playerX = 0f
                 playerZ = -10.3f
                 actors.removeAll { it.kind == 22 || it.kind == 3 || (it.kind == 27 && it.style == 6) }
-                actors.removeAll { it.kind == 33 }
+                actors.removeAll { it.kind == 33 || it.kind == 34 || it.kind == 35 }
+                // Visible wreckage remains at the crash site while Trevor fights the police.
+                val wreck = mergeCityMeshes(
+                    bankBox(0f, -0.02f, 0f, 0.95f, 0.28f, 0.48f),
+                    bankBox(-0.55f, 0.16f, 0f, 0.38f, 0.20f, 0.43f),
+                    bankBox(0.52f, 0.08f, 0f, 0.40f, 0.14f, 0.46f),
+                    bankBox(-0.92f, -0.22f, -0.30f, 0.22f, 0.18f, 0.15f),
+                    bankBox(-0.92f, -0.22f, 0.30f, 0.22f, 0.18f, 0.15f),
+                    bankBox(0.72f, -0.22f, -0.30f, 0.22f, 0.18f, 0.15f),
+                    bankBox(0.72f, -0.22f, 0.30f, 0.22f, 0.18f, 0.15f)
+                )
+                actors.add(WorldActor(34, 0f, -10.35f, wreck, paint = 4))
+                val smoke = mergeCityMeshes(
+                    bankSphere(-0.25f, 0.42f, 0f, 0.20f, 0.25f, 0.20f),
+                    bankSphere(0.04f, 0.70f, 0.02f, 0.25f, 0.29f, 0.24f),
+                    bankSphere(0.30f, 0.96f, 0.03f, 0.18f, 0.22f, 0.18f)
+                )
+                actors.add(WorldActor(35, 0f, -10.35f, smoke))
                 actors.add(WorldActor(27, -1.45f, -11.2f, style = 6))
                 val bradAtRendezvous = actors.firstOrNull { it.kind == 27 && it.style == 9 }
                 if (bradAtRendezvous != null) {
@@ -1518,7 +1535,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 9 -> {
                     val bradBody = actors.firstOrNull { it.kind == 29 && it.style == 9 }
                     if (bradBody != null && distance(playerX, playerZ, bradBody.x, bradBody.z) < 2.7f) {
-                        actors.removeAll { it.kind == 3 || it.kind == 22 || it.kind == 29 }
+                        actors.removeAll { it.kind == 3 || it.kind == 22 || it.kind == 29 || it.kind == 34 || it.kind == 35 }
                         actors.add(WorldActor(27, 5.1f, -13.0f, style = 4))
                         prologueStage = 10
                         playerX = 3.35f
@@ -1667,7 +1684,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("chargePlaced", chargePlaced)
             .put("trevorReturning", trevorReturning)
             .put("prologueComplete", prologueComplete)
-            .put("storyVersion", 5)
+            .put("storyVersion", 6)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("playing", playing)
@@ -1691,7 +1708,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 33),
+                    item.optInt("kind", 1).coerceIn(1, 35),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
@@ -1822,7 +1839,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -1974,7 +1991,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
-                in 4..33 -> {
+                in 4..35 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
@@ -2004,6 +2021,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         31 -> floatArrayOf(0.18f, 0.18f, 0.20f, 1f) // planted charge
                         32 -> floatArrayOf(0.035f, 0.04f, 0.05f, 1f) // Michael's torn mask
                         33 -> floatArrayOf(0.32f, 0.36f, 0.42f, 1f) // North Yankton freight train
+                        34 -> carPaintColor(actor.paint) // wrecked getaway car
+                        35 -> floatArrayOf(0.24f, 0.26f, 0.29f, 0.72f) // crash smoke
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
