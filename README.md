@@ -22,6 +22,14 @@ The GitHub Actions workflow named **Build Blender and Unreal Android APKs** runs
 These are original Android prototypes built with Kotlin and OpenGL ES 2.0, not official ports of Blender or Unreal Engine. The OBJ pipeline currently transfers basic triangle geometry; advanced materials, textures, rigging, animation timelines, scripting graphs and production game packaging are not included yet.
 
 
+## Blender Mobile 0.2.0
+
+- Added a cylinder primitive alongside cube and sphere.
+- Added per-object XYZ rotation controls and persisted rotation values in scene JSON.
+- OBJ export now applies object rotation as well as scale and position.
+- Selected object is highlighted in the viewport.
+- AI Bridge accepts `add_cylinder`, `rotate_selected`, and `add` with `type: "cylinder"`.
+
 ## Direct Android share bridge
 
 The editors can now receive AI Bridge command JSON through Android's **Share** menu:
