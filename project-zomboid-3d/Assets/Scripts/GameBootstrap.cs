@@ -50,8 +50,7 @@ namespace LastDays
             if (PlayerStats.Health <= 0f)
             {
                 IsGameOver = true;
-                hud?.SetMessage("ТЫ ПОГИБ
-Ривертон тебя не отпустил...");
+                hud?.SetMessage("ТЫ ПОГИБ\nРивертон тебя не отпустил...");
                 CurrentObjective = "КОНЕЦ ИГРЫ • Перезапусти сцену, чтобы попробовать снова.";
             }
         }
@@ -188,11 +187,20 @@ namespace LastDays
             return item;
         }
 
+        private readonly System.Collections.Generic.Dictionary<Color, Material> materialCache =
+            new System.Collections.Generic.Dictionary<Color, Material>();
+
         private Material Mat(Color color)
         {
+            if (materialCache.TryGetValue(color, out Material cached))
+                return cached;
+
             Shader shader = Shader.Find("Standard");
+            if (shader == null)
+                shader = Shader.Find("Legacy Shaders/Diffuse");
             Material material = new Material(shader);
             material.color = color;
+            materialCache.Add(color, material);
             return material;
         }
 
