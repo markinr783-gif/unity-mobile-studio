@@ -1005,7 +1005,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             return if (actors.none { it.kind == 3 }) "ПУТЬ СВОБОДЕН / ИДИ К БРЭДУ" else "ПОЛИЦЕЙСКИЙ УСТРАНЁН"
         }
         if (!prologueComplete && prologueStage == 14) {
-            return if (actors.none { it.kind == 3 }) "ДВОР ОЧИЩЕН / НАЙДИ ВЫХОД К МАШИНЕ" else "ОФИЦЕР УСТРАНЁН / ОСТАЛОСЬ: " + actors.count { it.kind == 3 }
+            return if (actors.none { it.kind == 3 }) "ДВОР ОЧИЩЕН / НАЙДИ ВЫХОД К МАШИНЕ" else "ПОЛИЦЕЙСКИЙ УСТРАНЁН"
         }
         wantedLevel = (wantedLevel + 1).coerceAtMost(5)
         return "TARGET CLEARED  /  HEAT " + wantedLevel + "  /  AMMO " + magazineAmmo + "/12"
