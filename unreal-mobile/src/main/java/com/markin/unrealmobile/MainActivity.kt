@@ -978,20 +978,20 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun fireWeapon(): String {
         if (!playing) return "PRESS PLAY FIRST"
         val fireNow = System.nanoTime()
-        if (lastWeaponFireNanos != 0L && fireNow - lastWeaponFireNanos < 380_000_000L) return "RELOADING..."
+        if (magazineAmmo <= 0) return "MAGAZINE EMPTY / PRESS RELOAD"
+        if (lastWeaponFireNanos != 0L && fireNow - lastWeaponFireNanos < 380_000_000L) return "WEAPON COOLING DOWN"
         val target = actors.filter { it.kind == 3 }
             .map { it to distance(playerX, playerZ, it.x, it.z) }
             .filter { it.second < 5.2f }
             .minByOrNull { it.second }?.first
         if (target == null) return if (!prologueComplete && prologueStage == 8) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
-        if (magazineAmmo <= 0) return "MAGAZINE EMPTY / PRESS RELOAD"
         magazineAmmo--
         lastWeaponFireNanos = fireNow
         lastShotStartX = playerX
         lastShotStartZ = playerZ
         lastShotX = target.x
         lastShotZ = target.z
-        lastShotNanos = System.nanoTime()
+        lastShotNanos = fireNow
         actors.remove(target)
         if (!prologueComplete && prologueStage == 4) {
             return "ОХРАННИК УСТРАНЁН / ОСВОБОДИ МАЙКЛА"
@@ -1000,7 +1000,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             return if (actors.none { it.kind == 3 }) "ПУТЬ СВОБОДЕН / ИДИ К БРЭДУ" else "ПОЛИЦЕЙСКИЙ УСТРАНЁН"
         }
         wantedLevel = (wantedLevel + 1).coerceAtMost(5)
-        return "TARGET CLEARED  /  HEAT " + wantedLevel
+        return "TARGET CLEARED  /  HEAT " + wantedLevel + "  /  AMMO " + magazineAmmo + "/12"
     }
 
     @Synchronized
