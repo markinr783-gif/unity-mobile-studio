@@ -230,9 +230,9 @@ namespace LastDays
             GUIStyle buttonStyle = new GUIStyle(GUI.skin.button);
             buttonStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(25f * scale), 16, 28);
             buttonStyle.fontStyle = FontStyle.Bold;
-            if (GUI.Button(buttonRect, "СЮЖЕТ", buttonStyle)) StartGame(false);
+            if (GUI.Button(buttonRect, "СЮЖЕТ", buttonStyle)) { StartGame(false); GUI.color = previousColor; GUI.depth = previousDepth; return; }
             Rect freeRect = new Rect(panel.center.x - buttonWidth * 0.5f, panel.y + panelHeight * 0.81f, buttonWidth, buttonHeight * 0.75f);
-            if (GUI.Button(freeRect, "СВОБОДНЫЙ РЕЖИМ", buttonStyle)) StartGame(true);
+            if (GUI.Button(freeRect, "СВОБОДНЫЙ РЕЖИМ", buttonStyle)) { StartGame(true); GUI.color = previousColor; GUI.depth = previousDepth; return; }
 
             if (GameBootstrap.Instance != null && GameBootstrap.Instance.IsGameOver)
             {
@@ -448,6 +448,7 @@ namespace LastDays
             menuVisible = false;
             Time.timeScale = 1f;
             if (freeRoam) GameBootstrap.Instance?.EnableFreeRoam();
+            else GameBootstrap.Instance?.BeginStoryMode();
             SetMessage(freeRoam ? "СВОБОДНЫЙ РЕЖИМ\nИсследуй Ривертон и выживай." : "РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
             if (freeRoam) SetSubtitle("", 0f);
             else SetSubtitle("АЛЕКС: Ривертон молчит уже сутки. Нужно найти припасы и понять, кто ещё выжил.", 6f);
