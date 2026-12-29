@@ -362,6 +362,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var ambushResolved = false
     @Volatile private var selectedHero = 0 // The campaign opens with Michael.
     private var lastPlayerMoveNanos = 0L
+    private var lastShotNanos = 0L
+    private var lastShotX = 0f
+    private var lastShotZ = 0f
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
     private val combinedMatrix = FloatArray(16)
@@ -907,6 +910,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .filter { it.second < 5.2f }
             .minByOrNull { it.second }?.first
         if (target == null) return if (!prologueComplete && prologueStage == 8) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
+        lastShotX = target.x
+        lastShotZ = target.z
+        lastShotNanos = System.nanoTime()
         actors.remove(target)
         if (!prologueComplete && prologueStage == 4) {
             return "ОХРАННИК УСТРАНЁН / ОСВОБОДИ МАЙКЛА"
@@ -2065,6 +2071,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
                 }
             }
+        }
+
+        // Brief impact spark makes successful mobile weapon shots readable.
+        if (frameNowNanos - lastShotNanos in 0L..260_000_000L) {
+            val age = (frameNowNanos - lastShotNanos).toFloat() / 260_000_000f
+            val pulse = 0.10f + (1f - age) * 0.13f
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, lastShotX, 0.16f, lastShotZ)
+            Matrix.scaleM(itemMatrix, 0, pulse, pulse, pulse)
+            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
+                floatArrayOf(1f, 0.72f, 0.18f, 1f), combine(itemMatrix))
         }
 
         if (driving) {
