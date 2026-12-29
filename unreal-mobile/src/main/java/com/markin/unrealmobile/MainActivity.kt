@@ -1832,7 +1832,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     val showBrad = actor.style != 9 || !prologueComplete || missionStage >= 3
                     if (showBrad) {
                         val phase = (frameNowNanos / 260_000_000.0 + actor.x * 1.3 + actor.z).toFloat()
-                        drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 10), phase, false)
+                        val guard = if (!prologueComplete && prologueStage == 4) {
+                            snapshot.first.firstOrNull { it.kind == 3 }
+                        } else null
+                        val isGrabbedMichael = !prologueComplete && prologueStage == 4 &&
+                            actor.style == 6 && guard != null &&
+                            distance(actor.x, actor.z, guard.x, guard.z) < 0.95f
+                        if (isGrabbedMichael) {
+                            drawDownedCharacter(actor.x, actor.z, actor.style)
+                        } else {
+                            drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 10), phase, false)
+                        }
                     }
                 }
                 29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
