@@ -22,6 +22,7 @@ namespace LastDays
         private float hurtUntil;
         private float staggerUntil;
         private Vector3 knockbackVelocity;
+        private readonly Collider[] nearbyInfected = new Collider[12];
         private Transform[] animatedArms;
         private Transform[] animatedLegs;
         private Transform infectedHead;
@@ -82,7 +83,7 @@ namespace LastDays
             }
             else if (chasing && distance > 1.3f)
             {
-                Vector3 direction = flat.normalized;
+                Vector3 direction = ApplyCrowdSeparation(flat.normalized);
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation, Quaternion.LookRotation(direction), 5f * Time.deltaTime);
                 controller.SimpleMove(direction * moveSpeed);
@@ -167,6 +168,7 @@ namespace LastDays
             if (direction.sqrMagnitude > 0.1f)
             {
                 direction.Normalize();
+                direction = ApplyCrowdSeparation(direction);
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation, Quaternion.LookRotation(direction), 2.5f * Time.deltaTime);
                 controller.SimpleMove(direction * 0.52f);
@@ -175,6 +177,36 @@ namespace LastDays
             {
                 controller.SimpleMove(Vector3.zero);
             }
+        }
+
+        private Vector3 ApplyCrowdSeparation(Vector3 desiredDirection)
+        {
+            int count = Physics.OverlapSphereNonAlloc(
+                transform.position + Vector3.up * 0.8f, 1.35f, nearbyInfected,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Vector3 separation = Vector3.zero;
+            int neighbours = 0;
+            for (int i = 0; i < count; i++)
+            {
+                Collider nearby = nearbyInfected[i];
+                if (nearby == null) continue;
+                ZombieAI other = nearby.GetComponentInParent<ZombieAI>();
+                if (other == null || other == this) continue;
+
+                Vector3 away = transform.position - other.transform.position;
+                away.y = 0f;
+                float distanceSqr = away.sqrMagnitude;
+                if (distanceSqr < 0.0001f) continue;
+                separation += away.normalized / Mathf.Max(0.25f, distanceSqr);
+                neighbours++;
+            }
+
+            if (neighbours == 0 || separation.sqrMagnitude < 0.0001f)
+                return desiredDirection;
+            separation.Normalize();
+            Vector3 steered = desiredDirection + separation * 1.15f;
+            steered.y = 0f;
+            return steered.sqrMagnitude > 0.0001f ? steered.normalized : desiredDirection;
         }
 
         private void ChooseWanderTarget()
