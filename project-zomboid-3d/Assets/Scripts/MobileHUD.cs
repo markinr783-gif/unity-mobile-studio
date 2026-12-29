@@ -689,6 +689,16 @@ namespace LastDays
 
         private void StartGame(bool freeRoam)
         {
+            GameBootstrap bootstrap = GameBootstrap.Instance;
+            if (bootstrap == null || !bootstrap.WorldReady)
+            {
+                string reason = bootstrap == null
+                    ? "Контроллер игры не создан."
+                    : (string.IsNullOrEmpty(bootstrap.WorldStartupError) ? "Игровой мир ещё не готов." : bootstrap.WorldStartupError);
+                SetMessage("НЕ УДАЛОСЬ ЗАПУСТИТЬ ИГРУ\\n" + reason);
+                Debug.LogError("[LastDays] Start request rejected: " + reason);
+                return;
+            }
             SaveCharacterProfile();
             GameBootstrap.Instance?.ApplyCharacterAppearance();
             GameBootstrap.Instance?.StartNewGame(freeRoam);
