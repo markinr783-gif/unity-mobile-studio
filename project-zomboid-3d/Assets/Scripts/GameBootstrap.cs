@@ -61,6 +61,7 @@ namespace LastDays
                 BuildPlayer();
                 BuildZombies();
                 BuildPickups();
+                BuildSearchableContainers();
                 BuildRadioStation();
                 WorldReady = Player != null && (Camera.main != null || FindObjectOfType<Camera>() != null);
                 if (!WorldReady)
@@ -570,6 +571,31 @@ namespace LastDays
             pickupBody.useGravity = false;
             item.GetComponent<Renderer>().material = Mat(color);
             item.AddComponent<WorldPickup>().Type = type;
+        }
+
+
+        private void BuildSearchableContainers()
+        {
+            CreateSearchableContainer("Аптечный шкаф", new Vector3(-25.5f, 0.55f, -18f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
+            CreateSearchableContainer("Ящик с припасами", new Vector3(24f, 0.55f, -20f), PickupType.Food, new Color(0.48f, 0.34f, 0.19f));
+            CreateSearchableContainer("Брошенный рюкзак", new Vector3(-29f, 0.55f, 17f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
+        }
+
+        private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
+        {
+            GameObject container = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            container.name = label;
+            container.transform.SetParent(worldRoot);
+            container.transform.position = position;
+            container.transform.localScale = new Vector3(1.25f, 0.85f, 0.8f);
+            container.GetComponent<Renderer>().material = Mat(color);
+            BoxCollider trigger = container.GetComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.size = new Vector3(2.6f, 2.4f, 2.6f);
+            Rigidbody body = container.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            container.AddComponent<SearchableContainer>().Initialize(loot);
         }
 
         private void BuildRadioStation()
