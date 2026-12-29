@@ -18,7 +18,7 @@ namespace LastDays
         private Text waterLabel;
         private Text medkitLabel;
         private Text cameraModeLabel;
-        private GameObject mainMenu;
+        private bool menuVisible;
         private Transform canvasRoot;
 
         public static Vector2 ConsumeLookDelta()
@@ -33,6 +33,9 @@ namespace LastDays
 
         public void Build()
         {
+            menuVisible = true;
+            Time.timeScale = 0f;
+            Debug.Log("[LastDays] Mobile HUD initializing; fallback main menu enabled.");
             MoveInput = Vector2.zero;
             SprintHeld = false;
             lookDelta = Vector2.zero;
@@ -78,7 +81,7 @@ namespace LastDays
 
         private void Update()
         {
-            if (GameBootstrap.Instance == null || statusText == null) return;
+            if (GameBootstrap.Instance == null || GameBootstrap.Instance.PlayerStats == null || statusText == null) return;
             SurvivalStats s = GameBootstrap.Instance.PlayerStats;
             statusText.text = $"ЗДОРОВЬЕ  {s.Health:0}\nГОЛОД       {s.Hunger:0}\nЖАЖДА      {s.Thirst:0}\nВЫНОСЛ.    {s.Stamina:0}\nУБИЙСТВА   {GameBootstrap.Instance.Kills}\nПАТРОНЫ    {s.AmmoBoxes}";
             string objective = GameBootstrap.Instance.CurrentObjective;
@@ -115,37 +118,78 @@ namespace LastDays
 
         private void BuildMainMenu()
         {
+            // The start screen is drawn with IMGUI so it remains visible even if
+            // Canvas construction or mobile UI raycasting fails.
+            menuVisible = true;
             Time.timeScale = 0f;
+        }
 
-            // Full-screen overlay guarantees the menu is above the HUD and game world.
-            RectTransform overlay = MakePanel(canvasRoot, "Main Menu Overlay",
-                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-                new Color(0.015f, 0.025f, 0.03f, 0.94f));
-            overlay.offsetMin = Vector2.zero;
-            overlay.offsetMax = Vector2.zero;
-            mainMenu = overlay.gameObject;
+        private void OnGUI()
+        {
+            if (!menuVisible) return;
 
-            RectTransform panel = MakePanel(mainMenu.transform, "Main Menu Card",
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(820, 560),
-                new Color(0.035f, 0.055f, 0.06f, 1f));
+            Color previousColor = GUI.color;
+            int previousDepth = GUI.depth;
+            GUI.depth = -100;
 
-            MakeText(panel, "GAME TITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -85), new Vector2(740, 100), 52, TextAnchor.MiddleCenter).text = "ПОСЛЕДНИЕ ДНИ";
-            MakeText(panel, "GAME SUBTITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -175), new Vector2(740, 70), 25, TextAnchor.MiddleCenter).text = "ЭПИДЕМИЯ • РИВЕРТОН";
-            MakeText(panel, "MENU DESCRIPTION", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 35), new Vector2(680, 100), 24, TextAnchor.MiddleCenter).text = "Собирай припасы. Избегай заражённых.\nНайди источник радиосигнала.";
-            MakeButton(panel, "НАЧАТЬ ИГРУ", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 105), new Vector2(420, 105), StartGame, new Color(0.22f, 0.42f, 0.28f, 1f), 30);
-            MakeText(panel, "MENU FOOTER", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 35), new Vector2(700, 45), 17, TextAnchor.MiddleCenter).text = "МОБИЛЬНАЯ ВЕРСИЯ • НАЖМИ, ЧТОБЫ НАЧАТЬ";
+            GUI.color = new Color(0.012f, 0.020f, 0.025f, 0.97f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
 
-            Canvas.ForceUpdateCanvases();
-            mainMenu.SetActive(true);
-            mainMenu.transform.SetAsLastSibling();
+            float scale = Mathf.Clamp(Screen.height / 900f, 0.55f, 1.15f);
+            float panelWidth = Mathf.Min(Screen.width * 0.90f, 760f * scale);
+            float panelHeight = Mathf.Min(Screen.height * 0.82f, 540f * scale);
+            Rect panel = new Rect((Screen.width - panelWidth) * 0.5f,
+                (Screen.height - panelHeight) * 0.5f, panelWidth, panelHeight);
+
+            GUI.color = new Color(0.035f, 0.055f, 0.06f, 0.99f);
+            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+
+            GUIStyle title = new GUIStyle(GUI.skin.label);
+            title.alignment = TextAnchor.MiddleCenter;
+            title.fontStyle = FontStyle.Bold;
+            title.fontSize = Mathf.Clamp(Mathf.RoundToInt(48f * scale), 24, 52);
+            title.wordWrap = true;
+            title.normal.textColor = Color.white;
+
+            GUIStyle subtitle = new GUIStyle(title);
+            subtitle.fontSize = Mathf.Clamp(Mathf.RoundToInt(24f * scale), 15, 27);
+            subtitle.normal.textColor = new Color(0.72f, 0.82f, 0.78f);
+
+            GUIStyle body = new GUIStyle(title);
+            body.fontStyle = FontStyle.Normal;
+            body.fontSize = Mathf.Clamp(Mathf.RoundToInt(21f * scale), 14, 24);
+
+            GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.16f,
+                panelWidth - 48f, 75f * scale), "ПОСЛЕДНИЕ ДНИ", title);
+            GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.32f,
+                panelWidth - 48f, 42f * scale), "ЭПИДЕМИЯ • РИВЕРТОН", subtitle);
+            GUI.Label(new Rect(panel.x + 35f, panel.y + panelHeight * 0.47f,
+                panelWidth - 70f, 90f * scale),
+                "Собирай припасы. Избегай заражённых.\nНайди источник радиосигнала.", body);
+
+            float buttonWidth = Mathf.Min(panelWidth * 0.68f, 440f * scale);
+            float buttonHeight = Mathf.Max(54f, 76f * scale);
+            Rect buttonRect = new Rect(panel.center.x - buttonWidth * 0.5f,
+                panel.y + panelHeight * 0.70f, buttonWidth, buttonHeight);
+            GUIStyle buttonStyle = new GUIStyle(GUI.skin.button);
+            buttonStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(25f * scale), 16, 28);
+            buttonStyle.fontStyle = FontStyle.Bold;
+            if (GUI.Button(buttonRect, "НАЧАТЬ ИГРУ", buttonStyle))
+                StartGame();
+
+            GUI.Label(new Rect(panel.x + 20f, panel.y + panelHeight * 0.88f,
+                panelWidth - 40f, 32f * scale), "МОБИЛЬНАЯ ВЕРСИЯ", subtitle);
+
+            GUI.color = previousColor;
+            GUI.depth = previousDepth;
         }
 
         private void StartGame()
         {
-            if (mainMenu != null) mainMenu.SetActive(false);
+            menuVisible = false;
             Time.timeScale = 1f;
-            SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
+            SetMessage("РИВЕРТОН • ДЕНЬ 1\\nНайди припасы и выйди на связь.");
         }
 
         private void Eat()
