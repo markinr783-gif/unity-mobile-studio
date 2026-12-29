@@ -289,6 +289,7 @@ namespace LastDays
     {
         private RectTransform background;
         private RectTransform knob;
+        private int activePointerId = int.MinValue;
         public void Initialize()
         {
             background = GetComponent<RectTransform>();
@@ -299,9 +300,15 @@ namespace LastDays
             knob.anchorMin = knob.anchorMax = new Vector2(0.5f, 0.5f);
             Image image = knobObject.AddComponent<Image>(); image.color = new Color(0.8f, 0.86f, 0.88f, 0.72f);
         }
-        public void OnPointerDown(PointerEventData eventData) { OnDrag(eventData); }
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (activePointerId != int.MinValue) return;
+            activePointerId = eventData.pointerId;
+            OnDrag(eventData);
+        }
         public void OnDrag(PointerEventData eventData)
         {
+            if (eventData.pointerId != activePointerId) return;
             Vector2 local;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(background, eventData.position, eventData.pressEventCamera, out local);
             float radius = background.sizeDelta.x * 0.36f;
@@ -309,18 +316,43 @@ namespace LastDays
             knob.anchoredPosition = clamped;
             MobileHUD.SetMove(clamped / Mathf.Max(1f, radius));
         }
-        public void OnPointerUp(PointerEventData eventData) { knob.anchoredPosition = Vector2.zero; MobileHUD.SetMove(Vector2.zero); }
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (eventData.pointerId != activePointerId) return;
+            activePointerId = int.MinValue;
+            if (knob != null) knob.anchoredPosition = Vector2.zero;
+            MobileHUD.SetMove(Vector2.zero);
+        }
+
+        private void OnDisable()
+        {
+            activePointerId = int.MinValue;
+            MobileHUD.SetMove(Vector2.zero);
+        }
     }
 
-    public sealed class LookPad : MonoBehaviour, IPointerDownHandler, IDragHandler
+    public sealed class LookPad : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         private Vector2 last;
-        public void OnPointerDown(PointerEventData eventData) { last = eventData.position; }
+        private int activePointerId = int.MinValue;
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (activePointerId != int.MinValue) return;
+            activePointerId = eventData.pointerId;
+            last = eventData.position;
+        }
         public void OnDrag(PointerEventData eventData)
         {
+            if (eventData.pointerId != activePointerId) return;
             Vector2 current = eventData.position;
-            MobileHUD.AddLook(current - last);
+            MobileHUD.AddLook(Vector2.ClampMagnitude(current - last, 120f));
             last = current;
         }
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (eventData.pointerId == activePointerId)
+                activePointerId = int.MinValue;
+        }
+        private void OnDisable() { activePointerId = int.MinValue; }
     }
 }
