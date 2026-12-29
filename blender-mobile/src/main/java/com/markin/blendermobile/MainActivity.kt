@@ -755,9 +755,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         }
     }
 
+    @Synchronized
     fun rotateStep() {
-        angleY += 35f
-        angleX -= 12f
+        angleY = (angleY + 35f) % 360f
+        angleX = (angleX - 12f) % 360f
     }
 
     @Synchronized
@@ -784,8 +785,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 item.mesh = vertices
             }
         } else {
-            angleY += dx * 0.65f
-            angleX += dy * 0.65f
+            angleY = (angleY + dx * 0.65f) % 360f
+            angleX = (angleX + dy * 0.65f) % 360f
         }
         lastX = x
         lastY = y
@@ -825,23 +826,29 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             objects.clear()
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
+                fun safeFloat(key: String, default: Float, minimum: Float, maximum: Float): Float {
+                    val parsed = item.optDouble(key, default.toDouble()).toFloat()
+                    return if (parsed.isFinite()) parsed.coerceIn(minimum, maximum) else default
+                }
                 objects.add(SceneObject(
                     item.optInt("type", 0).coerceIn(0, 3),
-                    item.optDouble("x", 0.0).toFloat(),
-                    item.optDouble("y", 0.0).toFloat(),
-                    item.optDouble("z", 0.0).toFloat(),
-                    item.optDouble("scale", 0.85).toFloat().coerceIn(0.01f, 100f),
+                    safeFloat("x", 0f, -100f, 100f),
+                    safeFloat("y", 0f, -100f, 100f),
+                    safeFloat("z", 0f, -100f, 100f),
+                    safeFloat("scale", 0.85f, 0.01f, 100f),
                     item.optInt("material", 0).coerceIn(0, 3),
-                    item.optDouble("rotX", 0.0).toFloat(),
-                    item.optDouble("rotY", 0.0).toFloat(),
-                    item.optDouble("rotZ", 0.0).toFloat(),
+                    safeFloat("rotX", 0f, -360000f, 360000f) % 360f,
+                    safeFloat("rotY", 0f, -360000f, 360000f) % 360f,
+                    safeFloat("rotZ", 0f, -360000f, 360000f) % 360f,
                     item.optJSONArray("mesh")?.let { meshArray ->
                         // Each editable mesh is a triangle soup: 9 floats per face.
                         if (meshArray.length() >= 9 && meshArray.length() % 9 == 0) {
                             val parsed = FloatArray(meshArray.length()) {
                                 meshArray.optDouble(it, Double.NaN).toFloat()
                             }
-                            if (parsed.all { it.isFinite() }) parsed else null
+                            if (parsed.all { it.isFinite() }) {
+                                FloatArray(parsed.size) { parsed[it].coerceIn(-100f, 100f) }
+                            } else null
                         } else null
                     }
                 ))
