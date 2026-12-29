@@ -93,6 +93,7 @@ class MainActivity : Activity() {
         tool("Add Cylinder") { renderer.addObject(2); refresh("CYLINDER ADDED") }
         tool("Add Plane") { renderer.addObject(3); refresh("PLANE ADDED") }
         tool("Select") { renderer.selectNext(); refresh("SELECTED") }
+        tool("Edit Vertex") { showVertexDialog() }
         tool("Move") { showTransformDialog(false) }
         tool("Scale") { showTransformDialog(true) }
         tool("Rotate Object") { showRotationDialog() }
@@ -119,6 +120,33 @@ class MainActivity : Activity() {
         setContentView(root)
         refresh("READY")
         handleIncomingBridgeIntent(intent)
+    }
+
+    private fun showVertexDialog() {
+        val editor = EditText(this).apply {
+            hint = "Индекс вершины, X,Y,Z — например: 0,-1,-1,1"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Редактирование вершины меша")
+            .setMessage("Введи индекс вершины и новые локальные координаты. Для стандартного куба доступны вершины 0–35 (треугольная сетка).")
+            .setView(editor)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Применить") { _, _ ->
+                try {
+                    val values = editor.text.toString().split(",").map { it.trim().toFloat() }
+                    require(values.size == 4) { "Формат: индекс,X,Y,Z" }
+                    require(values[0].toInt().toFloat() == values[0]) { "Индекс должен быть целым" }
+                    renderer.setSelectedVertex(values[0].toInt(), values[1], values[2], values[3])
+                    getSharedPreferences("blendermobile", MODE_PRIVATE).edit()
+                        .putString("scene", renderer.save()).apply()
+                    title.text = "BLENDER MOBILE  /  VERTEX EDITED  /  " + renderer.sceneSummary()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Не удалось изменить вершину: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     private fun showTransformDialog(scale: Boolean) {
@@ -270,7 +298,8 @@ private data class SceneObject(
     var material: Int,
     var rotX: Float = 0f,
     var rotY: Float = 0f,
-    var rotZ: Float = 0f
+    var rotZ: Float = 0f,
+    var mesh: FloatArray? = null
 )
 
 private class BlenderRenderer : GLSurfaceView.Renderer {
@@ -372,10 +401,29 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun setSelectedVertex(index: Int, x: Float, y: Float, z: Float) {
+        require(x.isFinite() && y.isFinite() && z.isFinite()) { "Координаты должны быть конечными числами" }
+        require(objects.isNotEmpty()) { "Нет объектов в сцене" }
+        val item = objects[selected.coerceIn(0, objects.lastIndex)]
+        val vertices = item.mesh?.copyOf() ?: when (item.type) {
+            1 -> sphereVertices(12, 18)
+            2 -> cylinderVertices(18)
+            3 -> planeVertices()
+            else -> cubeVertices()
+        }
+        require(index in 0 until vertices.size / 3) { "Индекс вершины вне диапазона 0–${vertices.size / 3 - 1}" }
+        val base = index * 3
+        vertices[base] = x.coerceIn(-100f, 100f)
+        vertices[base + 1] = y.coerceIn(-100f, 100f)
+        vertices[base + 2] = z.coerceIn(-100f, 100f)
+        item.mesh = vertices
+    }
+
+    @Synchronized
     fun duplicateSelected() {
         if (objects.isEmpty()) return
         val source = objects[selected.coerceIn(0, objects.lastIndex)]
-        objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f))
+        objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f, mesh = source.mesh?.copyOf()))
         selected = objects.lastIndex
     }
 
@@ -428,7 +476,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 .put("material", item.material)
                 .put("rotX", item.rotX.toDouble())
                 .put("rotY", item.rotY.toDouble())
-                .put("rotZ", item.rotZ.toDouble()))
+                .put("rotZ", item.rotZ.toDouble())
+                .put("mesh", item.mesh?.let { mesh ->
+                    JSONArray().also { values -> mesh.forEach { values.put(it.toDouble()) } }
+                } ?: JSONObject.NULL))
         }
         return JSONObject().put("objects", array).put("selected", selected).toString()
     }
@@ -452,7 +503,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     item.optInt("material", 0).coerceIn(0, 3),
                     item.optDouble("rotX", 0.0).toFloat(),
                     item.optDouble("rotY", 0.0).toFloat(),
-                    item.optDouble("rotZ", 0.0).toFloat()
+                    item.optDouble("rotZ", 0.0).toFloat(),
+                    item.optJSONArray("mesh")?.let { meshArray ->
+                        FloatArray(meshArray.length()) { meshArray.optDouble(it, 0.0).toFloat() }
+                    }
                 ))
             }
             if (objects.isEmpty()) objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
@@ -470,7 +524,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         var nextIndex = 1
         objects.forEachIndexed { index, item ->
             out.append("o Object_").append(index + 1).append('\n')
-            val mesh = when (item.type) {
+            val mesh = item.mesh ?: when (item.type) {
                 1 -> sphereVertices(12, 18)
                 2 -> cylinderVertices(18)
                 3 -> planeVertices()
@@ -605,7 +659,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             )
             val drawColor = if (index == selected) floatArrayOf(1f, 0.82f, 0.28f, 1f) else palette[item.material]
             GLES20.glUniform4fv(colorHandle, 1, drawColor, 0)
-            val mesh = when (item.type) {
+            val mesh = item.mesh?.let { buffer(it) } ?: when (item.type) {
                 1 -> sphere
                 2 -> cylinder
                 3 -> plane
