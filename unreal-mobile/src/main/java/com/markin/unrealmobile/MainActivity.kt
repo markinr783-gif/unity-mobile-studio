@@ -1390,7 +1390,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 2 -> "FRANKLIN & LAMAR: LOSE THE COPS"
                 3 -> "RETURN TO LAMAR AFTER THE CHASE"
                 4 -> "FIND DATA DRIVES $score/$coinTarget"
-                5 -> "RETURN TO BRAD"
+                5 -> "RETURN TO LAMAR"
                 else -> "CHAPTER 1 COMPLETE"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (sprinting) "SPRINTING" else "ON FOOT") +
