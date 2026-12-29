@@ -116,7 +116,7 @@ class MainActivity : Activity() {
 
     private fun showAiBridge() {
         val editor = EditText(this).apply {
-            setText("{\\\"version\\\":1,\\\"commands\\\":[{\\\"op\\\":\\\"add\\\",\\\"type\\\":\\\"cube\\\"},{\\\"op\\\":\\\"move_selected\\\",\\\"x\\\":1.0,\\\"y\\\":0.0,\\\"z\\\":0.0}]}")
+            setText("{\"version\":1,\"commands\":[{\"op\":\"add\",\"type\":\"cube\"},{\"op\":\"move_selected\",\"x\":1.0,\"y\":0.0,\"z\":0.0}]}")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             gravity = Gravity.TOP
             minLines = 7
