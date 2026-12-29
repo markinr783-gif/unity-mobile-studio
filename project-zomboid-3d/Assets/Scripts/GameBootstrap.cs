@@ -20,6 +20,7 @@ namespace LastDays
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
+        private bool appearanceRebuildPending;
         private bool sessionStarted;
         private float saveTimer;
         private Transform worldRoot;
@@ -367,15 +368,33 @@ namespace LastDays
 
         public void ApplyCharacterAppearance()
         {
-            if (Player == null || importedPlayerModel) return;
-            for (int i = Player.transform.childCount - 1; i >= 0; i--)
+            if (Player == null || importedPlayerModel || appearanceRebuildPending) return;
+            StartCoroutine(RebuildPlayerAppearance());
+        }
+
+        private System.Collections.IEnumerator RebuildPlayerAppearance()
+        {
+            appearanceRebuildPending = true;
+            Transform root = Player.transform;
+            for (int i = root.childCount - 1; i >= 0; i--)
             {
-                Transform child = Player.transform.GetChild(i);
+                Transform child = root.GetChild(i);
                 Destroy(child.gameObject);
             }
-            BuildSurvivorVisual(Player.transform);
+
+            // Destroy is deferred until the end of the frame. Wait before adding
+            // the new model so PlayerController caches only the replacement rig.
+            yield return null;
+            if (Player == null)
+            {
+                appearanceRebuildPending = false;
+                yield break;
+            }
+
+            BuildSurvivorVisual(root);
             Player.name = PlayerPrefs.GetString("LastDays.CharacterName", "Алекс Морозов") + " • Выживший";
             Player.RefreshAnimationRig();
+            appearanceRebuildPending = false;
         }
 
         public void StartNewGame(bool freeRoam)
