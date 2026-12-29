@@ -342,6 +342,11 @@ private data class SceneObject(
 )
 
 private class BlenderRenderer : GLSurfaceView.Renderer {
+    private companion object {
+        const val MAX_SCENE_OBJECTS = 500
+        const val MAX_MESH_FLOATS = 900_000
+    }
+
     private val objects = mutableListOf<SceneObject>()
     @Volatile private var selected = 0
     @Volatile private var angleX = -18f
@@ -901,6 +906,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             // Accept both the legacy local format and the exported app/scene format.
             val scene = root.optJSONObject("scene") ?: root
             val array = scene.getJSONArray("objects")
+            require(array.length() <= MAX_SCENE_OBJECTS) { "Слишком много объектов в проекте" }
             objects.clear()
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
@@ -920,7 +926,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     safeFloat("rotZ", 0f, -360000f, 360000f) % 360f,
                     item.optJSONArray("mesh")?.let { meshArray ->
                         // Each editable mesh is a triangle soup: 9 floats per face.
-                        if (meshArray.length() >= 9 && meshArray.length() % 9 == 0) {
+                        if (meshArray.length() >= 9 && meshArray.length() <= MAX_MESH_FLOATS && meshArray.length() % 9 == 0) {
                             val parsed = FloatArray(meshArray.length()) {
                                 meshArray.optDouble(it, Double.NaN).toFloat()
                             }
