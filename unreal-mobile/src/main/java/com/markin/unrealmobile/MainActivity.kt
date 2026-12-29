@@ -995,8 +995,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addCityCar(12.0f, -0.9f)
         addCityCar(-0.9f, 12.0f)
         addCityCar(0.9f, -12.0f)
-        actors.add(WorldActor(24, -0.55f, -7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
-        actors.add(WorldActor(24, 0.55f, 7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
+        actors.add(WorldActor(24, -1.05f, -7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
+        actors.add(WorldActor(24, 1.05f, 7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
 
         for ((x, z) in listOf(
             Pair(-2.45f, -3.0f), Pair(2.45f, -3.0f),
@@ -1288,10 +1288,21 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
         }
 
-        // Slow traffic cruises along the central avenue and loops at city limits.
-        actors.filter { it.kind == 24 }.forEachIndexed { index, car ->
+        // Two-way traffic keeps a clear gap between opposing lanes. Each car
+        // slows when another traffic vehicle is directly ahead, then resumes speed.
+        val trafficCars = actors.filter { it.kind == 24 }
+        trafficCars.forEachIndexed { index, car ->
             val direction = if (index % 2 == 0) 1f else -1f
-            car.z += direction * dt * 1.35f
+            val laneX = if (index % 2 == 0) -1.05f else 1.05f
+            car.x += (laneX - car.x) * (dt * 2.5f).coerceIn(0f, 1f)
+            val vehicleAhead = trafficCars.any { other ->
+                other !== car && kotlin.math.abs(other.x - car.x) < 0.72f &&
+                    (other.z - car.z) * direction > 0f &&
+                    kotlin.math.abs(other.z - car.z) < 3.2f
+            }
+            val cruiseSpeed = if (index % 2 == 0) 1.45f else 1.25f
+            val speed = if (vehicleAhead) cruiseSpeed * 0.35f else cruiseSpeed
+            car.z += direction * dt * speed
             if (car.z > 15.0f) car.z = -15.0f
             if (car.z < -15.0f) car.z = 15.0f
         }
