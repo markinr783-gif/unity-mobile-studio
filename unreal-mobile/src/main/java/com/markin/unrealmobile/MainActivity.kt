@@ -989,7 +989,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .map { it to distance(playerX, playerZ, it.x, it.z) }
             .filter { it.second < 5.2f }
             .minByOrNull { it.second }?.first
-        if (target == null) return if (!prologueComplete && prologueStage == 8) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
+        if (target == null) return if (!prologueComplete && prologueStage in listOf(8, 14)) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
         magazineAmmo--
         lastWeaponFireNanos = fireNow
         lastShotStartX = playerX
@@ -1003,6 +1003,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         }
         if (!prologueComplete && prologueStage == 8) {
             return if (actors.none { it.kind == 3 }) "ПУТЬ СВОБОДЕН / ИДИ К БРЭДУ" else "ПОЛИЦЕЙСКИЙ УСТРАНЁН"
+        }
+        if (!prologueComplete && prologueStage == 14) {
+            return if (actors.none { it.kind == 3 }) "ДВОР ОЧИЩЕН / НАЙДИ ВЫХОД К МАШИНЕ" else "ОФИЦЕР УСТРАНЁН / ОСТАЛОСЬ: " + actors.count { it.kind == 3 }
         }
         wantedLevel = (wantedLevel + 1).coerceAtMost(5)
         return "TARGET CLEARED  /  HEAT " + wantedLevel + "  /  AMMO " + magazineAmmo + "/12"
