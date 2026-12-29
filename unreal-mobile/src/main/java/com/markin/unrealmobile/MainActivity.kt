@@ -654,7 +654,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bankBox(2.0f, 0.75f, -1.0f, 0.65f, 0.04f, 0.18f))
 
         // Snowy roadside buildings and a rail crossing beyond the bank.
-        bankPart(17,
+        bankPart(18,
             bankBox(-11.5f, 0.55f, -5.0f, 3.0f, 1.8f, 3.0f),
             bankBox(11.5f, 0.65f, -5.0f, 3.2f, 2.0f, 3.2f),
             bankBox(-11.5f, 0.50f, 10.0f, 3.0f, 1.7f, 3.0f),
@@ -665,7 +665,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         bankPart(15,
             bankBox(0f, -0.53f, -12.0f, 15.0f, 0.025f, 0.10f),
             bankBox(0f, -0.53f, -13.1f, 15.0f, 0.025f, 0.10f))
-        bankPart(17,
+        bankPart(18,
             bankBox(-2.5f, 0.25f, -15.1f, 2.2f, 0.75f, 1.8f),
             bankBox(0f, 0.25f, -15.1f, 2.2f, 0.75f, 1.8f),
             bankBox(2.5f, 0.25f, -15.1f, 2.2f, 0.75f, 1.8f))
@@ -844,8 +844,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .minByOrNull { it.second }?.first
         if (target == null) return if (!prologueComplete && prologueStage == 7) "NO PURSUERS IN RANGE" else "NO TARGET IN RANGE"
         actors.remove(target)
-        if (!prologueComplete && prologueStage == 7 && actors.none { it.kind == 3 }) {
-            return "ПУТЬ СВОБОДЕН / ИДИ К МАЙКЛУ"
+        if (!prologueComplete && prologueStage == 7) {
+            return if (actors.none { it.kind == 3 }) "ПУТЬ СВОБОДЕН / ИДИ К МАЙКЛУ" else "ПРЕСЛЕДОВАТЕЛЬ УСТРАНЁН"
         }
         wantedLevel = (wantedLevel + 1).coerceAtMost(5)
         return "TARGET CLEARED  /  HEAT " + wantedLevel
