@@ -50,8 +50,15 @@ class MainActivity : Activity() {
         root.addView(title)
 
         renderer = WorldRenderer()
-        getSharedPreferences("unrealmobile", MODE_PRIVATE).getString("level", null)?.let {
-            renderer.load(it)
+        val savedLevel = getSharedPreferences("unrealmobile", MODE_PRIVATE).getString("level", null)
+        val savedCity = savedLevel?.let {
+            runCatching { JSONObject(it).optString("worldMode") == "city" }.getOrDefault(false)
+        } ?: false
+        if (savedCity) {
+            renderer.load(savedLevel!!)
+        } else {
+            // First launch (or an older empty editor save): start in the playable city.
+            renderer.startCityGame()
         }
         viewport = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
@@ -90,7 +97,7 @@ class MainActivity : Activity() {
         tool("Add Coin") { renderer.addActor(2); refresh() }
         tool("Add Enemy") { renderer.addActor(3); refresh() }
         tool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
-        tool("City World") { renderer.buildCityKit(); refresh("CITY WORLD LOADED") }
+        tool("City World") { renderer.startCityGame(); refresh("CITY FREE ROAM") }
         tool("Drive") { refresh(if (renderer.toggleVehicle()) "DRIVING MODE" else "ON FOOT") }
         tool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -101,7 +108,7 @@ class MainActivity : Activity() {
         }
         tool("Play / Edit") { renderer.togglePlay(); refresh() }
         tool("Grid") { renderer.toggleGrid(); refresh() }
-        tool("New Level") { renderer.newLevel(); refresh() }
+        tool("New Level") { renderer.startCityGame(); refresh("NEW CITY SESSION") }
         tool("Save") {
             getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                 .putString("level", renderer.save()).apply()
@@ -250,6 +257,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var playerX = 0f
     private var playerZ = 1.8f
     private var score = 0
+    private var cityWorld = false
     @Volatile private var driving = false
     private var coinTarget = 0
     private var program = 0
@@ -272,6 +280,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     private fun resetLevelData() {
+        cityWorld = false
         actors.clear()
         actors.add(WorldActor(1, -1.35f, 0.25f))
         actors.add(WorldActor(1, 1.35f, -0.8f))
@@ -331,6 +340,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun buildBankKit() {
+        cityWorld = false
+        driving = false
         actors.clear()
         // Floor, open-front lobby walls and entrance pillars.
         bankPart(5, bankBox(0f, -0.66f, 0f, 3.9f, 0.08f, 4.05f))
@@ -439,6 +450,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun buildCityKit() {
+        cityWorld = true
         actors.clear()
         bankPart(5, bankBox(0f, -0.66f, 0f, 18f, 0.08f, 18f))
         bankPart(14,
@@ -491,6 +503,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         angleY = 18f
     }
 
+    @Synchronized
+    fun startCityGame() {
+        buildCityKit()
+        playing = true
+        driving = false
+    }
+
     fun toggleVehicle(): Boolean {
         driving = !driving
         return driving
@@ -509,8 +528,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playing = !playing
         if (playing) {
             playerX = 0f
-            playerZ = 1.8f
+            playerZ = if (cityWorld) 5.2f else 1.8f
             score = 0
+            driving = false
         }
     }
 
@@ -579,6 +599,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("playerX", playerX.toDouble())
             .put("playerZ", playerZ.toDouble())
             .put("coinTarget", coinTarget)
+            .put("worldMode", if (cityWorld) "city" else "custom")
             .toString()
     }
 
@@ -606,6 +627,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerX = root.optDouble("playerX", 0.0).toFloat()
             playerZ = root.optDouble("playerZ", 1.8).toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 })
+            cityWorld = root.optString("worldMode", "custom") == "city"
             score = 0
             playing = false
         } catch (_: Exception) {
