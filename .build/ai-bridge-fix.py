@@ -341,6 +341,9 @@ state_addition = r'''    val selected = remember(sceneRevision, selectedId) { sc
         }
     }
 '''
+if "var sceneRevision by remember" not in main:
+    state_addition = "    var sceneRevision by remember { mutableIntStateOf(0) }\n" + state_addition
+
 if state_anchor in main:
     main = main.replace(state_anchor, state_addition, 1)
 else:
@@ -348,7 +351,7 @@ else:
     if theme_position < 0:
         raise SystemExit("MainActivity insertion point not found")
     extra_state = state_addition.replace(state_anchor, "", 1)
-    main = main[:theme_position] + extra_state + "\\n" + main[theme_position:]
+    main = main[:theme_position] + extra_state + "\n" + main[theme_position:]
 
 top_call = '''            TopBar(
                 playing = playing,'''
