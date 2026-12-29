@@ -13,7 +13,7 @@ Open the `project-zomboid-3d` folder in Unity Hub. The prototype creates its tes
 ## Android build
 
 ### Build from Unity Editor
-1. In Unity Hub, install Unity **2022.3.20f1** with Android Build Support (SDK, NDK and OpenJDK).
+1. In Unity Hub, install Unity **2022.3.62f3** with Android Build Support (SDK, NDK and OpenJDK).
 2. Open **File → Build Settings**, choose **Android**, then **Switch Platform**.
 3. Confirm `Assets/Scenes/Bootstrap.unity` is enabled in Build Settings.
 4. Press **Build** to create the APK.
@@ -30,7 +30,7 @@ One-time setup in [Unity Dashboard](https://dashboard.unity.com/):
    - **Target name:** `LastDays-Android`
    - **Branch:** `feature/project-zomboid-android`
    - **Project subfolder path:** `project-zomboid-3d`
-   - **Unity version:** `2022.3.20f1` (or auto-detect from `ProjectVersion.txt`)
+   - **Unity version:** `2022.3.62f3` (manual selection; auto-detection previously returned a GitHub Contents 404 for this nested project)
    - **Platform:** Android
    - **Build output:** APK (leave **Build app bundles (.aab)** disabled)
    - **Signing:** leave the custom keystore disabled for a test build so Unity uses debug signing.
