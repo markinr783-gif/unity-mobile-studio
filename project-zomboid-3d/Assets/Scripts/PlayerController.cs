@@ -36,10 +36,12 @@ namespace LastDays
         private void Update()
         {
             if (GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
+            if (controller == null || !controller.enabled) return;
 
             Vector2 look = MobileHUD.ConsumeLookDelta();
-            yaw += look.x * 0.12f;
-            pitch = Mathf.Clamp(pitch - look.y * 0.10f, 5f, 55f);
+            float dpiScale = Screen.dpi > 0f ? Mathf.Clamp(160f / Screen.dpi, 0.45f, 1.6f) : 1f;
+            yaw += look.x * 0.12f * dpiScale;
+            pitch = Mathf.Clamp(pitch - look.y * 0.10f * dpiScale, 5f, 55f);
 
 #if UNITY_EDITOR || UNITY_STANDALONE
             if (Input.GetMouseButton(1))
@@ -71,7 +73,9 @@ namespace LastDays
             verticalVelocity += Physics.gravity.y * Time.deltaTime;
             Vector3 velocity = direction * speed;
             velocity.y = verticalVelocity;
-            controller.Move(velocity * Time.deltaTime);
+            CollisionFlags flags = controller.Move(velocity * Time.deltaTime);
+            if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f)
+                verticalVelocity = 0f;
 
             if (attackCooldown > 0f) attackCooldown -= Time.deltaTime;
             UpdateCamera(cameraYaw);
