@@ -66,7 +66,7 @@ jobs:
               }
               buildFeatures { compose = true }"""
           )
-          s += "\\nkotlin { jvmToolchain(17) }\\n"
+          s += chr(10) + "kotlin { jvmToolchain(17) }" + chr(10)
           p.write_text(s)
           PY
 
