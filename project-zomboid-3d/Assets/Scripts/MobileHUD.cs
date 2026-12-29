@@ -213,8 +213,8 @@ namespace LastDays
         private void DrawGameplayOverlay()
         {
             GUI.depth = 5;
-            if (GUI.Button(new Rect(Screen.width - 86f, 18f, 68f, 48f), "НАСТР.")) settingsVisible = !settingsVisible;
-            if (GUI.Button(new Rect(Screen.width - 86f, 72f, 68f, 42f), minimapVisible ? "КАРТА" : "КАРТА")) minimapVisible = !minimapVisible;
+            if (GUI.Button(new Rect(Screen.width - 92f, 174f, 78f, 48f), "НАСТР.")) settingsVisible = !settingsVisible;
+            if (GUI.Button(new Rect(Screen.width - 220f, 174f, 118f, 42f), minimapVisible ? "КАРТА" : "КАРТА")) minimapVisible = !minimapVisible;
             if (minimapVisible && GameBootstrap.Instance != null && GameBootstrap.Instance.Player != null)
             {
                 Rect map = new Rect(Screen.width - 220f, 18f, 200f, 150f);
