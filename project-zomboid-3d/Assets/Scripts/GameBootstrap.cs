@@ -126,7 +126,7 @@ namespace LastDays
             player.transform.position = new Vector3(0, 1f, -1.5f);
             player.GetComponent<CapsuleCollider>().enabled = false;
             CharacterController cc = player.AddComponent<CharacterController>();
-            cc.height = 1.8f; cc.radius = 0.34f; cc.center = new Vector3(0, 0.9f, 0);
+            cc.height = 1.8f; cc.radius = 0.34f; cc.center = Vector3.zero;
             player.GetComponent<Renderer>().material = Mat(new Color(0.23f, 0.29f, 0.33f));
             Player = player.AddComponent<PlayerController>();
             PlayerStats = player.AddComponent<SurvivalStats>();
