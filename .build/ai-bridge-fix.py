@@ -639,38 +639,27 @@ if "onClick = onUndo" not in main:
         raise SystemExit("TopBar load button anchor missing")
     main = main.replace(load_button,buttons,1)
 
-mutations = [
-(
-    '        scene.add(obj); sceneRevision++; selectedId = obj.id; playing = false',
-    '        recordUndoPoint()\n        scene.add(obj); sceneRevision++; selectedId = obj.id; playing = false',
-    "add primitive"
-),
-(
-    '        scene[currentIndex] = updated\n        sceneRevision++',
-    '        recordUndoPoint()\n        scene[currentIndex] = updated\n        sceneRevision++',
-    "transform object"
-),
-(
-    '                            scene.removeAt(index); sceneRevision++; selectedId = scene.firstOrNull { it.type == "Cube" }?.id ?: scene.firstOrNull()?.id.orEmpty()',
-    '                            recordUndoPoint()\n                            scene.removeAt(index); sceneRevision++; selectedId = scene.firstOrNull { it.type == "Cube" }?.id ?: scene.firstOrNull()?.id.orEmpty()',
-    "delete object"
-),
-(
-    '                    scene[index] = updated\n                    sceneRevision++',
-    '                    recordUndoPoint()\n                    scene[index] = updated\n                    sceneRevision++',
-    "AI Bridge transform"
-),
-(
-    '                    val removed = scene.removeAt(index)',
-    '                    recordUndoPoint()\n                    val removed = scene.removeAt(index)',
-    "AI Bridge delete"
-)
-]
-for old,new,label in mutations:
-    if old in main:
-        main = main.replace(old,new,1)
-    elif new not in main:
+import re
+
+def add_history_before(pattern: str, label: str):
+    global main
+    updated, count = re.subn(
+        pattern,
+        lambda match: match.group(1) + "recordUndoPoint()\n" + match.group(0),
+        main,
+        count=1,
+        flags=re.MULTILINE
+    )
+    if count != 1:
         raise SystemExit("Mutation anchor missing: " + label)
+    main = updated
+
+# Match the actual Kotlin statements independent of indentation or formatting.
+add_history_before(r'^([ \t]*)scene\.add\(obj\);', "add primitive")
+add_history_before(r'^([ \t]*)scene\[currentIndex\] = updated$', "transform object")
+add_history_before(r'^([ \t]*)scene\.removeAt\(index\);', "delete object")
+add_history_before(r'^([ \t]*)scene\[index\] = updated$', "AI Bridge transform")
+add_history_before(r'^([ \t]*)val removed = scene\.removeAt\(index\)$', "AI Bridge delete")
 
 load_anchor = 'scene.clear(); scene.addAll(loaded); sceneRevision++; selectedId = scene.firstOrNull()?.id.orEmpty()'
 load_replacement = 'scene.clear(); scene.addAll(loaded); sceneHistory.clear(); historyRevision++; sceneRevision++; selectedId = scene.firstOrNull()?.id.orEmpty()'
