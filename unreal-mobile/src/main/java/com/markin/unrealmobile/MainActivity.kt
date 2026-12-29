@@ -93,7 +93,9 @@ class MainActivity : Activity() {
             })
         }
         tool("Heroes") {
-            val names = arrayOf("Michael De Santa", "Franklin Clinton", "Trevor Philips")
+            val names = if (renderer.canSelectMoreHeroes())
+                arrayOf("Michael De Santa", "Franklin Clinton", "Trevor Philips")
+            else arrayOf("Michael De Santa")
             AlertDialog.Builder(this)
                 .setTitle("ВЫБРАТЬ ГЕРОЯ")
                 .setItems(names) { _, which -> refresh(renderer.selectHero(which)) }
@@ -298,7 +300,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var medkitInventory = 0
     private var sprinting = false
     private var missionStage = 0
-    @Volatile private var selectedHero = 1 // Franklin is the default protagonist.
+    private var prologueStage = 0
+    private var prologueComplete = false
+    @Volatile private var selectedHero = 0 // The campaign opens with Michael.
     private var lastPlayerMoveNanos = 0L
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
@@ -388,6 +392,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         medkitInventory = 0
         sprinting = false
         missionStage = 0
+        prologueStage = 0
+        prologueComplete = false
+        selectedHero = 0
         cash = 300
         wantedEscapeStartNanos = 0L
         synchronized(meshBuffers) { meshBuffers.clear() }
@@ -682,11 +689,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addCivilian(1.1f, 12.4f, 3f)
         addCivilian(-1.1f, -12.4f, 4f)
 
-        // Story cast: Lamar opens the first mission beside Franklin's starting street.
-        // Brad appears later at the garage. Michael and Trevor are selectable protagonists.
-        actors.add(WorldActor(27, 1.55f, 5.05f, style = 10)) // Lamar — supporting NPC
-        actors.add(WorldActor(27, 2.8f, -10.35f, style = 9)) // Brad — supporting NPC
-        selectedHero = 1 // Franklin starts the "Franklin & Lamar" mission.
+        // Prologue cast: Michael is the player; Brad and Trevor are supporting characters.
+        // Franklin and Lamar do not enter the story until the time jump after the prologue.
+        actors.add(WorldActor(27, 1.55f, 5.05f, style = 9)) // Brad — non-playable
+        actors.add(WorldActor(27, -1.55f, 5.05f, style = 7)) // Trevor — supporting character
+        prologueStage = 0
+        prologueComplete = false
+        selectedHero = 0 // Michael leads the prologue.
 
         playerX = 0f
         playerZ = 5.2f
@@ -804,7 +813,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (now - wantedEscapeStartNanos >= 7_000_000_000L) {
                 wantedLevel = (wantedLevel - 1).coerceAtLeast(0)
                 wantedEscapeStartNanos = 0L
-                if (wantedLevel == 0 && missionStage == 2) {
+                if (wantedLevel == 0 && !prologueComplete && prologueStage == 3) {
+                    prologueStage = 4
+                    cash += 500
+                } else if (wantedLevel == 0 && prologueComplete && missionStage == 2) {
                     missionStage = 3
                     cash += 1500
                 }
@@ -837,7 +849,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerZ = nearest.z
         drivingVehicle = nearest
         driving = true
-        if (cityWorld && missionStage == 1) {
+        if (cityWorld && !prologueComplete && prologueStage == 2) {
+            prologueStage = 3
+            wantedLevel = wantedLevel.coerceAtLeast(1)
+            wantedEscapeStartNanos = 0L
+            return "MICHAEL: GETAWAY STARTED / HEAT " + wantedLevel
+        }
+        if (cityWorld && prologueComplete && missionStage == 1) {
             missionStage = 2
             wantedLevel = wantedLevel.coerceAtLeast(1)
             wantedEscapeStartNanos = 0L
@@ -916,21 +934,36 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun storyText(): String {
         if (!cityWorld) return "СЮЖЕТ ГОРОДА\nПереключись в режим City World, чтобы начать кампанию."
+        if (!prologueComplete) {
+            return when (prologueStage) {
+                0 -> "ПРОЛОГ — ПОСЛЕДНЕЕ ДЕЛО\n\nМайкл пытается закончить старую жизнь и уехать из города. Брэд приносит сведения о закрытом архиве частной охранной фирмы: там хранится папка, способная раскрыть тех, кто много лет покупал молчание. Майкл соглашается забрать документы — это должно стать последним делом троицы.\n\nБРЭД: «Папка с синей меткой — и сразу уходим».\nМАЙКЛ: «Без самодеятельности. Забираем документы и исчезаем».\n\nЗАДАНИЕ: подойди к Брэду и нажми TALK."
+                1 -> "ПРОЛОГ — ПЛАН ТРЕЩИТ\n\nТревор ждёт у машины. Он не верит, что всё пройдёт спокойно, и замечает незнакомую машину у выезда. Майкл просит его не вмешиваться раньше времени.\n\nТРЕВОР: «Машина у выезда. Только не вздумай снова менять план, Майк».\n\nЗАДАНИЕ: поговори с Тревором."
+                2 -> "ПРОЛОГ — ПОСЛЕДНИЙ ВЫЕЗД\n\nПапка у Майкла, но тревога уже поднята. Троице нужно выбраться из района и оторваться от преследования.\n\nМАЙКЛ: «Никаких остановок. Просто держись за мной».\n\nЗАДАНИЕ: сядь в ближайшую машину."
+                3 -> "ПРОЛОГ — ПОГОНИ НЕ БУДЕТ КОНЦА\n\nПатрули перекрывают улицы. Майкл должен уйти от преследования, прежде чем папка попадёт не в те руки.\n\nЗАДАНИЕ: оторвись от полиции и дождись, пока уровень розыска исчезнет."
+                else -> "ПРОЛОГ — ЦЕНА ПОСЛЕДНЕГО ДЕЛА\n\nПогоня позади. Брэд признаётся, что в папке нет денег — только список имён и дата. Майкл понимает, что их втянули в чужую игру. Он решает исчезнуть, пока Тревор пытается выяснить, кто подставил команду.\n\nЗАДАНИЕ: вернись к Брэду и нажми TALK. После разговора пройдёт несколько лет, и история продолжится за Франклина."
+            }
+        }
         return when (missionStage) {
-            0 -> "МИССИЯ 1 — ФРАНКЛИН И ЛАМАР\n\nФранклин начинает день на своём районе. Ламар ждёт его у парковки: им поручили забрать автомобиль, владелец которого давно не платит по договору. Но у машины есть неожиданный секрет.\n\nЛАМАР: «Йо, Фрэнк! Ты опять заставляешь меня ждать. Пошли за тачкой — сегодня без лишней суеты».\nФРАНКЛИН: «С тобой тихо не бывает. Давай просто заберём ключи и уедем».\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
-            1 -> "МИССИЯ 1 — ЗАБРАТЬ МАШИНУ\n\nЛамар нашёл нужную парковку, но владелец оставил машину рядом с оживлённой улицей. Франклин должен сесть за руль и вывести автомобиль из квартала.\n\nЛАМАР: «Я прикрою. Только не царапай её — нам за это не доплатят».\n\nЗАДАНИЕ: сядь в ближайшую машину."
-            2 -> "МИССИЯ 1 — НЕУДАЧНЫЙ ПОВОРОТ\n\nСигнализация подняла шум, и патруль уже рядом. Ламар спорит по телефону с диспетчером, а Франклин пытается вывести машину из района.\n\nФРАНКЛИН: «Ты говорил, что всё согласовано!»\nЛАМАР: «Я говорил, что почти всё согласовано!»\n\nЗАДАНИЕ: оторвись от полиции и сбрось розыск."
-            3 -> "ПОСЛЕ ПОГОНИ — БРЭД\n\nВ гараже Франклина ждёт Брэд — старый знакомый, который неожиданно объявился с информацией о машине. Он утверждает, что в ней спрятан носитель с записями чужих сделок.\n\nБРЭД: «Вы забрали не ту машину. Хотя, возможно, именно ту, что нам и нужна».\n\nЗАДАНИЕ: найди Брэда у южного гаража и поговори с ним."
-            4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nБрэд объясняет, что копии файлов хранятся в трёх тайниках по городу. Франклин должен собрать их, пока владельцы не удалили данные.\n\nФРАНКЛИН: «Сначала машина, теперь охота за флешками. У тебя всегда такие планы?»\nБРЭД: «Только когда дело того стоит».\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
+            0 -> "МИССИЯ 1 — ФРАНКЛИН И ЛАМАР\n\nПрошло несколько лет. Франклин живёт в Лос-Сантосе и пытается подняться выше своего района. Ламар ждёт его у парковки: им поручили забрать автомобиль, но обычное дело быстро выходит из-под контроля.\n\nЛАМАР: «Йо, Фрэнк! Ты опять заставляешь меня ждать. Пошли за тачкой — сегодня без лишней суеты».\nФРАНКЛИН: «С тобой тихо не бывает. Давай просто заберём ключи и уедем».\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
+            1 -> "МИССИЯ 1 — ЗАБРАТЬ МАШИНУ\n\nЛамар нашёл нужную парковку, но владелец оставил машину рядом с оживлённой улицей. Франклин должен сесть за руль и вывести автомобиль из квартала.\n\nЗАДАНИЕ: сядь в ближайшую машину."
+            2 -> "МИССИЯ 1 — НЕУДАЧНЫЙ ПОВОРОТ\n\nСигнализация подняла шум, и патруль уже рядом. Франклин пытается вывести машину из района.\n\nЗАДАНИЕ: оторвись от полиции и сбрось розыск."
+            3 -> "ПОСЛЕ ПОГОНИ — БРЭД\n\nВ гараже Франклина ждёт Брэд — старый знакомый с информацией о машине. Он утверждает, что в ней спрятан носитель с записями чужих сделок.\n\nЗАДАНИЕ: найди Брэда у южного гаража и поговори с ним."
+            4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nФранклин должен найти три копии файлов, пока владельцы не удалили данные.\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
             5 -> "ВОЗВРАЩЕНИЕ К БРЭДУ\n\nВсе носители собраны. Брэд обещает объяснить, почему эта машина оказалась в центре чужой сделки.\n\nЗАДАНИЕ: вернись к Брэду у южного гаража и нажми TALK."
-            else -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин узнаёт, что за обычным возвратом автомобиля скрывается цепочка подставных компаний. Брэд передаёт копию файлов Майклу и Тревору: теперь у каждого своя причина вмешаться.\n\nПРОДОЛЖЕНИЕ: команда готовится к первой большой операции."
+            else -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин узнаёт, что за обычным возвратом автомобиля скрывается цепочка подставных компаний. Майкл и Тревор снова оказываются втянуты в историю.\n\nПРОДОЛЖЕНИЕ: команда готовится к следующей операции."
         }
     }
 
     @Synchronized
     fun statusText(): String {
         return if (playing) {
-            val mission = if (!cityWorld) "COINS $score/$coinTarget" else when (missionStage) {
+            val mission = if (!cityWorld) "COINS $score/$coinTarget" else if (!prologueComplete) when (prologueStage) {
+                0 -> "PROLOGUE: MEET BRAD"
+                1 -> "PROLOGUE: TALK TO TREVOR"
+                2 -> "PROLOGUE: GET THE CAR"
+                3 -> "PROLOGUE: LOSE THE COPS"
+                else -> "PROLOGUE: RETURN TO BRAD"
+            } else when (missionStage) {
                 0 -> "FRANKLIN & LAMAR: TALK TO LAMAR"
                 1 -> "FRANKLIN & LAMAR: GET THE CAR"
                 2 -> "FRANKLIN & LAMAR: LOSE THE COPS"
@@ -982,7 +1015,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             actors.removeAll(found.toSet())
             score += found.size
             cash += found.size * 100
-            if (cityWorld && missionStage == 0 && score >= coinTarget) {
+            if (cityWorld && prologueComplete && missionStage == 0 && score >= coinTarget) {
                 missionStage = 1
                 cash += 400
             } else if (cityWorld && missionStage == 4 && score >= coinTarget) {
@@ -1003,11 +1036,52 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun interactNearby(): String {
         if (!playing || !cityWorld) return "START CITY STORY FIRST"
+        if (!prologueComplete) {
+            when (prologueStage) {
+                0 -> {
+                    val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+                    if (brad != null && distance(playerX, playerZ, brad.x, brad.z) < 2.4f) {
+                        prologueStage = 1
+                        return "BRAD: \"Папка с синей меткой — и сразу уходим.\" / MICHAEL: \"Без самодеятельности. Забираем документы и исчезаем.\""
+                    }
+                }
+                1 -> {
+                    val trevor = actors.firstOrNull { it.kind == 27 && it.style == 7 }
+                    if (trevor != null && distance(playerX, playerZ, trevor.x, trevor.z) < 2.4f) {
+                        prologueStage = 2
+                        return "TREVOR: \"Машина у выезда. Только не вздумай снова менять план, Майк.\" / MICHAEL: \"Садись и жди сигнала.\""
+                    }
+                }
+                4 -> {
+                    val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+                    if (brad != null && distance(playerX, playerZ, brad.x, brad.z) < 2.6f) {
+                        prologueStage = 5
+                        prologueComplete = true
+                        missionStage = 0
+                        selectedHero = 1
+                        score = 0
+                        coinTarget = 8
+                        wantedLevel = 0
+                        driving = false
+                        drivingVehicle = null
+                        playerX = 0f
+                        playerZ = 5.2f
+                        brad.x = 2.8f
+                        brad.z = -10.35f
+                        if (actors.none { it.kind == 27 && it.style == 10 }) {
+                            actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
+                        }
+                        return "BRAD: \"В папке нет денег — только имена и дата.\" / MICHAEL: \"Значит, нас использовали.\n\nНЕСКОЛЬКО ЛЕТ СПУСТЯ — ЛОС-САНТОС.\nФРАНКЛИН: \"Ну что, Ламар, опять неприятности?\" / CASH +500"
+                    }
+                }
+            }
+            return "НУЖНЫЙ ПЕРСОНАЖ РЯДОМ НЕ НАЙДЕН"
+        }
         if (missionStage == 0) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.4f) {
                 missionStage = 1
-                return """LAMAR: "Let's grab that car." / FRANKLIN: "Just keep it simple." """.trim()
+                return "ЛАМАР: \"Йо, Фрэнк! Пошли за тачкой — сегодня без лишней суеты.\" / ФРАНКЛИН: \"С тобой тихо не бывает. Поехали.\""
             }
         }
         if (missionStage == 3 || missionStage == 5) {
@@ -1021,19 +1095,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     actors.add(WorldActor(2, -12.2f, -6.0f))
                     actors.add(WorldActor(2, 12.2f, 6.0f))
                     actors.add(WorldActor(2, -6.0f, 12.2f))
-                    return """BRAD: "The car had more inside it than anyone knew." """.trim()
+                    return "БРЭД: \"В машине оказалось кое-что важнее самой машины.\""
                 }
                 missionStage = 6
                 cash += 800
-                return "BRAD: \"That's enough to start something bigger.\" / CASH +800"
+                return "БРЭД: \"Теперь у нас есть зацепка для следующего дела.\" / CASH +800"
             }
         }
         return "NO STORY CHARACTER CLOSE ENOUGH"
     }
 
     @Synchronized
+    fun canSelectMoreHeroes(): Boolean = prologueComplete
+
+    @Synchronized
     fun selectHero(hero: Int): String {
         if (!cityWorld) return "OPEN CITY WORLD FIRST"
+        if (!prologueComplete && hero != 0) return "СНАЧАЛА ЗАВЕРШИ ПРОЛОГ ЗА МАЙКЛА"
         selectedHero = hero.coerceIn(0, 2)
         return "PLAYING AS " + when (selectedHero) {
             0 -> "MICHAEL"
@@ -1092,6 +1170,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("sprinting", sprinting)
             .put("bright", bright)
             .put("missionStage", missionStage)
+            .put("prologueStage", prologueStage)
+            .put("prologueComplete", prologueComplete)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("playing", playing)
@@ -1141,8 +1221,33 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             sprinting = root.optBoolean("sprinting", false)
             bright = root.optBoolean("bright", true)
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 6)
-            selectedHero = root.optInt("selectedHero", 1).coerceIn(0, 2)
+            val hasPrologueSave = root.has("prologueComplete")
+            prologueComplete = root.optBoolean("prologueComplete", false)
+            prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 5)
+            selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
+            if (cityWorld && !hasPrologueSave) {
+                // Older saves get the new opening chapter; money, health and inventory stay intact.
+                prologueComplete = false
+                prologueStage = 0
+                missionStage = 0
+                selectedHero = 0
+                playerX = 0f
+                playerZ = 5.2f
+                wantedLevel = 0
+                score = 0
+            }
+            if (cityWorld && !prologueComplete) {
+                actors.removeAll { it.kind == 27 && it.style == 10 }
+                val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+                    ?: WorldActor(27, 1.55f, 5.05f, style = 9).also { actors.add(it) }
+                if (!hasPrologueSave) { brad.x = 1.55f; brad.z = 5.05f }
+                if (actors.none { it.kind == 27 && it.style == 7 }) {
+                    actors.add(WorldActor(27, -1.55f, 5.05f, style = 7))
+                }
+            } else if (cityWorld && prologueComplete && actors.none { it.kind == 27 && it.style == 10 }) {
+                actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
+            }
             wantedEscapeStartNanos = 0L
             driving = false
             drivingVehicle = null
@@ -1357,7 +1462,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 4), phase, true)
                 }
                 27 -> {
-                    val showBrad = actor.style != 9 || missionStage >= 3
+                    val showBrad = actor.style != 9 || !prologueComplete || missionStage >= 3
                     if (showBrad) {
                         val phase = (frameNowNanos / 260_000_000.0 + actor.x * 1.3 + actor.z).toFloat()
                         drawHumanoid(actor.x, actor.z, actor.style.coerceIn(6, 10), phase, false)
