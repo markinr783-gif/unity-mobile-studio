@@ -473,6 +473,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         vertices[base + 2] = z.coerceIn(-100f, 100f)
         item.mesh = vertices
         selectedVertex = index
+        selectedFace = -1
+        selectedEdgeA = -1
+        selectedEdgeB = -1
     }
 
     @Synchronized
@@ -972,8 +975,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     mesh.get(selectedEdgeB * 3), mesh.get(selectedEdgeB * 3 + 1), mesh.get(selectedEdgeB * 3 + 2)
                 ))
                 GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(0.08f, 0.95f, 1f, 1f), 0)
+                GLES20.glLineWidth(4f)
+                GLES20.glDisable(GLES20.GL_DEPTH_TEST)
                 GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, edgeVertices)
                 GLES20.glDrawArrays(GLES20.GL_LINES, 0, 2)
+                GLES20.glEnable(GLES20.GL_DEPTH_TEST)
             }
             if (index == selected && selectedVertex in 0 until mesh.capacity() / 3) {
                 GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(1f, 0.12f, 0.08f, 1f), 0)
