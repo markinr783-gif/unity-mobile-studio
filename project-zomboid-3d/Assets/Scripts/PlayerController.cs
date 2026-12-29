@@ -52,6 +52,8 @@ namespace LastDays
             movementFingerOrigin = Vector2.zero;
             MobileHUD.SetMove(Vector2.zero);
             MobileHUD.SetSprint(false);
+            MobileHUD.ResetLookInput();
+            IsSprinting = false;
         }
 
         private void Start()
