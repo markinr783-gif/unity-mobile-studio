@@ -9,6 +9,7 @@ namespace LastDays
     {
         public static Vector2 MoveInput { get; private set; }
         public static bool SprintHeld { get; private set; }
+        public static float LookSensitivity { get; private set; } = 0.12f;
         private static Vector2 lookDelta;
         private static readonly string[] DirectionArrows = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" };
         private Text statusText;
@@ -20,6 +21,8 @@ namespace LastDays
         private Text medkitLabel;
         private Text cameraModeLabel;
         private bool menuVisible;
+        private bool settingsVisible;
+        private bool minimapVisible = true;
         private Transform canvasRoot;
 
         public static Vector2 ConsumeLookDelta()
@@ -40,6 +43,8 @@ namespace LastDays
             Debug.Log("[LastDays] Mobile HUD initializing; fallback main menu enabled.");
             MoveInput = Vector2.zero;
             SprintHeld = false;
+            LookSensitivity = PlayerPrefs.GetFloat("LastDays.LookSensitivity", 0.12f);
+            AudioListener.volume = PlayerPrefs.GetFloat("LastDays.Volume", 1f);
             lookDelta = Vector2.zero;
             GameObject canvasObject = new GameObject("Mobile HUD Canvas");
             Canvas canvas = canvasObject.AddComponent<Canvas>();
@@ -129,7 +134,7 @@ namespace LastDays
         private void OnGUI()
         {
             bool showGameOver = GameBootstrap.Instance != null && GameBootstrap.Instance.IsGameOver;
-            if (!menuVisible && !showGameOver) return;
+            if (!menuVisible && !showGameOver) { DrawGameplayOverlay(); return; }
 
             Color previousColor = GUI.color;
             int previousDepth = GUI.depth;
@@ -178,8 +183,9 @@ namespace LastDays
             GUIStyle buttonStyle = new GUIStyle(GUI.skin.button);
             buttonStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(25f * scale), 16, 28);
             buttonStyle.fontStyle = FontStyle.Bold;
-            if (GUI.Button(buttonRect, "НАЧАТЬ ИГРУ", buttonStyle))
-                StartGame();
+            if (GUI.Button(buttonRect, "СЮЖЕТ", buttonStyle)) StartGame(false);
+            Rect freeRect = new Rect(panel.center.x - buttonWidth * 0.5f, panel.y + panelHeight * 0.81f, buttonWidth, buttonHeight * 0.75f);
+            if (GUI.Button(freeRect, "СВОБОДНЫЙ РЕЖИМ", buttonStyle)) StartGame(true);
 
             if (GameBootstrap.Instance != null && GameBootstrap.Instance.IsGameOver)
             {
@@ -204,11 +210,51 @@ namespace LastDays
             GUI.depth = previousDepth;
         }
 
-        private void StartGame()
+        private void DrawGameplayOverlay()
+        {
+            GUI.depth = 5;
+            if (GUI.Button(new Rect(Screen.width - 86f, 18f, 68f, 48f), "НАСТР.")) settingsVisible = !settingsVisible;
+            if (GUI.Button(new Rect(Screen.width - 86f, 72f, 68f, 42f), minimapVisible ? "КАРТА" : "КАРТА")) minimapVisible = !minimapVisible;
+            if (minimapVisible && GameBootstrap.Instance != null && GameBootstrap.Instance.Player != null)
+            {
+                Rect map = new Rect(Screen.width - 220f, 18f, 200f, 150f);
+                GUI.color = new Color(0.025f, 0.04f, 0.04f, 0.88f); GUI.DrawTexture(map, Texture2D.whiteTexture);
+                GUI.color = new Color(0.38f, 0.42f, 0.37f, 0.9f);
+                GUI.DrawTexture(new Rect(map.x + 8, map.center.y - 2, map.width - 16, 4), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(map.center.x - 2, map.y + 8, 4, map.height - 16), Texture2D.whiteTexture);
+                Vector2 dot = WorldToMap(GameBootstrap.Instance.Player.transform.position, map);
+                GUI.color = Color.green; GUI.DrawTexture(new Rect(dot.x - 5, dot.y - 5, 10, 10), Texture2D.whiteTexture);
+                Vector2 radio = WorldToMap(GameBootstrap.Instance.RadioStationPosition, map);
+                GUI.color = new Color(1f, 0.72f, 0.18f, 1f); GUI.DrawTexture(new Rect(radio.x - 4, radio.y - 4, 8, 8), Texture2D.whiteTexture);
+                GUI.color = Color.white; GUI.Label(new Rect(map.x + 8, map.y + 5, map.width - 16, 20), "РИВЕРТОН");
+            }
+            if (settingsVisible)
+            {
+                Rect panel = new Rect(Screen.width * 0.5f - 220f, Screen.height * 0.5f - 135f, 440f, 270f);
+                GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.96f); GUI.DrawTexture(panel, Texture2D.whiteTexture); GUI.color = Color.white;
+                GUI.Label(new Rect(panel.x + 20, panel.y + 18, 400, 30), "НАСТРОЙКИ");
+                GUI.Label(new Rect(panel.x + 20, panel.y + 68, 190, 25), "Чувствительность");
+                float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 210, panel.y + 76, 200, 22), LookSensitivity, 0.04f, 0.30f);
+                if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
+                GUI.Label(new Rect(panel.x + 20, panel.y + 115, 190, 25), "Громкость");
+                float volume = GUI.HorizontalSlider(new Rect(panel.x + 210, panel.y + 123, 200, 22), AudioListener.volume, 0f, 1f);
+                AudioListener.volume = volume; PlayerPrefs.SetFloat("LastDays.Volume", volume);
+                if (GUI.Button(new Rect(panel.x + 135, panel.y + 205, 170, 45), "ЗАКРЫТЬ")) settingsVisible = false;
+            }
+            GUI.color = Color.white;
+        }
+        private static Vector2 WorldToMap(Vector3 world, Rect map)
+        {
+            float x = Mathf.InverseLerp(-60f, 60f, world.x); float z = Mathf.InverseLerp(-60f, 60f, world.z);
+            return new Vector2(map.x + 8f + x * (map.width - 16f), map.y + map.height - 8f - z * (map.height - 16f));
+        }
+
+        private void StartGame(bool freeRoam)
         {
             menuVisible = false;
             Time.timeScale = 1f;
-            SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
+            if (freeRoam) GameBootstrap.Instance?.EnableFreeRoam();
+            SetMessage(freeRoam ? "СВОБОДНЫЙ РЕЖИМ\nИсследуй Ривертон и выживай." : "РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
         }
 
         private void Eat()
