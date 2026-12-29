@@ -925,6 +925,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val dt = ((now - lastAiUpdateNanos) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
         lastAiUpdateNanos = now
 
+        // Brad autonomously plants the second charge on the outer gate.
+        if (cityWorld && !prologueComplete && prologueStage == 13) {
+            val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
+            if (brad != null) {
+                val dx = -brad.x
+                val dz = 5.0f - brad.z
+                val d = sqrt(dx * dx + dz * dz)
+                if (d > 0.32f) {
+                    val step = minOf(d, dt * 1.0f)
+                    brad.x += dx / d * step
+                    brad.z += dz / d * step
+                } else if (actors.none { it.kind == 31 && it.z > 4.0f }) {
+                    val charge = mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.18f, 0.10f, 0.12f))
+                    actors.add(WorldActor(31, 0f, 5.0f, charge))
+                }
+            }
+        }
+
         // Trevor autonomously walks to the vault while the player remains Michael.
         if (cityWorld && !prologueComplete && prologueStage == 1 && (!chargePlaced || trevorReturning)) {
             val trevor = actors.firstOrNull { it.kind == 27 && it.style == 7 }
@@ -1209,6 +1227,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 2 -> "ПРОЛОГ — ТЕЛЕФОН МАЙКЛА\n\nОткрой телефон и выбери Detonate."
                 3 -> "ПРОЛОГ — ЗАБРАТЬ ДЕНЬГИ\n\nВзрыв открыл хранилище. Забери три сумки с деньгами, пока полиция не перекрыла выход.\n\nЗАДАНИЕ: собери сумки $score/$coinTarget."
                 4 -> "ПРОЛОГ — ОХРАННИК ХВАТАЕТ МАЙКЛА\\n\\nКогда команда забирает деньги, охранник хватает Майкла и срывает с него маску. Управление переходит к Тревору.\\n\\nЗАДАНИЕ: устрани охранника кнопкой FIRE и освободи Майкла."
+                13 -> "ПРОЛОГ — ВТОРОЙ ЗАРЯД\n\nБрэд самостоятельно устанавливает взрывчатку на наружные ворота.\n\nЗАДАНИЕ: прикрывай Брэда."
+                14 -> "ПРОЛОГ — ПЕРЕСТРЕЛКА У БАНКА\n\nВорота взорваны. Полиция атакует двор. Переключайся между Майклом и Тревором.\n\nЗАДАНИЕ: устрани полицейских."
+                15 -> "ПРОЛОГ — ПОБЕГ\n\nКоманда пробивается к автомобилю.\n\nЗАДАНИЕ: доберись до машины."
                 5 -> "ПРОЛОГ — ВЫХОД ИЗ БАНКА\\n\\nМайкл свободен. Команда покидает банк, впереди ждёт машина для побега.\\n\\nЗАДАНИЕ: доберись до машины и нажми DRIVE."
                 6 -> "ПРОЛОГ — ПОЛИЦЕЙСКАЯ ПОГОНЯ\\n\\nМайкл ведёт машину через заснеженный Людендорф. Патрули преследуют команду.\\n\\nЗАДАНИЕ: оторвись от полиции и сбрось уровень розыска."
                 7 -> "ПРОЛОГ — ЖЕЛЕЗНОДОРОЖНЫЙ ПЕРЕЕЗД\\n\\nВпереди переезд. Машину ждёт столкновение с поездом.\\n\\nЗАДАНИЕ: доедь до переезда."
@@ -1396,10 +1417,39 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
                     if (!actors.any { it.kind == 3 } && michael != null &&
                         distance(playerX, playerZ, michael.x, michael.z) < 2.6f) {
-                        prologueStage = 5
+                        prologueStage = 13
                         selectedHero = 0
-                        return "TREVOR: \"Майкл свободен. Уходим!\" / MICHAEL: \"К машине. Сейчас же!\""
+                        actors.add(WorldActor(6, 0f, 5.35f, bankBox(0f, 0.05f, 0f, 2.4f, 0.9f, 0.16f)))
+                        return "МАЙКЛ: \"К выходу!\" / БРЭД: \"Я поставлю заряд на наружные ворота.\" БРЭД БЕЖИТ К ВОРОТАМ, МАЙКЛ И ТРЕВОР ПРИКРЫВАЮТ ЕГО."
                     }
+                }
+                13 -> {
+                    if (actors.any { it.kind == 31 && it.z > 4.0f }) {
+                        actors.removeAll { it.kind == 6 && it.z > 4.0f }
+                        actors.removeAll { it.kind == 31 && it.z > 4.0f }
+                        actors.add(WorldActor(3, -2.0f, 7.1f, style = 4))
+                        actors.add(WorldActor(3, 0.0f, 7.8f, style = 5))
+                        actors.add(WorldActor(3, 2.0f, 7.1f, style = 6))
+                        actors.add(WorldActor(22, -3.2f, 9.0f))
+                        actors.add(WorldActor(22, 3.2f, 9.0f))
+                        prologueStage = 14
+                        wantedLevel = 5
+                        return "ВЗРЫВ! НАРУЖНЫЕ ВОРОТА ОТКРЫТЫ.\n\nПОЛИЦИЯ УЖЕ ЖДЁТ СНАРУЖИ — НАЧИНАЕТСЯ ПЕРЕСТРЕЛКА.\n\nЗАДАНИЕ: ОТБЕЙСЯ ОТ ПОЛИЦИИ. ПЕРЕКЛЮЧАЙСЯ МЕЖДУ МАЙКЛОМ И ТРЕВОРОМ."
+                    }
+                    return "БРЭД УСТАНАВЛИВАЕТ ВЗРЫВЧАТКУ НА ВОРОТАХ — ПРИКРЫВАЙ ЕГО."
+                }
+                14 -> {
+                    if (!actors.any { it.kind == 3 }) {
+                        prologueStage = 15
+                        wantedLevel = 0
+                        return "ПУТЬ ЧИСТ! КОМАНДА ПРОРЫВАЕТСЯ К МАШИНЕ.\n\nЗАДАНИЕ: ДОБЕРИСЬ ДО АВТОМОБИЛЯ ДЛЯ ПОБЕГА."
+                    }
+                    return "ПОЛИЦИЯ ПЕРЕКРЫВАЕТ ВЫХОД — УСТРАНИ ОСТАВШИХСЯ ОФИЦЕРОВ."
+                }
+                15 -> {
+                    prologueStage = 5
+                    selectedHero = 0
+                    return "КОМАНДА ДОБРАЛАСЬ ДО МАШИНЫ. МАЙКЛ САДИТСЯ ЗА РУЛЬ.\n\nЗАДАНИЕ: НАЖМИ DRIVE, ЧТОБЫ НАЧАТЬ ПОГОНЮ."
                 }
                 8 -> {
                     val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
@@ -1477,6 +1527,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 0 -> "ПОДОЙДИ К БРЭДУ И ПРОВЕРЬ ЗАЛОЖНИКОВ"
                 1 -> if (chargePlaced) "МАЙКЛ: ОТКРОЙ PHONE И ВЫБЕРИ CONTACTS → DETONATE → CALL" else "ТРЕВОР СТАВИТ ЗАРЯД — ПОДОЖДИ"
                 4 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ОХРАННИКА КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
+                13 -> "ПРИКРЫВАЙ БРЭДА, ПОКА ОН УСТАНАВЛИВАЕТ ЗАРЯД НА ВОРОТАХ"
+                14 -> "ПЕРЕСТРЕЛКА У БАНКА: ОТСТРЕЛИ ПОЛИЦЕЙСКИХ"
+                15 -> "ДОБЕРИСЬ ДО АВТОМОБИЛЯ ДЛЯ ПОБЕГА"
                 8 -> if (actors.any { it.kind == 3 }) "ПЕРЕСТРЕЛКА: УСТРАНИ ПОЛИЦЕЙСКИХ ЗА ТРЕВОРА" else "ПОДОЙДИ К БРЭДУ"
                 9 -> "ПОСМОТРИ НА БРЭДА — ОН ПОГИБ"
                 10 -> "ПОДОЙДИ К ЗАЛОЖНИЦЕ, ЧТОБЫ ТРЕВОР МОГ ПРОРВАТЬСЯ ЧЕРЕЗ ПОЛИЦЕЙСКИЙ КОРДОН"
