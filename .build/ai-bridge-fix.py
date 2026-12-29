@@ -511,8 +511,8 @@ gradle = gradle.replace(
     'applicationId = "com.unitymobilestudio.next"',
     'applicationId = "com.unitymobilestudio.bridge"'
 )
-gradle = gradle.replace("versionCode = 2", "versionCode = 4")
-gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.7.1"')
+gradle = gradle.replace("versionCode = 2", "versionCode = 5")
+gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.8.0"')
 gradle_path.write_text(gradle)
 
 print("Applied AI Developer Bridge.")
