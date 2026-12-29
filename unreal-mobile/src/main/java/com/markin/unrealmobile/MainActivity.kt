@@ -276,6 +276,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var wantedEscapeStartNanos = 0L
     private var medkitInventory = 0
     private var sprinting = false
+    private var missionStage = 0
+    private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
     private var program = 0
     private var positionHandle = 0
     private var mvpHandle = 0
@@ -309,7 +311,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         score = 0
         medkitInventory = 0
         sprinting = false
+        missionStage = 0
         wantedEscapeStartNanos = 0L
+        synchronized(meshBuffers) { meshBuffers.clear() }
         driving = false
         drivingVehicle = null
         health = 100
@@ -367,6 +371,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         cityWorld = false
         driving = false
         actors.clear()
+        synchronized(meshBuffers) { meshBuffers.clear() }
         // Floor, open-front lobby walls and entrance pillars.
         bankPart(5, bankBox(0f, -0.66f, 0f, 3.9f, 0.08f, 4.05f))
         bankPart(6,
@@ -504,7 +509,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun buildCityKit() {
         cityWorld = true
         actors.clear()
+        synchronized(meshBuffers) { meshBuffers.clear() }
         drivingVehicle = null
+        missionStage = 0
         bankPart(5, bankBox(0f, -0.66f, 0f, 36f, 0.08f, 36f))
         bankPart(14,
             bankBox(0f, -0.575f, 0f, 2.8f, 0.035f, 17f),
@@ -707,6 +714,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (now - wantedEscapeStartNanos >= 7_000_000_000L) {
                 wantedLevel = (wantedLevel - 1).coerceAtLeast(0)
                 wantedEscapeStartNanos = 0L
+                if (wantedLevel == 0 && missionStage == 2) missionStage = 3
                 val keepPolice = if (wantedLevel == 0) 0 else (1 + wantedLevel / 2).coerceAtMost(3)
                 actors.filter { it.kind == 22 }
                     .sortedByDescending { distance(playerX, playerZ, it.x, it.z) }
@@ -736,6 +744,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerZ = nearest.z
         drivingVehicle = nearest
         driving = true
+        if (cityWorld && missionStage == 1) {
+            missionStage = 2
+            wantedLevel = wantedLevel.coerceAtLeast(1)
+            wantedEscapeStartNanos = 0L
+            return "GETAWAY STARTED / HEAT " + wantedLevel
+        }
         return "ENTERED VEHICLE"
     }
 
@@ -782,7 +796,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun statusText(): String {
         return if (playing) {
-            val mission = if (coinTarget > 0 && score >= coinTarget) "MISSION COMPLETE" else "COINS $score/$coinTarget"
+            val mission = if (!cityWorld) "COINS $score/$coinTarget" else when (missionStage) {
+                0 -> "MISSION 1: LOOT $score/$coinTarget"
+                1 -> "MISSION 2: STEAL A CAR"
+                2 -> "MISSION 3: ESCAPE POLICE"
+                else -> "MISSION COMPLETE"
+            }
             (if (driving) "DRIVING" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "  /  HP " + health +
                 "  /  HEAT " + (if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel)) +
@@ -823,6 +842,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (found.isNotEmpty()) {
             actors.removeAll(found.toSet())
             score += found.size
+            if (cityWorld && missionStage == 0 && score >= coinTarget) missionStage = 1
         }
         val foundKits = actors.filter { it.kind == 25 && distance(playerX, playerZ, it.x, it.z) < 0.78f }
         if (foundKits.isNotEmpty()) {
@@ -864,6 +884,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("medkits", medkitInventory)
             .put("sprinting", sprinting)
             .put("bright", bright)
+            .put("missionStage", missionStage)
             .put("playing", playing)
             .put("driving", false)
             .put("worldMode", if (cityWorld) "city" else "custom")
@@ -876,6 +897,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val root = JSONObject(data)
             val array = root.getJSONArray("actors")
             actors.clear()
+            synchronized(meshBuffers) { meshBuffers.clear() }
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
                 var mesh: FloatArray? = null
@@ -901,6 +923,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
             sprinting = root.optBoolean("sprinting", false)
             bright = root.optBoolean("bright", true)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 3)
             wantedEscapeStartNanos = 0L
             driving = false
             drivingVehicle = null
@@ -999,6 +1022,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("mode", if (playing) "play" else "edit")
             .put("player", JSONObject().put("x", playerX.toDouble()).put("z", playerZ.toDouble()))
             .put("coins_collected", score)
+            .put("mission_stage", missionStage)
             .put("actors", items)
             .toString(2)
     }
@@ -1076,7 +1100,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         GLES20.glUseProgram(program)
         updateWorldAi()
         val snapshot = synchronized(this) {
-            Triple(actors.map { it.copy(mesh = it.mesh?.copyOf()) }, playerX, playerZ)
+            Triple(actors.map { it.copy(mesh = it.mesh) }, playerX, playerZ)
         }
         Matrix.setLookAtM(view, 0, snapshot.second, 2.6f, snapshot.third + 6.4f,
             snapshot.second, 0f, snapshot.third, 0f, 1f, 0f)
@@ -1109,7 +1133,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
                 in 4..25 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
-                    val meshBuffer = buffer(actor.mesh ?: FloatArray(0))
+                    val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
                         5 -> floatArrayOf(0.43f, 0.45f, 0.48f, 1f)
                         6 -> floatArrayOf(0.70f, 0.66f, 0.56f, 1f)
@@ -1195,6 +1219,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     private fun buffer(values: FloatArray): FloatBuffer =
         ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(values).also { it.position(0) }
+
+    private fun cachedMeshBuffer(values: FloatArray?): FloatBuffer {
+        if (values == null || values.isEmpty()) return cube
+        synchronized(meshBuffers) {
+            return meshBuffers[values] ?: buffer(values).also { meshBuffers[values] = it }
+        }
+    }
 
     private fun cubeVertices(): FloatArray {
         val p = arrayOf(
