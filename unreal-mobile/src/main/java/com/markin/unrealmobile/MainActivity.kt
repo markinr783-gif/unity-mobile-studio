@@ -146,6 +146,7 @@ class MainActivity : Activity() {
         tool("Garage") { refresh(renderer.garageAction()) }
         tool("Day / Night") { refresh(renderer.toggleLighting()) }
         tool("Fire") { refresh(renderer.fireWeapon()) }
+        tool("Reload") { refresh(renderer.reloadWeapon()) }
         tool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -368,6 +369,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var lastShotStartX = 0f
     private var lastShotStartZ = 0f
     private var lastWeaponFireNanos = 0L
+    private var magazineAmmo = 12
+    private var reserveAmmo = 60
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
     private val combinedMatrix = FloatArray(16)
@@ -466,6 +469,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         ambushResolved = false
         selectedHero = 0
         cash = 300
+        magazineAmmo = 12
+        reserveAmmo = 60
         wantedEscapeStartNanos = 0L
         synchronized(meshBuffers) { meshBuffers.clear() }
         driving = false
@@ -915,6 +920,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .filter { it.second < 5.2f }
             .minByOrNull { it.second }?.first
         if (target == null) return if (!prologueComplete && prologueStage == 8) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
+        if (magazineAmmo <= 0) return "MAGAZINE EMPTY / PRESS RELOAD"
+        magazineAmmo--
         lastWeaponFireNanos = fireNow
         lastShotStartX = playerX
         lastShotStartZ = playerZ
@@ -930,6 +937,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         }
         wantedLevel = (wantedLevel + 1).coerceAtMost(5)
         return "TARGET CLEARED  /  HEAT " + wantedLevel
+    }
+
+    @Synchronized
+    fun reloadWeapon(): String {
+        if (!playing) return "PRESS PLAY FIRST"
+        if (magazineAmmo >= 12) return "MAGAZINE ALREADY FULL"
+        if (reserveAmmo <= 0) return "NO RESERVE AMMO"
+        val loaded = minOf(12 - magazineAmmo, reserveAmmo)
+        magazineAmmo += loaded
+        reserveAmmo -= loaded
+        return "RELOADED  /  $magazineAmmo IN MAGAZINE  /  $reserveAmmo RESERVE"
     }
 
     @Synchronized
@@ -1405,6 +1423,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 "  /  HP " + health +
                 "  /  HEAT " + (if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel)) +
                 "  /  MED " + medkitInventory +
+                "  /  AMMO " + magazineAmmo + "/12+" + reserveAmmo +
                 "  /  CASH $" + cash + "  /  " + mission
         } else {
             "CITY EDITOR  /  " + actors.size + " OBJECTS  /  CITY WORLD BUILDER"
@@ -1738,6 +1757,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("storyVersion", 6)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
+            .put("magazineAmmo", magazineAmmo)
+            .put("reserveAmmo", reserveAmmo)
             .put("playing", playing)
             .put("driving", false)
             .put("worldMode", if (cityWorld) "city" else "custom")
@@ -1787,6 +1808,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             ambushStartNanos = 0L
             selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
+            magazineAmmo = root.optInt("magazineAmmo", 12).coerceIn(0, 12)
+            reserveAmmo = root.optInt("reserveAmmo", 60).coerceIn(0, 240)
             if (cityWorld && root.optInt("storyVersion", 0) < 4) {
                 val oldCash = cash
                 val oldHealth = health
