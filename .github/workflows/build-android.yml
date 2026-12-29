@@ -72,5 +72,6 @@ jobs:
             echo "APK is already up to date"
           else
             git commit -m "build: publish Bad Thef Auto APK [apk-bot]"
+            git pull --rebase origin main
             git push
           fi
