@@ -365,6 +365,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var lastShotNanos = 0L
     private var lastShotX = 0f
     private var lastShotZ = 0f
+    private var lastShotStartX = 0f
+    private var lastShotStartZ = 0f
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
     private val combinedMatrix = FloatArray(16)
@@ -910,6 +912,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .filter { it.second < 5.2f }
             .minByOrNull { it.second }?.first
         if (target == null) return if (!prologueComplete && prologueStage == 8) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
+        lastShotStartX = playerX
+        lastShotStartZ = playerZ
         lastShotX = target.x
         lastShotZ = target.z
         lastShotNanos = System.nanoTime()
@@ -2080,6 +2084,21 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
                 }
             }
+        }
+
+        // Short-lived tracer connects the player to the actual hit point.
+        if (frameNowNanos - lastShotNanos in 0L..150_000_000L) {
+            val tracerAge = (frameNowNanos - lastShotNanos).toFloat() / 150_000_000f
+            val dx = lastShotX - lastShotStartX
+            val dz = lastShotZ - lastShotStartZ
+            val length = sqrt(dx * dx + dz * dz).coerceAtLeast(0.1f)
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0,
+                (lastShotStartX + lastShotX) * 0.5f, 0.22f, (lastShotStartZ + lastShotZ) * 0.5f)
+            Matrix.rotateM(itemMatrix, 0, Math.toDegrees(kotlin.math.atan2(dx, dz).toDouble()).toFloat(), 0f, 1f, 0f)
+            Matrix.scaleM(itemMatrix, 0, 0.025f * (1f - tracerAge * 0.45f), 0.025f, length * 0.5f)
+            draw(cube, GLES20.GL_TRIANGLES, 36,
+                floatArrayOf(1f, 0.82f, 0.32f, 1f), combine(itemMatrix))
         }
 
         // Brief impact spark makes successful mobile weapon shots readable.
