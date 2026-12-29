@@ -1,0 +1,164 @@
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+
+namespace LastDays
+{
+    public sealed class MobileHUD : MonoBehaviour
+    {
+        public static Vector2 MoveInput { get; private set; }
+        public static bool SprintHeld { get; private set; }
+        private static Vector2 lookDelta;
+        private Text statusText;
+        private Text objectiveText;
+        private Text messageText;
+        private Text sprintLabel;
+
+        public static Vector2 ConsumeLookDelta()
+        {
+            Vector2 value = lookDelta;
+            lookDelta = Vector2.zero;
+            return value;
+        }
+
+        public static void SetMove(Vector2 value) { MoveInput = Vector2.ClampMagnitude(value, 1f); }
+        public static void AddLook(Vector2 value) { lookDelta += value; }
+
+        public void Build()
+        {
+            GameObject canvasObject = new GameObject("Mobile HUD Canvas");
+            Canvas canvas = canvasObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvasObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            canvasObject.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
+            canvasObject.GetComponent<CanvasScaler>().matchWidthOrHeight = 0.5f;
+            canvasObject.AddComponent<GraphicRaycaster>();
+            if (FindObjectOfType<EventSystem>() == null)
+            {
+                GameObject es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<StandaloneInputModule>();
+            }
+
+            statusText = MakeText(canvas.transform, "STATUS", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -25), new Vector2(520, 135), 30, TextAnchor.UpperLeft);
+            objectiveText = MakeText(canvas.transform, "OBJECTIVE", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(850, 90), 30, TextAnchor.UpperCenter);
+            messageText = MakeText(canvas.transform, "MESSAGE", new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(1000, 80), 34, TextAnchor.MiddleCenter);
+
+            RectTransform stick = MakePanel(canvas.transform, "Movement Joystick", new Vector2(0, 0), new Vector2(0, 0), new Vector2(175, 170), new Vector2(280, 280), new Color(0.04f, 0.06f, 0.07f, 0.42f));
+            VirtualJoystick joystick = stick.gameObject.AddComponent<VirtualJoystick>();
+            joystick.Initialize();
+            MakeButton(canvas.transform, "ATTACK", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-175, 180), new Vector2(230, 150), () => GameBootstrap.Instance?.Player?.Attack(), new Color(0.55f, 0.12f, 0.10f, 0.9f), 32);
+            Button sprint = MakeButton(canvas.transform, "RUN", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-420, 150), new Vector2(180, 115), ToggleSprint, new Color(0.13f, 0.20f, 0.24f, 0.9f), 27);
+            sprintLabel = sprint.GetComponentInChildren<Text>();
+            MakeLookPad(canvas.transform);
+            SetMessage("РИВЕРТОН • ДЕНЬ 1
+Найди припасы и выйди на связь.");
+        }
+
+        private void Update()
+        {
+            if (GameBootstrap.Instance == null || statusText == null) return;
+            SurvivalStats s = GameBootstrap.Instance.PlayerStats;
+            statusText.text = $"ЗДОРОВЬЕ  {s.Health:0}\nГОЛОД       {s.Hunger:0}\nЖАЖДА      {s.Thirst:0}\nВЫНОСЛ.    {s.Stamina:0}";
+            objectiveText.text = GameBootstrap.Instance.CurrentObjective;
+            if (sprintLabel != null) sprintLabel.text = SprintHeld ? "WALK" : "RUN";
+        }
+
+        public void SetMessage(string value)
+        {
+            if (messageText != null) messageText.text = value;
+            CancelInvoke(nameof(ClearMessage));
+            Invoke(nameof(ClearMessage), 4f);
+        }
+        private void ClearMessage() { if (messageText != null) messageText.text = ""; }
+        private void ToggleSprint() { SprintHeld = !SprintHeld; }
+
+        private static Text MakeText(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, int fontSize, TextAnchor alignment)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.pivot = new Vector2(anchorMin.x == 0.5f ? 0.5f : anchorMin.x, 1f);
+            rt.anchoredPosition = position; rt.sizeDelta = size;
+            Text text = go.AddComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.fontSize = fontSize; text.color = Color.white; text.alignment = alignment;
+            text.fontStyle = FontStyle.Bold; text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            return text;
+        }
+
+        private static RectTransform MakePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, Color color)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = position; rt.sizeDelta = size;
+            Image image = go.AddComponent<Image>(); image.color = color;
+            return rt;
+        }
+
+        private static Button MakeButton(Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction action, Color color, int fontSize)
+        {
+            RectTransform rt = MakePanel(parent, label + " Button", anchorMin, anchorMax, position, size, color);
+            Button button = rt.gameObject.AddComponent<Button>();
+            button.onClick.AddListener(action);
+            GameObject textObject = new GameObject("Label");
+            textObject.transform.SetParent(rt, false);
+            RectTransform textRt = textObject.AddComponent<RectTransform>();
+            textRt.anchorMin = Vector2.zero; textRt.anchorMax = Vector2.one; textRt.offsetMin = Vector2.zero; textRt.offsetMax = Vector2.zero;
+            Text text = textObject.AddComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf"); text.text = label;
+            text.fontSize = fontSize; text.fontStyle = FontStyle.Bold; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white;
+            return button;
+        }
+
+        private static void MakeLookPad(Transform parent)
+        {
+            RectTransform rt = MakePanel(parent, "Camera Look Pad", new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(0, 0), Vector2.zero, new Color(1, 1, 1, 0.001f));
+            rt.SetAsFirstSibling();
+            rt.offsetMin = new Vector2(0, 0); rt.offsetMax = new Vector2(0, 0);
+            rt.gameObject.AddComponent<LookPad>();
+        }
+    }
+
+    public sealed class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    {
+        private RectTransform background;
+        private RectTransform knob;
+        public void Initialize()
+        {
+            background = GetComponent<RectTransform>();
+            GameObject knobObject = new GameObject("Knob");
+            knobObject.transform.SetParent(transform, false);
+            knob = knobObject.AddComponent<RectTransform>();
+            knob.sizeDelta = new Vector2(105, 105);
+            knob.anchorMin = knob.anchorMax = new Vector2(0.5f, 0.5f);
+            Image image = knobObject.AddComponent<Image>(); image.color = new Color(0.8f, 0.86f, 0.88f, 0.72f);
+        }
+        public void OnPointerDown(PointerEventData eventData) { OnDrag(eventData); }
+        public void OnDrag(PointerEventData eventData)
+        {
+            Vector2 local;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(background, eventData.position, eventData.pressEventCamera, out local);
+            float radius = background.sizeDelta.x * 0.36f;
+            Vector2 clamped = Vector2.ClampMagnitude(local, radius);
+            knob.anchoredPosition = clamped;
+            MobileHUD.SetMove(clamped / Mathf.Max(1f, radius));
+        }
+        public void OnPointerUp(PointerEventData eventData) { knob.anchoredPosition = Vector2.zero; MobileHUD.SetMove(Vector2.zero); }
+    }
+
+    public sealed class LookPad : MonoBehaviour, IPointerDownHandler, IDragHandler
+    {
+        private Vector2 last;
+        public void OnPointerDown(PointerEventData eventData) { last = eventData.position; }
+        public void OnDrag(PointerEventData eventData)
+        {
+            Vector2 current = eventData.position;
+            MobileHUD.AddLook(current - last);
+            last = current;
+        }
+    }
+}
