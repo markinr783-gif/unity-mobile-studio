@@ -8,11 +8,18 @@ namespace LastDays
     {
         public PickupType Type;
         private float spin;
+        private Vector3 startPosition;
+
+        private void Start()
+        {
+            startPosition = transform.position;
+        }
 
         private void Update()
         {
-            transform.Rotate(0f, 55f * Time.deltaTime, 0f, Space.World);
             spin += Time.deltaTime;
+            transform.position = startPosition + Vector3.up * (Mathf.Sin(spin * 2f) * 0.12f);
+            transform.Rotate(0f, 55f * Time.deltaTime, 0f, Space.World);
         }
 
         private void OnTriggerEnter(Collider other)
