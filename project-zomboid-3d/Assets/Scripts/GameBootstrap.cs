@@ -118,8 +118,13 @@ namespace LastDays
                 Time.timeScale = 0f;
                 MobileHUD.SetMove(Vector2.zero);
                 MobileHUD.SetSprint(false);
+                MobileHUD.ResetLookInput();
+                // Do not let Continue reload an older pre-death snapshot.
+                PlayerPrefs.DeleteKey("LastDays.SaveVersion");
+                PlayerPrefs.Save();
                 hud?.SetMessage("ТЫ ПОГИБ\nРивертон тебя не отпустил...");
-                CurrentObjective = "КОНЕЦ ИГРЫ • Перезапусти сцену, чтобы попробовать снова.";
+                CurrentObjective = "КОНЕЦ ИГРЫ • Начни новую попытку, чтобы выжить снова.";
+                Debug.Log("[LastDays] Game over. The previous continue-save was invalidated.");
             }
         }
 
