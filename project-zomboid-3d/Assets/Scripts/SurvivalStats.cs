@@ -9,6 +9,11 @@ namespace LastDays
         public float Thirst { get; private set; } = 100f;
         public float Stamina { get; private set; } = 100f;
 
+        public int FoodItems { get; private set; }
+        public int WaterBottles { get; private set; }
+        public int Medkits { get; private set; }
+        public int AmmoBoxes { get; private set; }
+
         private void Update()
         {
             if (Health <= 0f) return;
@@ -27,9 +32,34 @@ namespace LastDays
                 Stamina = Mathf.Min(100f, Stamina + 11f * Time.deltaTime);
         }
 
-        public void AddFood(float amount) => Hunger = Mathf.Min(100f, Hunger + amount);
-        public void AddWater(float amount) => Thirst = Mathf.Min(100f, Thirst + amount);
-        public void Heal(float amount) => Health = Mathf.Min(100f, Health + amount);
+        public void AddFoodItem() => FoodItems = Mathf.Min(99, FoodItems + 1);
+        public void AddWaterItem() => WaterBottles = Mathf.Min(99, WaterBottles + 1);
+        public void AddMedkitItem() => Medkits = Mathf.Min(99, Medkits + 1);
+        public void AddAmmo() => AmmoBoxes = Mathf.Min(99, AmmoBoxes + 1);
+
+        public bool TryEat()
+        {
+            if (FoodItems <= 0 || Hunger >= 99f) return false;
+            FoodItems--;
+            Hunger = Mathf.Min(100f, Hunger + 42f);
+            return true;
+        }
+
+        public bool TryDrink()
+        {
+            if (WaterBottles <= 0 || Thirst >= 99f) return false;
+            WaterBottles--;
+            Thirst = Mathf.Min(100f, Thirst + 48f);
+            return true;
+        }
+
+        public bool TryUseMedkit()
+        {
+            if (Medkits <= 0 || Health >= 99f) return false;
+            Medkits--;
+            Health = Mathf.Min(100f, Health + 48f);
+            return true;
+        }
 
         public void TakeDamage(float amount)
         {

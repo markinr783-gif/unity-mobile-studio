@@ -9,13 +9,15 @@ namespace LastDays
         public SurvivalStats PlayerStats { get; private set; }
         public bool IsGameOver { get; private set; }
         public int Kills => kills;
-        public bool RadioUnlocked => supplies >= 2 && !radioReached;
+        public bool RadioUnlocked => hasFood && hasWater && !radioReached;
         public Vector3 RadioStationPosition { get; private set; }
-        public string CurrentObjective { get; private set; } = "Соберите воду и еду (0/2).";
+        public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
         private MobileHUD hud;
         private int supplies;
         private int kills;
         private bool radioReached;
+        private bool hasFood;
+        private bool hasWater;
         private Transform worldRoot;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -212,23 +214,45 @@ namespace LastDays
         {
             switch (type)
             {
-                case PickupType.Food: PlayerStats.AddFood(38f); supplies++; hud.SetMessage("Ты нашёл консервы."); break;
-                case PickupType.Water: PlayerStats.AddWater(45f); supplies++; hud.SetMessage("Бутылка воды. Это пригодится."); break;
-                case PickupType.Medkit: PlayerStats.Heal(45f); hud.SetMessage("Аптечка использована."); break;
-                case PickupType.Ammo: hud.SetMessage("Найдены патроны. Пока оставим их про запас."); break;
+                case PickupType.Food:
+                    PlayerStats.AddFoodItem();
+                    hasFood = true;
+                    supplies++;
+                    hud.SetMessage("Консервы убраны в рюкзак. Нажми ЕДА, чтобы поесть.");
+                    break;
+                case PickupType.Water:
+                    PlayerStats.AddWaterItem();
+                    hasWater = true;
+                    supplies++;
+                    hud.SetMessage("Бутылка воды в рюкзаке. Нажми ВОДА, чтобы пить.");
+                    break;
+                case PickupType.Medkit:
+                    PlayerStats.AddMedkitItem();
+                    hud.SetMessage("Аптечка добавлена в рюкзак.");
+                    break;
+                case PickupType.Ammo:
+                    PlayerStats.AddAmmo();
+                    hud.SetMessage("Патроны подобраны и сохранены.");
+                    break;
             }
-            if (supplies >= 2 && !radioReached)
-                CurrentObjective = "Доберитесь до радиостанции на востоке (маркер у вышки).";
-            else if (!radioReached)
-                CurrentObjective = $"Соберите воду и еду ({Mathf.Min(supplies, 2)}/2).";
+
+            if (radioReached) return;
+            if (hasFood && hasWater)
+                CurrentObjective = "Доберитесь до радиостанции на востоке (у высокой вышки).";
+            else if (hasFood)
+                CurrentObjective = "Найдите бутылку воды (1/2).";
+            else if (hasWater)
+                CurrentObjective = "Найдите консервы (1/2).";
+            else
+                CurrentObjective = "Найдите консервы и воду (0/2).";
         }
 
         public void ReachRadioStation()
         {
             if (radioReached) return;
-            if (supplies < 2)
+            if (!hasFood || !hasWater)
             {
-                hud.SetMessage("Сначала нужны вода и еда. Ищи припасы в городе.");
+                hud.SetMessage("Для пути дальше нужны и еда, и вода.");
                 return;
             }
             radioReached = true;

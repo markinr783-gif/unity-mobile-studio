@@ -14,6 +14,9 @@ namespace LastDays
         private Text objectiveText;
         private Text messageText;
         private Text sprintLabel;
+        private Text foodLabel;
+        private Text waterLabel;
+        private Text medkitLabel;
 
         public static Vector2 ConsumeLookDelta()
         {
@@ -44,7 +47,7 @@ namespace LastDays
                 es.AddComponent<StandaloneInputModule>();
             }
 
-            statusText = MakeText(canvas.transform, "STATUS", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -25), new Vector2(560, 175), 28, TextAnchor.UpperLeft);
+            statusText = MakeText(canvas.transform, "STATUS", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -25), new Vector2(560, 210), 28, TextAnchor.UpperLeft);
             objectiveText = MakeText(canvas.transform, "OBJECTIVE", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(900, 125), 28, TextAnchor.UpperCenter);
             messageText = MakeText(canvas.transform, "MESSAGE", new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(1000, 80), 34, TextAnchor.MiddleCenter);
 
@@ -54,6 +57,12 @@ namespace LastDays
             MakeButton(canvas.transform, "ATTACK", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-175, 180), new Vector2(230, 150), () => GameBootstrap.Instance?.Player?.Attack(), new Color(0.55f, 0.12f, 0.10f, 0.9f), 32);
             Button sprint = MakeButton(canvas.transform, "RUN", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-420, 150), new Vector2(180, 115), ToggleSprint, new Color(0.13f, 0.20f, 0.24f, 0.9f), 27);
             sprintLabel = sprint.GetComponentInChildren<Text>();
+            Button eat = MakeButton(canvas.transform, "ЕДА 0", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-650, 150), new Vector2(145, 100), Eat, new Color(0.30f, 0.24f, 0.10f, 0.92f), 21);
+            foodLabel = eat.GetComponentInChildren<Text>();
+            Button drink = MakeButton(canvas.transform, "ВОДА 0", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-815, 150), new Vector2(145, 100), Drink, new Color(0.08f, 0.28f, 0.38f, 0.92f), 19);
+            waterLabel = drink.GetComponentInChildren<Text>();
+            Button medkit = MakeButton(canvas.transform, "АПТЕЧКА 0", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-980, 150), new Vector2(155, 100), UseMedkit, new Color(0.27f, 0.30f, 0.27f, 0.92f), 17);
+            medkitLabel = medkit.GetComponentInChildren<Text>();
             MakeLookPad(canvas.transform);
             SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
         }
@@ -74,6 +83,9 @@ namespace LastDays
             }
             objectiveText.text = objective;
             if (sprintLabel != null) sprintLabel.text = SprintHeld ? "WALK" : "RUN";
+            if (foodLabel != null) foodLabel.text = $"ЕДА {s.FoodItems}";
+            if (waterLabel != null) waterLabel.text = $"ВОДА {s.WaterBottles}";
+            if (medkitLabel != null) medkitLabel.text = $"АПТЕЧКА {s.Medkits}";
         }
 
         public void SetMessage(string value)
@@ -84,6 +96,30 @@ namespace LastDays
         }
         private void ClearMessage() { if (messageText != null) messageText.text = ""; }
         private void ToggleSprint() { SprintHeld = !SprintHeld; }
+
+        private void Eat()
+        {
+            SurvivalStats stats = GameBootstrap.Instance != null ? GameBootstrap.Instance.PlayerStats : null;
+            SetMessage(stats != null && stats.TryEat()
+                ? "Ты поел. Голод немного отступил."
+                : "Еды нет или ты пока не голоден.");
+        }
+
+        private void Drink()
+        {
+            SurvivalStats stats = GameBootstrap.Instance != null ? GameBootstrap.Instance.PlayerStats : null;
+            SetMessage(stats != null && stats.TryDrink()
+                ? "Ты сделал несколько глотков воды."
+                : "Воды нет или жажда пока не мучает.");
+        }
+
+        private void UseMedkit()
+        {
+            SurvivalStats stats = GameBootstrap.Instance != null ? GameBootstrap.Instance.PlayerStats : null;
+            SetMessage(stats != null && stats.TryUseMedkit()
+                ? "Аптечка использована. Здоровье восстановлено."
+                : "Аптечки нет или здоровье уже в норме.");
+        }
 
         private static Text MakeText(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, int fontSize, TextAnchor alignment)
         {
