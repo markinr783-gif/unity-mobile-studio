@@ -92,6 +92,14 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             })
         }
+        tool("Story") {
+            AlertDialog.Builder(this)
+                .setTitle("BAD THEF AUTO · СЮЖЕТ")
+                .setMessage(renderer.storyText())
+                .setPositiveButton("Продолжить", null)
+                .setNegativeButton("Закрыть", null)
+                .show()
+        }
         tool("AI Bridge") { showAiBridge() }
         tool("Add Wall") { renderer.addActor(1); refresh() }
         tool("Add Coin") { renderer.addActor(2); refresh() }
@@ -868,13 +876,30 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun storyText(): String {
+        if (!cityWorld) return "СЮЖЕТ ГОРОДА\nПереключись в режим City World, чтобы начать кампанию."
+        return when (missionStage) {
+            0 -> "ПРОЛОГ — ЧУЖОЙ ДОЛГ\n\nЛеон Вейл возвращается в старый район и получает от курьера Мары запечатанные пакеты. Внутри — документы, из-за которых крупная городская компания может потерять всё.\n\nМАРА: «Собери восемь пакетов. Не открывай их на улице — за районом уже наблюдают».\n\nЗАДАНИЕ: собери 8 пакетов."
+            1 -> "ГЛАВА 1 — СЛЕДЫ\n\nПакеты собраны. На записях камер уже появился Леон, а неизвестный отправитель вызвал патруль. Мара просит не идти домой.\n\nМАРА: «Бери машину и уходи. Я попробую выяснить, кто слил маршрут».\n\nЗАДАНИЕ: найди свободную машину и сядь за руль."
+            2 -> "ГЛАВА 1 — ГОРОД НЕ СПИТ\n\nПолиция получила ориентировку на машину. Заказчик явно знает каждый шаг Леона.\n\nМАРА ПО СВЯЗИ: «Не возвращайся к моему пункту. Сбрось хвост и не попадайся патрулям».\n\nЗАДАНИЕ: оторвись от полиции и дождись исчезновения уровня розыска."
+            3 -> "ГЛАВА 1 — СТАРЫЙ ГАРАЖ\n\nПосле погони Мара признаётся, что не вызывала полицию. Она отправляет Леона к механику Иво в южный гараж. Там можно проверить документы.\n\nМАРА: «Иво давно держит мастерскую. Он поймёт, что спрятано в этих бумагах».\n\nЗАДАНИЕ: доберись до гаража на юге города."
+            4 -> "ГЛАВА 1 — ТРИ КЛЮЧА\n\nИво обнаруживает в документах координаты трёх городских ретрансляторов. На них хранятся копии платежей и переписки.\n\nИВО: «Это не просто махинации. В контракте стоит подпись Виктора Восса. Забери три носителя, пока серверы не очистили».\n\nЗАДАНИЕ: собери носители данных $score/$coinTarget."
+            5 -> "ГЛАВА 1 — ОБРАТНЫЙ ПУТЬ\n\nВсе три носителя у Леона. В логах есть платежи, связывающие Восса с подставными фирмами. Но теперь Восс знает, что кто-то добрался до архива.\n\nИВО: «Возвращайся в гараж. Дальше решим, кому можно доверять».\n\nЗАДАНИЕ: вернись к Иво в южный гараж."
+            else -> "ГЛАВА 1 ЗАВЕРШЕНА — ЦЕНА ПРАВДЫ\n\nИво делает копию архива. Имя Виктора Восса встречается в каждом важном документе. Последняя запись указывает на грузовой терминал старого порта.\n\nИВО: «Теперь это больше, чем история одного района. Восс не отдаст архив без борьбы».\n\nПРОДОЛЖЕНИЕ: следующая глава приведёт Леона к порту."
+        }
+    }
+
+    @Synchronized
     fun statusText(): String {
         return if (playing) {
             val mission = if (!cityWorld) "COINS $score/$coinTarget" else when (missionStage) {
-                0 -> "MISSION 1: LOOT $score/$coinTarget"
-                1 -> "MISSION 2: STEAL A CAR"
-                2 -> "MISSION 3: ESCAPE POLICE"
-                else -> "MISSION COMPLETE"
+                0 -> "PROLOGUE: PACKETS $score/$coinTarget"
+                1 -> "CH1: STEAL A CAR"
+                2 -> "CH1: ESCAPE POLICE"
+                3 -> "CH1: REACH SOUTH GARAGE"
+                4 -> "CH1: DATA DRIVES $score/$coinTarget"
+                5 -> "CH1: RETURN TO GARAGE"
+                else -> "CHAPTER 1 COMPLETE"
             }
             (if (driving) "DRIVING" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "  /  HP " + health +
@@ -922,12 +947,30 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (cityWorld && missionStage == 0 && score >= coinTarget) {
                 missionStage = 1
                 cash += 400
+            } else if (cityWorld && missionStage == 4 && score >= coinTarget) {
+                missionStage = 5
             }
         }
         val foundKits = actors.filter { it.kind == 25 && distance(playerX, playerZ, it.x, it.z) < 0.78f }
         if (foundKits.isNotEmpty()) {
             actors.removeAll(foundKits.toSet())
             medkitInventory = (medkitInventory + foundKits.size).coerceAtMost(9)
+        }
+
+        // Story chapter 1: meet Ivo at the south garage, recover three data drives,
+        // then return to the same safehouse to close the chapter.
+        if (cityWorld && distance(playerX, playerZ, 2.8f, -12.0f) < 1.85f) {
+            if (missionStage == 3) {
+                missionStage = 4
+                score = 0
+                coinTarget = 3
+                actors.add(WorldActor(2, -12.2f, -6.0f))
+                actors.add(WorldActor(2, 12.2f, 6.0f))
+                actors.add(WorldActor(2, -6.0f, 12.2f))
+            } else if (missionStage == 5) {
+                missionStage = 6
+                cash += 800
+            }
         }
         return true
     }
@@ -1008,7 +1051,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
             sprinting = root.optBoolean("sprinting", false)
             bright = root.optBoolean("bright", true)
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 3)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 6)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
             wantedEscapeStartNanos = 0L
             driving = false
