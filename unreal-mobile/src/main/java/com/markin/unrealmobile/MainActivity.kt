@@ -251,7 +251,8 @@ private data class WorldActor(
     var x: Float,
     var z: Float,
     var mesh: FloatArray? = null,
-    var paint: Int = 0
+    var paint: Int = 0,
+    var style: Int = 0
 )
 
 private class WorldRenderer : GLSurfaceView.Renderer {
@@ -280,6 +281,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var medkitInventory = 0
     private var sprinting = false
     private var missionStage = 0
+    private var lastPlayerMoveNanos = 0L
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
     private var program = 0
@@ -309,7 +311,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         actors.add(WorldActor(2, -2.0f, -1.7f))
         actors.add(WorldActor(2, 0.0f, -2.3f))
         actors.add(WorldActor(2, 2.0f, 1.7f))
-        actors.add(WorldActor(3, 1.8f, -2.1f))
+        actors.add(WorldActor(3, 1.8f, -2.1f, style = 5))
         playerX = 0f
         playerZ = 1.8f
         score = 0
@@ -492,13 +494,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     private fun addCivilian(x: Float, z: Float, outfit: Float) {
-        val person = mergeCityMeshes(
-            bankBox(0f, -0.22f, 0f, 0.34f, 0.54f, 0.30f),
-            bankSphere(0f, 0.22f, 0f, 0.22f, 0.23f, 0.22f),
-            bankBox(-0.22f, -0.27f, 0f, 0.12f, 0.42f, 0.13f),
-            bankBox(0.22f, -0.27f, 0f, 0.12f, 0.42f, 0.13f)
-        )
-        actors.add(WorldActor(23, x, z, person))
+        actors.add(WorldActor(23, x, z, style = outfit.toInt().coerceIn(0, 4)))
     }
 
     private fun addHealthPickup(x: Float, z: Float) {
@@ -605,16 +601,16 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
         // Civilians and street trouble make the block feel inhabited.
         addCivilian(-2.75f, -0.35f, 0f)
-        addCivilian(2.75f, 0.35f, 0f)
-        addCivilian(-2.55f, 4.15f, 0f)
-        addCivilian(2.55f, -4.15f, 0f)
-        actors.add(WorldActor(3, -0.95f, 1.25f))
-        actors.add(WorldActor(3, 1.15f, -1.15f))
+        addCivilian(2.75f, 0.35f, 1f)
+        addCivilian(-2.55f, 4.15f, 2f)
+        addCivilian(2.55f, -4.15f, 3f)
+        actors.add(WorldActor(3, -0.95f, 1.25f, style = 5))
+        actors.add(WorldActor(3, 1.15f, -1.15f, style = 5))
         addPoliceCar(-0.8f, -6.3f)
-        addCivilian(-12.4f, 1.1f, 0f)
-        addCivilian(12.4f, -1.1f, 0f)
-        addCivilian(1.1f, 12.4f, 0f)
-        addCivilian(-1.1f, -12.4f, 0f)
+        addCivilian(-12.4f, 1.1f, 1f)
+        addCivilian(12.4f, -1.1f, 2f)
+        addCivilian(1.1f, 12.4f, 3f)
+        addCivilian(-1.1f, -12.4f, 4f)
 
         playerX = 0f
         playerZ = 5.2f
@@ -875,6 +871,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (blocked) return true
         playerX = nextX
         playerZ = nextZ
+        if (!driving) lastPlayerMoveNanos = System.nanoTime()
         if (driving) {
             drivingVehicle?.x = playerX
             drivingVehicle?.z = playerZ
@@ -920,6 +917,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
+                .put("style", actor.style)
             actor.mesh?.let { values ->
                 val meshArray = JSONArray()
                 values.forEach { meshArray.put(it.toDouble()) }
@@ -965,7 +963,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
-                    item.optInt("paint", 0).coerceIn(0, 4)
+                    item.optInt("paint", 0).coerceIn(0, 4),
+                    item.optInt("style", 0).coerceIn(0, 5)
                 ))
             }
             if (actors.isEmpty()) resetLevelData()
@@ -1072,6 +1071,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
+                .put("style", actor.style)
                 .put("vertices", actor.mesh?.size?.div(3) ?: 0))
         }
         return JSONObject()
@@ -1152,6 +1152,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        val frameNowNanos = System.nanoTime()
         if (bright) GLES20.glClearColor(0.055f, 0.075f, 0.11f, 1f)
         else GLES20.glClearColor(0.018f, 0.023f, 0.035f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
@@ -1185,9 +1186,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(1f, 0.78f, 0.12f, 1f), combine(itemMatrix))
                 }
                 3 -> {
-                    Matrix.translateM(itemMatrix, 0, actor.x, -0.30f, actor.z)
-                    Matrix.scaleM(itemMatrix, 0, 0.62f, 0.62f, 0.62f)
-                    draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.92f, 0.18f, 0.24f, 1f), combine(itemMatrix))
+                    val phase = (frameNowNanos / 210_000_000.0 + actor.x * 2.0).toFloat()
+                    drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 5), phase, false)
+                }
+                23 -> {
+                    val phase = (frameNowNanos / 190_000_000.0 + actor.x * 1.6 + actor.z).toFloat()
+                    drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 4), phase, true)
                 }
                 in 4..26 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
@@ -1237,15 +1241,51 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(0.055f, 0.06f, 0.07f, 1f), combine(itemMatrix))
             }
         } else {
-            Matrix.setIdentityM(itemMatrix, 0)
-            Matrix.translateM(itemMatrix, 0, snapshot.second, -0.10f, snapshot.third)
-            Matrix.scaleM(itemMatrix, 0, 0.38f, 0.58f, 0.30f)
-            draw(cube, GLES20.GL_TRIANGLES, 36, if (playing) floatArrayOf(0.22f, 0.92f, 0.48f, 1f) else floatArrayOf(0.18f, 0.72f, 0.48f, 1f), combine(itemMatrix))
-            Matrix.setIdentityM(itemMatrix, 0)
-            Matrix.translateM(itemMatrix, 0, snapshot.second, 0.38f, snapshot.third)
-            Matrix.scaleM(itemMatrix, 0, 0.24f, 0.24f, 0.24f)
-            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(0.82f, 0.63f, 0.46f, 1f), combine(itemMatrix))
+            val playerMoving = playing && frameNowNanos - lastPlayerMoveNanos < 520_000_000L
+            val playerPhase = (frameNowNanos / (if (sprinting) 78_000_000L else 118_000_000L)).toFloat()
+            drawHumanoid(snapshot.second, snapshot.third, 4, playerPhase, playerMoving, true)
         }
+    }
+
+    private fun drawHumanoid(x: Float, z: Float, outfit: Int, phase: Float, moving: Boolean, player: Boolean = false) {
+        val walk = if (moving) sin(phase) * if (sprinting && player) 34f else 23f else sin(phase * 0.35f) * 2.2f
+        val shirt = when (outfit) {
+            0 -> floatArrayOf(0.10f, 0.52f, 0.62f, 1f)
+            1 -> floatArrayOf(0.16f, 0.34f, 0.72f, 1f)
+            2 -> floatArrayOf(0.58f, 0.22f, 0.34f, 1f)
+            3 -> floatArrayOf(0.78f, 0.48f, 0.12f, 1f)
+            4 -> floatArrayOf(0.12f, 0.58f, 0.32f, 1f)
+            else -> floatArrayOf(0.72f, 0.12f, 0.12f, 1f)
+        }
+        val pants = when (outfit % 3) {
+            0 -> floatArrayOf(0.12f, 0.16f, 0.23f, 1f)
+            1 -> floatArrayOf(0.25f, 0.23f, 0.20f, 1f)
+            else -> floatArrayOf(0.16f, 0.24f, 0.28f, 1f)
+        }
+        val skin = floatArrayOf(0.78f, 0.57f, 0.43f, 1f)
+        val hair = if (outfit % 2 == 0) floatArrayOf(0.12f, 0.085f, 0.06f, 1f) else floatArrayOf(0.28f, 0.16f, 0.08f, 1f)
+        fun part(px: Float, py: Float, pz: Float, sx: Float, sy: Float, sz: Float, color: FloatArray, swing: Float = 0f, round: Boolean = false) {
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, x + px, py, z + pz)
+            if (swing != 0f) Matrix.rotateM(itemMatrix, 0, swing, 1f, 0f, 0f)
+            Matrix.scaleM(itemMatrix, 0, sx, sy, sz)
+            val mesh = if (round) sphere else cube
+            val count = if (round) sphere.capacity() / 3 else 36
+            draw(mesh, GLES20.GL_TRIANGLES, count, color, combine(itemMatrix))
+        }
+        // Torso, neck, head and hair cap give the silhouette clear human proportions.
+        part(0f, -0.14f, 0f, 0.34f, 0.46f, 0.23f, shirt)
+        part(0f, 0.12f, 0f, 0.12f, 0.12f, 0.12f, skin)
+        part(0f, 0.32f, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
+        part(0f, 0.49f, -0.015f, 0.23f, 0.10f, 0.23f, hair)
+        // Opposing arm and leg swings create a simple walk/run cycle.
+        part(-0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, walk)
+        part(0.25f, -0.15f, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
+        part(-0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
+        part(0.12f, -0.48f, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
+        val shoe = floatArrayOf(0.055f, 0.06f, 0.07f, 1f)
+        part(-0.12f, -0.62f, 0.05f, 0.15f, 0.08f, 0.22f, shoe)
+        part(0.12f, -0.62f, 0.05f, 0.15f, 0.08f, 0.22f, shoe)
     }
 
     private fun carPaintColor(paint: Int): FloatArray = when (paint.coerceIn(0, 4)) {
