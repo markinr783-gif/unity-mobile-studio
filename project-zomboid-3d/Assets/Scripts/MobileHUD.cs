@@ -40,6 +40,8 @@ namespace LastDays
             Canvas canvas = canvasObject.AddComponent<Canvas>();
             canvasRoot = canvas.transform;
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = 100;
             canvasObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             canvasObject.GetComponent<CanvasScaler>().referenceResolution = new Vector2(1920, 1080);
             canvasObject.GetComponent<CanvasScaler>().matchWidthOrHeight = 0.5f;
@@ -114,13 +116,29 @@ namespace LastDays
         private void BuildMainMenu()
         {
             Time.timeScale = 0f;
-            RectTransform panel = MakePanel(canvasRoot, "Main Menu", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 560), new Color(0.025f, 0.04f, 0.045f, 0.96f));
-            mainMenu = panel.gameObject;
+
+            // Full-screen overlay guarantees the menu is above the HUD and game world.
+            RectTransform overlay = MakePanel(canvasRoot, "Main Menu Overlay",
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                new Color(0.015f, 0.025f, 0.03f, 0.94f));
+            overlay.offsetMin = Vector2.zero;
+            overlay.offsetMax = Vector2.zero;
+            mainMenu = overlay.gameObject;
+
+            RectTransform panel = MakePanel(mainMenu.transform, "Main Menu Card",
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(820, 560),
+                new Color(0.035f, 0.055f, 0.06f, 1f));
+
             MakeText(panel, "GAME TITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -85), new Vector2(740, 100), 52, TextAnchor.MiddleCenter).text = "ПОСЛЕДНИЕ ДНИ";
             MakeText(panel, "GAME SUBTITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -175), new Vector2(740, 70), 25, TextAnchor.MiddleCenter).text = "ЭПИДЕМИЯ • РИВЕРТОН";
             MakeText(panel, "MENU DESCRIPTION", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 35), new Vector2(680, 100), 24, TextAnchor.MiddleCenter).text = "Собирай припасы. Избегай заражённых.\nНайди источник радиосигнала.";
-            MakeButton(panel, "НАЧАТЬ ИГРУ", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 105), new Vector2(420, 105), StartGame, new Color(0.22f, 0.34f, 0.25f, 1f), 30);
-            MakeText(panel, "MENU FOOTER", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 35), new Vector2(700, 45), 17, TextAnchor.MiddleCenter).text = "МОБИЛЬНАЯ ВЕРСИЯ • АВТОСОХРАНЕНИЕ НЕ ДОСТУПНО";
+            MakeButton(panel, "НАЧАТЬ ИГРУ", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 105), new Vector2(420, 105), StartGame, new Color(0.22f, 0.42f, 0.28f, 1f), 30);
+            MakeText(panel, "MENU FOOTER", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 35), new Vector2(700, 45), 17, TextAnchor.MiddleCenter).text = "МОБИЛЬНАЯ ВЕРСИЯ • НАЖМИ, ЧТОБЫ НАЧАТЬ";
+
+            Canvas.ForceUpdateCanvases();
+            mainMenu.SetActive(true);
+            mainMenu.transform.SetAsLastSibling();
         }
 
         private void StartGame()
