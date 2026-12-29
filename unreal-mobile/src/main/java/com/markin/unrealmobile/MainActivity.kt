@@ -61,7 +61,7 @@ class MainActivity : Activity() {
         fun tool(label: String, action: () -> Unit) {
             strip.addView(Button(this).apply {
                 text = label; isAllCaps = false
-                setOnClickListener(action)
+                setOnClickListener { action() }
             })
         }
         tool("Place Actor") { renderer.addActor(); title.text = "UNREAL MOBILE  /  ACTOR PLACED" }

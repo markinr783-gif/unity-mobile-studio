@@ -62,7 +62,7 @@ class MainActivity : Activity() {
             strip.addView(Button(this).apply {
                 text = label
                 isAllCaps = false
-                setOnClickListener(action)
+                setOnClickListener { action() }
             })
         }
         tool("Add Cube") { renderer.setPrimitive(0); title.text = "BLENDER MOBILE  /  CUBE ADDED" }
