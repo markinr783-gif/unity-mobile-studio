@@ -37,6 +37,13 @@ namespace LastDays
         public static void SetSprint(bool value) { SprintHeld = value; }
         public static void AddLook(Vector2 value) { lookDelta += value; }
 
+        private static void ResetTouchInput()
+        {
+            MoveInput = Vector2.zero;
+            SprintHeld = false;
+            lookDelta = Vector2.zero;
+        }
+
         public void Build()
         {
             menuVisible = true;
@@ -289,6 +296,7 @@ namespace LastDays
 
         private void StartGame(bool freeRoam)
         {
+            ResetTouchInput();
             menuVisible = false;
             Time.timeScale = 1f;
             if (freeRoam) GameBootstrap.Instance?.EnableFreeRoam();
@@ -410,7 +418,23 @@ namespace LastDays
 
         private void OnDisable()
         {
+            ResetPointer();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) ResetPointer();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) ResetPointer();
+        }
+
+        private void ResetPointer()
+        {
             activePointerId = int.MinValue;
+            if (knob != null) knob.anchoredPosition = Vector2.zero;
             MobileHUD.SetMove(Vector2.zero);
         }
     }
@@ -438,5 +462,15 @@ namespace LastDays
                 activePointerId = int.MinValue;
         }
         private void OnDisable() { activePointerId = int.MinValue; }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) activePointerId = int.MinValue;
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) activePointerId = int.MinValue;
+        }
     }
 }
