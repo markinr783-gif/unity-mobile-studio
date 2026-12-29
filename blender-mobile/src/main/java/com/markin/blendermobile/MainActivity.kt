@@ -65,8 +65,8 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             })
         }
-        tool("Add Cube") { renderer.setPrimitive(0); title.text = "BLENDER MOBILE  /  CUBE ADDED" }
-        tool("Add Sphere") { renderer.setPrimitive(1); title.text = "BLENDER MOBILE  /  UV SPHERE" }
+        tool("Add Cube") { renderer.selectPrimitive(0); title.text = "BLENDER MOBILE  /  CUBE ADDED" }
+        tool("Add Sphere") { renderer.selectPrimitive(1); title.text = "BLENDER MOBILE  /  UV SPHERE" }
         tool("Rotate") { renderer.rotateStep(); title.text = "BLENDER MOBILE  /  ROTATE MODE" }
         tool("Material") { renderer.nextMaterial(); title.text = "BLENDER MOBILE  /  MATERIAL CHANGED" }
         tool("Reset View") { renderer.reset(); title.text = "BLENDER MOBILE  /  VIEW RESET" }
@@ -100,7 +100,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private val vp = FloatArray(16)
     private val mvp = FloatArray(16)
 
-    fun setPrimitive(value: Int) { primitive = value }
+    fun selectPrimitive(value: Int) { primitive = value }
     fun nextMaterial() { material = (material + 1) % 4 }
     fun rotateStep() { angleY += 35f; angleX -= 12f }
     fun reset() { angleX = -18f; angleY = 28f }
