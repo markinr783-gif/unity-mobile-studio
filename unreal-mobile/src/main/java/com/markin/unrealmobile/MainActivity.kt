@@ -845,7 +845,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             return "ОХРАННИК УСТРАНЁН / ОСВОБОДИ МАЙКЛА"
         }
         if (!prologueComplete && prologueStage == 8) {
-            return if (actors.none { it.kind == 3 }) "ПУТЬ СВОБОДЕН / ИДИ К МАЙКЛУ" else "ПРЕСЛЕДОВАТЕЛЬ УСТРАНЁН"
+            return if (actors.none { it.kind == 3 }) "ПУТЬ СВОБОДЕН / ИДИ К БРЭДУ" else "ПОЛИЦЕЙСКИЙ УСТРАНЁН"
         }
         wantedLevel = (wantedLevel + 1).coerceAtMost(5)
         return "TARGET CLEARED  /  HEAT " + wantedLevel
@@ -1080,7 +1080,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 5 -> "PROLOGUE: GETAWAY CAR"
                 6 -> "PROLOGUE: LOSE THE POLICE"
                 7 -> "PROLOGUE: REACH THE RAIL CROSSING"
-                8 -> "PROLOGUE: TREVOR VS POLICE"
+                8 -> if (actors.any { it.kind == 3 }) "PROLOGUE: TREVOR VS POLICE" else "PROLOGUE: APPROACH BRAD"
                 else -> "PROLOGUE: FIB AMBUSH — BRAD DOWN, MICHAEL FAKES DEATH"
             } else when (missionStage) {
                 0 -> "FRANKLIN & LAMAR: TALK TO LAMAR"
