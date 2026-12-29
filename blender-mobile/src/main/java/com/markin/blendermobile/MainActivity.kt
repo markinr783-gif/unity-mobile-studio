@@ -549,12 +549,17 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         for (i in vertices.indices step 3) {
             val p = floatArrayOf(vertices[i], vertices[i + 1], vertices[i + 2], 1f)
             Matrix.multiplyMV(projected, 0, pickMvp, 0, p, 0)
-            if (projected[3] <= 0.001f) points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
-            else points.add(floatArrayOf(
-                (projected[0] / projected[3] + 1f) * 0.5f * viewportWidth,
-                (1f - projected[1] / projected[3]) * 0.5f * viewportHeight,
-                projected[2] / projected[3]
-            ))
+            if (projected[3] <= 0.001f) {
+                points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
+            } else {
+                val depth = projected[2] / projected[3]
+                if (depth !in -1f..1f) points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
+                else points.add(floatArrayOf(
+                    (projected[0] / projected[3] + 1f) * 0.5f * viewportWidth,
+                    (1f - projected[1] / projected[3]) * 0.5f * viewportHeight,
+                    depth
+                ))
+            }
         }
         var found = -1
         var nearestDepth = Float.POSITIVE_INFINITY
@@ -926,9 +931,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 val command = commands.getJSONObject(i)
                 when (command.getString("op")) {
                     "add" -> addObject(when (command.optString("type", "cube")) {
+                        "cube" -> 0
                         "sphere" -> 1
                         "cylinder" -> 2
-                        else -> 0
+                        "plane" -> 3
+                        else -> throw IllegalArgumentException("Неизвестный тип объекта: " + command.optString("type"))
                     })
                     "add_cube" -> addObject(0)
                     "add_sphere" -> addObject(1)
