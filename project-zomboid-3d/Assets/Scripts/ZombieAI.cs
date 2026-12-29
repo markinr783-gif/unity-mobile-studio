@@ -28,6 +28,12 @@ namespace LastDays
         private Transform infectedHead;
         private Renderer threatRingRenderer;
         private float animationPhase;
+        private int spawnId = -1;
+
+        public void SetSpawnId(int id)
+        {
+            spawnId = id;
+        }
 
         private void Awake()
         {
@@ -259,7 +265,7 @@ namespace LastDays
 
             if (health <= 0f)
             {
-                GameBootstrap.Instance?.OnZombieKilled();
+                GameBootstrap.Instance?.OnZombieKilled(spawnId);
                 Destroy(gameObject);
             }
         }
