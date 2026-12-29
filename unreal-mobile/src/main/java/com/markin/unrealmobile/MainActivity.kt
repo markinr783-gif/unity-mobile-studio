@@ -1218,6 +1218,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 } else if (wantedLevel == 0 && prologueComplete && missionStage == 2) {
                     missionStage = 3
                     cash += 1500
+                    if (actors.none { it.kind == 27 && it.style == 9 }) {
+                        actors.add(WorldActor(27, 1.0f, -12.0f, style = 9))
+                    }
                 }
                 val keepPolice = if (wantedLevel == 0) 0 else (1 + wantedLevel / 2).coerceAtMost(3)
                 actors.filter { it.kind == 22 }
@@ -1794,6 +1797,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 if (actors.none { it.kind == 27 && it.style == 7 }) actors.add(WorldActor(27, -1.55f, 0.75f, style = 7))
             } else if (cityWorld && actors.none { it.kind == 27 && it.style == 10 }) {
                 actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
+            }
+            if (cityWorld && prologueComplete && missionStage in 3..5 &&
+                actors.none { it.kind == 27 && it.style == 9 }) {
+                actors.add(WorldActor(27, 1.0f, -12.0f, style = 9))
             }
             wantedEscapeStartNanos = 0L
             driving = false
