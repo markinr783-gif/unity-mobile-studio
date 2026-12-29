@@ -62,6 +62,11 @@ class MainActivity : Activity() {
                 when (event.action) {
                     MotionEvent.ACTION_DOWN -> { renderer.touch(event.x, event.y, true); true }
                     MotionEvent.ACTION_MOVE -> { renderer.touch(event.x, event.y, false); true }
+                    MotionEvent.ACTION_UP -> {
+                        val vertex = renderer.pickVertex(event.x, event.y)
+                        if (vertex >= 0) title.text = "BLENDER MOBILE  /  VERTEX $vertex SELECTED  /  " + renderer.sceneSummary()
+                        true
+                    }
                     else -> true
                 }
             }
@@ -310,6 +315,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private var lastX = 0f
     private var lastY = 0f
     private var dragging = false
+    @Volatile private var selectedVertex = -1
+    @Volatile private var viewportWidth = 1
+    @Volatile private var viewportHeight = 1
     private var program = 0
     private var positionHandle = 0
     private var mvpHandle = 0
@@ -405,18 +413,63 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         require(x.isFinite() && y.isFinite() && z.isFinite()) { "Координаты должны быть конечными числами" }
         require(objects.isNotEmpty()) { "Нет объектов в сцене" }
         val item = objects[selected.coerceIn(0, objects.lastIndex)]
-        val vertices = item.mesh?.copyOf() ?: when (item.type) {
-            1 -> sphereVertices(12, 18)
-            2 -> cylinderVertices(18)
-            3 -> planeVertices()
-            else -> cubeVertices()
-        }
+        val vertices = meshVertices(item).copyOf()
         require(index in 0 until vertices.size / 3) { "Индекс вершины вне диапазона 0–${vertices.size / 3 - 1}" }
         val base = index * 3
         vertices[base] = x.coerceIn(-100f, 100f)
         vertices[base + 1] = y.coerceIn(-100f, 100f)
         vertices[base + 2] = z.coerceIn(-100f, 100f)
         item.mesh = vertices
+    }
+
+    @Synchronized
+    fun selectedVertexIndex(): Int = selectedVertex
+
+    @Synchronized
+    fun pickVertex(screenX: Float, screenY: Float): Int {
+        val item = objects.getOrNull(selected) ?: return -1
+        val vertices = meshVertices(item)
+        Matrix.setIdentityM(model, 0)
+        Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
+        Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
+        Matrix.translateM(model, 0, item.x, item.y, item.z)
+        Matrix.rotateM(model, 0, item.rotX, 1f, 0f, 0f)
+        Matrix.rotateM(model, 0, item.rotY, 0f, 1f, 0f)
+        Matrix.rotateM(model, 0, item.rotZ, 0f, 0f, 1f)
+        Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
+        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
+        val point = FloatArray(4)
+        val projected = FloatArray(4)
+        var bestIndex = -1
+        var bestDistance = 42f * 42f
+        for (index in 0 until vertices.size / 3) {
+            point[0] = vertices[index * 3]
+            point[1] = vertices[index * 3 + 1]
+            point[2] = vertices[index * 3 + 2]
+            point[3] = 1f
+            Matrix.multiplyMV(projected, 0, mvp, 0, point, 0)
+            if (projected[3] <= 0.001f) continue
+            val nx = projected[0] / projected[3]
+            val ny = projected[1] / projected[3]
+            val px = (nx + 1f) * 0.5f * viewportWidth
+            val py = (1f - ny) * 0.5f * viewportHeight
+            val dx = px - screenX
+            val dy = py - screenY
+            val distance = dx * dx + dy * dy
+            if (distance < bestDistance) {
+                bestDistance = distance
+                bestIndex = index
+            }
+        }
+        selectedVertex = bestIndex
+        return bestIndex
+    }
+
+    private fun meshVertices(item: SceneObject): FloatArray = item.mesh ?: when (item.type) {
+        1 -> sphereVertices(18, 24)
+        2 -> cylinderVertices(24)
+        3 -> planeVertices()
+        else -> cubeVertices()
     }
 
     @Synchronized
@@ -524,12 +577,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         var nextIndex = 1
         objects.forEachIndexed { index, item ->
             out.append("o Object_").append(index + 1).append('\n')
-            val mesh = item.mesh ?: when (item.type) {
-                1 -> sphereVertices(12, 18)
-                2 -> cylinderVertices(18)
-                3 -> planeVertices()
-                else -> cubeVertices()
-            }
+            val mesh = meshVertices(item)
             var i = 0
             while (i + 8 < mesh.size) {
                 for (corner in 0..2) {
@@ -611,7 +659,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.105f, 0.115f, 0.135f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); }"
+        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); gl_PointSize=18.0; }"
         val fragment = "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
         val vs = compile(GLES20.GL_VERTEX_SHADER, vertex)
         val fs = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
@@ -630,6 +678,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        viewportWidth = width.coerceAtLeast(1)
+        viewportHeight = height.coerceAtLeast(1)
         GLES20.glViewport(0, 0, width, height)
         Matrix.perspectiveM(projection, 0, 45f, width.toFloat() / height.coerceAtLeast(1), 0.1f, 100f)
         Matrix.setLookAtM(view, 0, 0f, 0.3f, 5.2f, 0f, 0f, 0f, 0f, 1f, 0f)
@@ -659,7 +709,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             )
             val drawColor = if (index == selected) floatArrayOf(1f, 0.82f, 0.28f, 1f) else palette[item.material]
             GLES20.glUniform4fv(colorHandle, 1, drawColor, 0)
-            val mesh = item.mesh?.let { buffer(it) } ?: when (item.type) {
+            val mesh = if (item.mesh != null) buffer(item.mesh!!) else when (item.type) {
                 1 -> sphere
                 2 -> cylinder
                 3 -> plane
@@ -669,10 +719,13 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             GLES20.glEnableVertexAttribArray(positionHandle)
             GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.capacity() / 3)
-            GLES20.glDisableVertexAttribArray(positionHandle)
-            if (index == selected) {
-                // Selection is tracked for editing; geometry stays clean for mobile performance.
+            if (index == selected && selectedVertex in 0 until mesh.capacity() / 3) {
+                GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(1f, 0.12f, 0.08f, 1f), 0)
+                mesh.position(selectedVertex * 3)
+                GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
+                GLES20.glDrawArrays(GLES20.GL_POINTS, 0, 1)
             }
+            GLES20.glDisableVertexAttribArray(positionHandle)
         }
     }
 
