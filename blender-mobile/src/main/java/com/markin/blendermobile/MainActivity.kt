@@ -824,19 +824,23 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val dx = x - lastX
         val dy = y - lastY
         if (dx * dx + dy * dy > 64f) gestureMoved = true
-        if (vertexMoveMode && selectedVertex >= 0 && vertexDragReady) {
-            val item = objects.getOrNull(selected)
-            if (item != null) {
-                val previous = screenToLocal(lastX, lastY, vertexDragDepth, vertexDragInverseMvp)
-                val current = screenToLocal(x, y, vertexDragDepth, vertexDragInverseMvp)
-                if (previous != null && current != null) {
-                    val vertices = meshVertices(item).copyOf()
-                    val base = selectedVertex * 3
-                    if (base + 2 < vertices.size) {
-                        vertices[base] = (vertices[base] + current[0] - previous[0]).coerceIn(-100f, 100f)
-                        vertices[base + 1] = (vertices[base + 1] + current[1] - previous[1]).coerceIn(-100f, 100f)
-                        vertices[base + 2] = (vertices[base + 2] + current[2] - previous[2]).coerceIn(-100f, 100f)
-                        item.mesh = vertices
+        if (vertexMoveMode) {
+            // In vertex-edit mode, never rotate the camera as a fallback.
+            // A missing/invalid vertex drag plane should leave the scene untouched.
+            if (selectedVertex >= 0 && vertexDragReady) {
+                val item = objects.getOrNull(selected)
+                if (item != null) {
+                    val previous = screenToLocal(lastX, lastY, vertexDragDepth, vertexDragInverseMvp)
+                    val current = screenToLocal(x, y, vertexDragDepth, vertexDragInverseMvp)
+                    if (previous != null && current != null) {
+                        val vertices = meshVertices(item).copyOf()
+                        val base = selectedVertex * 3
+                        if (base + 2 < vertices.size) {
+                            vertices[base] = (vertices[base] + current[0] - previous[0]).coerceIn(-100f, 100f)
+                            vertices[base + 1] = (vertices[base + 1] + current[1] - previous[1]).coerceIn(-100f, 100f)
+                            vertices[base + 2] = (vertices[base + 2] + current[2] - previous[2]).coerceIn(-100f, 100f)
+                            item.mesh = vertices
+                        }
                     }
                 }
             }
