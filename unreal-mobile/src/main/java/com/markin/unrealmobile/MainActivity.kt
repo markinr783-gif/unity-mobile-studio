@@ -1,6 +1,7 @@
 package com.markin.unrealmobile
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
@@ -13,17 +14,22 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
-import kotlin.math.cos
+import kotlin.math.sqrt
 import kotlin.math.sin
+import kotlin.math.cos
 
 class MainActivity : Activity() {
     private lateinit var title: TextView
+    private lateinit var viewport: GLSurfaceView
     private lateinit var renderer: WorldRenderer
+    private val importRequest = 52
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,13 +40,17 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(23, 29, 40))
         }
         title = TextView(this).apply {
-            text = "UNREAL MOBILE  /  WORLD EDITOR"
-            setTextColor(Color.WHITE); textSize = 16f
-            setPadding(16, 13, 12, 13)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(14, 11, 12, 11)
         }
         root.addView(title)
+
         renderer = WorldRenderer()
-        val viewport = GLSurfaceView(this).apply {
+        getSharedPreferences("unrealmobile", MODE_PRIVATE).getString("level", null)?.let {
+            renderer.load(it)
+        }
+        viewport = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -53,139 +63,491 @@ class MainActivity : Activity() {
             }
         }
         root.addView(viewport, LinearLayout.LayoutParams(-1, 0, 1f))
-        val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val scroll = HorizontalScrollView(this).apply {
+
+        val tools = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val toolScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            addView(strip)
+            addView(tools)
+        }
+        fun refresh(message: String? = null) {
+            title.text = "UNREAL MOBILE  /  " + (message ?: renderer.statusText())
         }
         fun tool(label: String, action: () -> Unit) {
-            strip.addView(Button(this).apply {
-                text = label; isAllCaps = false
+            tools.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
                 setOnClickListener { action() }
             })
         }
-        tool("Place Actor") { renderer.addActor(); title.text = "UNREAL MOBILE  /  ACTOR PLACED" }
-        tool("Landscape") { renderer.toggleGrid(); title.text = "UNREAL MOBILE  /  LANDSCAPE GRID" }
-        tool("Lighting") { renderer.toggleLighting(); title.text = "UNREAL MOBILE  /  LIGHTING UPDATED" }
-        tool("Blueprints") { renderer.triggerLogic(); title.text = "UNREAL MOBILE  /  LOGIC EVENT FIRED" }
-        tool("Play") { renderer.togglePlay(); title.text = if (renderer.playing) "UNREAL MOBILE  /  PLAY PREVIEW" else "UNREAL MOBILE  /  EDIT MODE" }
+        tool("Add Wall") { renderer.addActor(1); refresh() }
+        tool("Add Coin") { renderer.addActor(2); refresh() }
+        tool("Add Enemy") { renderer.addActor(3); refresh() }
+        tool("Import OBJ") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            startActivityForResult(intent, importRequest)
+        }
+        tool("Play / Edit") { renderer.togglePlay(); refresh() }
+        tool("Grid") { renderer.toggleGrid(); refresh() }
+        tool("New Level") { renderer.newLevel(); refresh() }
         tool("Save") {
             getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
-                .putInt("actors", renderer.actorCount).apply()
-            Toast.makeText(this, "Level settings saved on this device", Toast.LENGTH_SHORT).show()
+                .putString("level", renderer.save()).apply()
+            Toast.makeText(this, "Level saved on this phone", Toast.LENGTH_SHORT).show()
+            refresh("LEVEL SAVED")
         }
-        root.addView(scroll)
+        root.addView(toolScroll)
+
+        val pad = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(4, 3, 4, 5)
+        }
+        fun moveButton(label: String, dx: Float, dz: Float) {
+            pad.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                minWidth = 62
+                setOnClickListener {
+                    val moved = renderer.movePlayer(dx, dz)
+                    refresh(if (moved) null else "PRESS PLAY TO MOVE")
+                }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        moveButton("LEFT", -0.35f, 0f)
+        moveButton("UP", 0f, -0.35f)
+        moveButton("DOWN", 0f, 0.35f)
+        moveButton("RIGHT", 0.35f, 0f)
+        root.addView(pad)
         setContentView(root)
+        refresh()
+    }
+
+    @Deprecated("Use of the document picker result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == importRequest && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) {
+                try {
+                    val source = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                    val imported = renderer.importObj(source)
+                    Toast.makeText(this, if (imported) "3D model imported into the level" else "Could not read this OBJ model", Toast.LENGTH_LONG).show()
+                    title.text = "UNREAL MOBILE  /  " + renderer.statusText()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Import failed: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::viewport.isInitialized) viewport.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::viewport.isInitialized) viewport.onResume()
     }
 }
 
+private data class WorldActor(
+    val kind: Int,
+    var x: Float,
+    var z: Float,
+    var mesh: FloatArray? = null
+)
+
 private class WorldRenderer : GLSurfaceView.Renderer {
-    @Volatile var actorCount = 3
-        private set
+    private val actors = mutableListOf<WorldActor>()
     @Volatile var playing = false
         private set
     @Volatile private var showGrid = true
     @Volatile private var bright = true
-    @Volatile private var logicPulse = 0
+    @Volatile private var angleX = -25f
+    @Volatile private var angleY = 25f
     private var lastX = 0f
     private var lastY = 0f
     private var dragging = false
-    private var angleX = -25f
-    private var angleY = 25f
+    private var playerX = 0f
+    private var playerZ = 1.8f
+    private var score = 0
+    private var coinTarget = 0
     private var program = 0
     private var positionHandle = 0
     private var mvpHandle = 0
     private var colorHandle = 0
     private lateinit var cube: FloatBuffer
+    private lateinit var sphere: FloatBuffer
     private lateinit var grid: FloatBuffer
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
     private val vp = FloatArray(16)
     private val model = FloatArray(16)
+    private val itemMatrix = FloatArray(16)
     private val mvp = FloatArray(16)
 
-    fun addActor() { actorCount = (actorCount + 1).coerceAtMost(12) }
-    fun toggleGrid() { showGrid = !showGrid }
-    fun toggleLighting() { bright = !bright }
-    fun triggerLogic() { logicPulse++ ; actorCount = (actorCount + 1).coerceAtMost(12) }
-    fun togglePlay() { playing = !playing }
-    fun touch(x: Float, y: Float, down: Boolean) {
-        if (down || !dragging) { lastX=x; lastY=y; dragging=true; return }
-        angleY += (x-lastX)*0.6f; angleX += (y-lastY)*0.6f
-        lastX=x; lastY=y
+    init {
+        resetLevelData()
     }
 
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES20.glClearColor(0.055f,0.075f,0.11f,1f)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
-        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); }"
-        val fragment = "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
-        val vs=compile(GLES20.GL_VERTEX_SHADER,vertex)
-        val fs=compile(GLES20.GL_FRAGMENT_SHADER,fragment)
-        program=GLES20.glCreateProgram().also { GLES20.glAttachShader(it,vs); GLES20.glAttachShader(it,fs); GLES20.glLinkProgram(it) }
-        positionHandle=GLES20.glGetAttribLocation(program,"aPosition")
-        mvpHandle=GLES20.glGetUniformLocation(program,"uMVP")
-        colorHandle=GLES20.glGetUniformLocation(program,"uColor")
-        cube=buffer(cubeVertices())
-        grid=buffer(gridVertices())
+    @Synchronized
+    private fun resetLevelData() {
+        actors.clear()
+        actors.add(WorldActor(1, -1.35f, 0.25f))
+        actors.add(WorldActor(1, 1.35f, -0.8f))
+        actors.add(WorldActor(2, -2.0f, -1.7f))
+        actors.add(WorldActor(2, 0.0f, -2.3f))
+        actors.add(WorldActor(2, 2.0f, 1.7f))
+        actors.add(WorldActor(3, 1.8f, -2.1f))
+        playerX = 0f
+        playerZ = 1.8f
+        score = 0
+        coinTarget = 3
+        playing = false
     }
 
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES20.glViewport(0,0,width,height)
-        Matrix.perspectiveM(projection,0,48f,width.toFloat()/height.coerceAtLeast(1),0.1f,100f)
-        Matrix.setLookAtM(view,0,0f,2.1f,6.2f,0f,0f,0f,0f,1f,0f)
-        Matrix.multiplyMM(vp,0,projection,0,view,0)
+    @Synchronized
+    fun newLevel() {
+        resetLevelData()
     }
 
-    override fun onDrawFrame(gl: GL10?) {
-        if (bright) GLES20.glClearColor(0.055f,0.075f,0.11f,1f) else GLES20.glClearColor(0.018f,0.023f,0.035f,1f)
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        GLES20.glUseProgram(program)
-        Matrix.setIdentityM(model,0)
-        Matrix.rotateM(model,0,angleX,1f,0f,0f)
-        Matrix.rotateM(model,0,angleY,0f,1f,0f)
-        if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, floatArrayOf(0.20f,0.25f,0.32f,1f), model)
-        val palette=arrayOf(floatArrayOf(0.15f,0.55f,0.88f,1f),floatArrayOf(0.95f,0.48f,0.16f,1f),floatArrayOf(0.25f,0.72f,0.42f,1f),floatArrayOf(0.65f,0.42f,0.88f,1f))
-        for (i in 0 until actorCount) {
-            val item=FloatArray(16)
-            Matrix.setIdentityM(item,0)
-            Matrix.translateM(item,0,((i%4)-1.5f)*0.95f,-0.05f,-(i/4)*0.8f)
-            if (playing) Matrix.rotateM(item,0,(System.nanoTime()/30_000_000L%360).toFloat(),0f,1f,0f)
-            Matrix.multiplyMM(item,0,model,0,item,0)
-            draw(cube,GLES20.GL_TRIANGLES,36,palette[(i+logicPulse)%palette.size],item)
+    @Synchronized
+    fun addActor(kind: Int) {
+        val n = actors.size
+        val x = (((n * 2) % 7) - 3) * 0.72f
+        val z = (((n * 3) % 7) - 3) * 0.62f
+        actors.add(WorldActor(kind.coerceIn(1, 3), x, z))
+        if (kind == 2) coinTarget++
+    }
+
+    fun toggleGrid() {
+        showGrid = !showGrid
+    }
+
+    @Synchronized
+    fun togglePlay() {
+        playing = !playing
+        if (playing) {
+            playerX = 0f
+            playerZ = 1.8f
+            score = 0
         }
     }
 
+    @Synchronized
+    fun statusText(): String {
+        return if (playing) {
+            "PLAY MODE  /  COINS " + score + " OF " + coinTarget
+        } else {
+            "LEVEL EDITOR  /  " + actors.size + " ACTORS  /  IMPORT OBJ TO ADD MODELS"
+        }
+    }
+
+    @Synchronized
+    fun movePlayer(dx: Float, dz: Float): Boolean {
+        if (!playing) return false
+        val nextX = (playerX + dx).coerceIn(-3.1f, 3.1f)
+        val nextZ = (playerZ + dz).coerceIn(-3.1f, 3.1f)
+        val blocked = actors.any { it.kind == 1 && distance(nextX, nextZ, it.x, it.z) < 0.68f }
+        if (blocked) return true
+        playerX = nextX
+        playerZ = nextZ
+        val enemyHit = actors.any { it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 0.62f }
+        if (enemyHit) {
+            playerX = 0f
+            playerZ = 1.8f
+            return true
+        }
+        val found = actors.filter { it.kind == 2 && distance(playerX, playerZ, it.x, it.z) < 0.58f }
+        if (found.isNotEmpty()) {
+            actors.removeAll(found.toSet())
+            score += found.size
+        }
+        return true
+    }
+
+    private fun distance(ax: Float, az: Float, bx: Float, bz: Float): Float {
+        val dx = ax - bx
+        val dz = az - bz
+        return sqrt(dx * dx + dz * dz)
+    }
+
+    @Synchronized
+    fun save(): String {
+        val array = JSONArray()
+        actors.forEach { actor ->
+            val item = JSONObject()
+                .put("kind", actor.kind)
+                .put("x", actor.x.toDouble())
+                .put("z", actor.z.toDouble())
+            actor.mesh?.let { values ->
+                val meshArray = JSONArray()
+                values.forEach { meshArray.put(it.toDouble()) }
+                item.put("mesh", meshArray)
+            }
+            array.put(item)
+        }
+        return JSONObject()
+            .put("actors", array)
+            .put("playerX", playerX.toDouble())
+            .put("playerZ", playerZ.toDouble())
+            .put("coinTarget", coinTarget)
+            .toString()
+    }
+
+    @Synchronized
+    fun load(data: String) {
+        try {
+            val root = JSONObject(data)
+            val array = root.getJSONArray("actors")
+            actors.clear()
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                var mesh: FloatArray? = null
+                val meshJson = item.optJSONArray("mesh")
+                if (meshJson != null) {
+                    mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
+                }
+                actors.add(WorldActor(
+                    item.optInt("kind", 1).coerceIn(1, 4),
+                    item.optDouble("x", 0.0).toFloat(),
+                    item.optDouble("z", 0.0).toFloat(),
+                    mesh
+                ))
+            }
+            if (actors.isEmpty()) resetLevelData()
+            playerX = root.optDouble("playerX", 0.0).toFloat()
+            playerZ = root.optDouble("playerZ", 1.8).toFloat()
+            coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 })
+            score = 0
+            playing = false
+        } catch (_: Exception) {
+            resetLevelData()
+        }
+    }
+
+    @Synchronized
+    fun importObj(source: String): Boolean {
+        val vertices = mutableListOf<FloatArray>()
+        val triangles = mutableListOf<FloatArray>()
+        source.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.startsWith("v ")) {
+                val parts = line.split(Regex("\\s+"))
+                if (parts.size >= 4) {
+                    val x = parts[1].toFloatOrNull()
+                    val y = parts[2].toFloatOrNull()
+                    val z = parts[3].toFloatOrNull()
+                    if (x != null && y != null && z != null) vertices.add(floatArrayOf(x, y, z))
+                }
+            } else if (line.startsWith("f ")) {
+                val parts = line.split(Regex("\\s+"))
+                val indices = mutableListOf<Int>()
+                for (token in parts.drop(1)) {
+                    val rawIndex = token.substringBefore('/').toIntOrNull() ?: continue
+                    val resolved = if (rawIndex > 0) rawIndex - 1 else vertices.size + rawIndex
+                    if (resolved in vertices.indices) indices.add(resolved)
+                }
+                if (indices.size >= 3) {
+                    for (i in 1 until indices.size - 1) {
+                        triangles.add(vertices[indices[0]])
+                        triangles.add(vertices[indices[i]])
+                        triangles.add(vertices[indices[i + 1]])
+                    }
+                }
+            }
+        }
+        if (triangles.isEmpty()) return false
+
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        var minZ = Float.POSITIVE_INFINITY
+        var maxZ = Float.NEGATIVE_INFINITY
+        triangles.forEach { v ->
+            minX = minOf(minX, v[0]); maxX = maxOf(maxX, v[0])
+            minY = minOf(minY, v[1]); maxY = maxOf(maxY, v[1])
+            minZ = minOf(minZ, v[2]); maxZ = maxOf(maxZ, v[2])
+        }
+        val size = maxOf(maxX - minX, maxY - minY, maxZ - minZ).coerceAtLeast(0.001f)
+        val scale = 1.15f / size
+        val centerX = (minX + maxX) * 0.5f
+        val centerZ = (minZ + maxZ) * 0.5f
+        val out = ArrayList<Float>(triangles.size * 3)
+        triangles.forEach { v ->
+            out.add((v[0] - centerX) * scale)
+            out.add((v[1] - minY) * scale - 0.62f)
+            out.add((v[2] - centerZ) * scale)
+        }
+        actors.add(WorldActor(4, -1.8f, -0.2f, out.toFloatArray()))
+        return true
+    }
+
+    fun touch(x: Float, y: Float, down: Boolean) {
+        if (down || !dragging) {
+            lastX = x
+            lastY = y
+            dragging = true
+            return
+        }
+        angleY += (x - lastX) * 0.6f
+        angleX += (y - lastY) * 0.6f
+        lastX = x
+        lastY = y
+    }
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        GLES20.glClearColor(0.055f, 0.075f, 0.11f, 1f)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); }"
+        val fragment = "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
+        val vs = compile(GLES20.GL_VERTEX_SHADER, vertex)
+        val fs = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
+        program = GLES20.glCreateProgram().also {
+            GLES20.glAttachShader(it, vs)
+            GLES20.glAttachShader(it, fs)
+            GLES20.glLinkProgram(it)
+        }
+        positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
+        mvpHandle = GLES20.glGetUniformLocation(program, "uMVP")
+        colorHandle = GLES20.glGetUniformLocation(program, "uColor")
+        cube = buffer(cubeVertices())
+        sphere = buffer(sphereVertices(12, 18))
+        grid = buffer(gridVertices())
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        GLES20.glViewport(0, 0, width, height)
+        Matrix.perspectiveM(projection, 0, 48f, width.toFloat() / height.coerceAtLeast(1), 0.1f, 100f)
+        Matrix.setLookAtM(view, 0, 0f, 2.1f, 6.2f, 0f, 0f, 0f, 0f, 1f, 0f)
+        Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        if (bright) GLES20.glClearColor(0.055f, 0.075f, 0.11f, 1f)
+        else GLES20.glClearColor(0.018f, 0.023f, 0.035f, 1f)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        GLES20.glUseProgram(program)
+        Matrix.setIdentityM(model, 0)
+        Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
+        Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
+        if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, floatArrayOf(0.20f, 0.25f, 0.32f, 1f), model)
+
+        val snapshot = synchronized(this) {
+            Triple(actors.map { it.copy(mesh = it.mesh?.copyOf()) }, playerX, playerZ)
+        }
+        snapshot.first.forEach { actor ->
+            Matrix.setIdentityM(itemMatrix, 0)
+            when (actor.kind) {
+                1 -> {
+                    Matrix.translateM(itemMatrix, 0, actor.x, -0.30f, actor.z)
+                    Matrix.scaleM(itemMatrix, 0, 0.72f, 0.72f, 0.72f)
+                    draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.16f, 0.48f, 0.82f, 1f), combine(itemMatrix))
+                }
+                2 -> {
+                    Matrix.translateM(itemMatrix, 0, actor.x, -0.40f, actor.z)
+                    Matrix.rotateM(itemMatrix, 0, (System.nanoTime() / 12_000_000L % 360).toFloat(), 0f, 1f, 0f)
+                    Matrix.scaleM(itemMatrix, 0, 0.25f, 0.25f, 0.25f)
+                    draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(1f, 0.78f, 0.12f, 1f), combine(itemMatrix))
+                }
+                3 -> {
+                    Matrix.translateM(itemMatrix, 0, actor.x, -0.30f, actor.z)
+                    Matrix.scaleM(itemMatrix, 0, 0.62f, 0.62f, 0.62f)
+                    draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.92f, 0.18f, 0.24f, 1f), combine(itemMatrix))
+                }
+                4 -> {
+                    Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
+                    val meshBuffer = buffer(actor.mesh ?: FloatArray(0))
+                    draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, floatArrayOf(0.62f, 0.50f, 0.92f, 1f), combine(itemMatrix))
+                }
+            }
+        }
+
+        Matrix.setIdentityM(itemMatrix, 0)
+        Matrix.translateM(itemMatrix, 0, snapshot.second, -0.28f, snapshot.third)
+        Matrix.scaleM(itemMatrix, 0, 0.72f, 0.72f, 0.72f)
+        draw(cube, GLES20.GL_TRIANGLES, 36, if (playing) floatArrayOf(0.22f, 0.92f, 0.48f, 1f) else floatArrayOf(0.18f, 0.72f, 0.48f, 1f), combine(itemMatrix))
+    }
+
+    private fun combine(local: FloatArray): FloatArray {
+        val result = FloatArray(16)
+        Matrix.multiplyMM(result, 0, model, 0, local, 0)
+        return result
+    }
+
     private fun draw(mesh: FloatBuffer, mode: Int, count: Int, color: FloatArray, transform: FloatArray) {
-        Matrix.multiplyMM(mvp,0,vp,0,transform,0)
-        GLES20.glUniformMatrix4fv(mvpHandle,1,false,mvp,0)
-        GLES20.glUniform4fv(colorHandle,1,color,0)
+        Matrix.multiplyMM(mvp, 0, vp, 0, transform, 0)
+        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
+        GLES20.glUniform4fv(colorHandle, 1, color, 0)
         mesh.position(0)
         GLES20.glEnableVertexAttribArray(positionHandle)
-        GLES20.glVertexAttribPointer(positionHandle,3,GLES20.GL_FLOAT,false,0,mesh)
-        GLES20.glDrawArrays(mode,0,count)
+        GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
+        GLES20.glDrawArrays(mode, 0, count)
         GLES20.glDisableVertexAttribArray(positionHandle)
     }
-    private fun compile(type:Int,source:String):Int {
-        val s=GLES20.glCreateShader(type); GLES20.glShaderSource(s,source); GLES20.glCompileShader(s)
-        val status=IntArray(1); GLES20.glGetShaderiv(s,GLES20.GL_COMPILE_STATUS,status,0)
-        check(status[0]==GLES20.GL_TRUE) { GLES20.glGetShaderInfoLog(s) }
-        return s
+
+    private fun compile(type: Int, source: String): Int {
+        val shader = GLES20.glCreateShader(type)
+        GLES20.glShaderSource(shader, source)
+        GLES20.glCompileShader(shader)
+        val status = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+        check(status[0] == GLES20.GL_TRUE) { GLES20.glGetShaderInfoLog(shader) }
+        return shader
     }
-    private fun buffer(v:FloatArray):FloatBuffer=ByteBuffer.allocateDirect(v.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(v).also{it.position(0)}
-    private fun cubeVertices():FloatArray {
-        val p=arrayOf(floatArrayOf(-0.45f,-0.45f,0.45f),floatArrayOf(0.45f,-0.45f,0.45f),floatArrayOf(0.45f,0.45f,0.45f),floatArrayOf(-0.45f,0.45f,0.45f),floatArrayOf(0.45f,-0.45f,-0.45f),floatArrayOf(-0.45f,-0.45f,-0.45f),floatArrayOf(-0.45f,0.45f,-0.45f),floatArrayOf(0.45f,0.45f,-0.45f))
-        val f=arrayOf(intArrayOf(0,1,2,3),intArrayOf(4,5,6,7),intArrayOf(5,0,3,6),intArrayOf(1,4,7,2),intArrayOf(3,2,7,6),intArrayOf(5,4,1,0))
-        val out=ArrayList<Float>()
-        for(face in f) for(i in intArrayOf(0,1,2,0,2,3)) for(n in p[face[i]]) out.add(n)
+
+    private fun buffer(values: FloatArray): FloatBuffer =
+        ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(values).also { it.position(0) }
+
+    private fun cubeVertices(): FloatArray {
+        val p = arrayOf(
+            floatArrayOf(-0.45f, -0.45f, 0.45f), floatArrayOf(0.45f, -0.45f, 0.45f),
+            floatArrayOf(0.45f, 0.45f, 0.45f), floatArrayOf(-0.45f, 0.45f, 0.45f),
+            floatArrayOf(0.45f, -0.45f, -0.45f), floatArrayOf(-0.45f, -0.45f, -0.45f),
+            floatArrayOf(-0.45f, 0.45f, -0.45f), floatArrayOf(0.45f, 0.45f, -0.45f)
+        )
+        val faces = arrayOf(
+            intArrayOf(0, 1, 2, 3), intArrayOf(4, 5, 6, 7), intArrayOf(5, 0, 3, 6),
+            intArrayOf(1, 4, 7, 2), intArrayOf(3, 2, 7, 6), intArrayOf(5, 4, 1, 0)
+        )
+        val out = ArrayList<Float>()
+        for (face in faces) for (i in intArrayOf(0, 1, 2, 0, 2, 3)) {
+            for (n in p[face[i]]) out.add(n)
+        }
         return out.toFloatArray()
     }
-    private fun gridVertices():FloatArray {
-        val out=ArrayList<Float>()
-        for(i in -5..5) {
-            val n=i*0.55f
-            out.addAll(listOf(n,-0.62f,-2.75f,n,-0.62f,2.75f))
-            out.addAll(listOf(-2.75f,-0.62f,n,2.75f,-0.62f,n))
+
+    private fun sphereVertices(stacks: Int, slices: Int): FloatArray {
+        val out = ArrayList<Float>()
+        fun point(i: Int, j: Int): FloatArray {
+            val a = Math.PI * i / stacks
+            val b = 2.0 * Math.PI * j / slices
+            return floatArrayOf((sin(a) * cos(b)).toFloat() * 0.9f, cos(a).toFloat() * 0.9f, (sin(a) * sin(b)).toFloat() * 0.9f)
+        }
+        for (i in 0 until stacks) for (j in 0 until slices) {
+            val a = point(i, j)
+            val b = point(i + 1, j)
+            val c = point(i + 1, j + 1)
+            val d = point(i, j + 1)
+            for (v in arrayOf(a, b, c, a, c, d)) for (n in v) out.add(n)
+        }
+        return out.toFloatArray()
+    }
+
+    private fun gridVertices(): FloatArray {
+        val out = ArrayList<Float>()
+        for (i in -5..5) {
+            val n = i * 0.55f
+            out.addAll(listOf(n, -0.62f, -2.75f, n, -0.62f, 2.75f))
+            out.addAll(listOf(-2.75f, -0.62f, n, 2.75f, -0.62f, n))
         }
         return out.toFloatArray()
     }

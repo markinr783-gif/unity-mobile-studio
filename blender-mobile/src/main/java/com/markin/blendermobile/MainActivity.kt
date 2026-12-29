@@ -1,6 +1,7 @@
 package com.markin.blendermobile
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
@@ -13,6 +14,8 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -23,7 +26,10 @@ import kotlin.math.sin
 
 class MainActivity : Activity() {
     private lateinit var title: TextView
+    private lateinit var viewport: GLSurfaceView
     private lateinit var renderer: BlenderRenderer
+    private var pendingExport = ""
+    private val exportRequest = 41
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,13 +40,18 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(30, 32, 37))
         }
         title = TextView(this).apply {
-            text = "BLENDER MOBILE  /  3D VIEWPORT"
-            setTextColor(Color.WHITE); textSize = 16f
-            setPadding(16, 13, 12, 13)
+            text = "BLENDER MOBILE  /  MODEL WORKSPACE"
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setPadding(14, 12, 12, 12)
         }
         root.addView(title)
+
         renderer = BlenderRenderer()
-        val viewport = GLSurfaceView(this).apply {
+        getSharedPreferences("blendermobile", MODE_PRIVATE).getString("scene", null)?.let {
+            renderer.load(it)
+        }
+        viewport = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -53,7 +64,11 @@ class MainActivity : Activity() {
             }
         }
         root.addView(viewport, LinearLayout.LayoutParams(-1, 0, 1f))
-        val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+
+        val strip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val scroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(strip)
@@ -65,24 +80,74 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             })
         }
-        tool("Add Cube") { renderer.selectPrimitive(0); title.text = "BLENDER MOBILE  /  CUBE ADDED" }
-        tool("Add Sphere") { renderer.selectPrimitive(1); title.text = "BLENDER MOBILE  /  UV SPHERE" }
-        tool("Rotate") { renderer.rotateStep(); title.text = "BLENDER MOBILE  /  ROTATE MODE" }
-        tool("Material") { renderer.nextMaterial(); title.text = "BLENDER MOBILE  /  MATERIAL CHANGED" }
-        tool("Reset View") { renderer.reset(); title.text = "BLENDER MOBILE  /  VIEW RESET" }
+        fun refresh(message: String) {
+            title.text = "BLENDER MOBILE  /  " + message + "  /  " + renderer.sceneSummary()
+        }
+        tool("Add Cube") { renderer.addObject(0); refresh("CUBE ADDED") }
+        tool("Add Sphere") { renderer.addObject(1); refresh("SPHERE ADDED") }
+        tool("Duplicate") { renderer.duplicateSelected(); refresh("DUPLICATED") }
+        tool("Delete") { renderer.deleteSelected(); refresh("DELETED") }
+        tool("Material") { renderer.nextMaterial(); refresh("MATERIAL") }
+        tool("Rotate View") { renderer.rotateStep(); refresh("VIEW ROTATED") }
         tool("Save") {
             getSharedPreferences("blendermobile", MODE_PRIVATE).edit()
-                .putInt("primitive", renderer.primitive).putInt("material", renderer.material).apply()
-            Toast.makeText(this, "Scene settings saved on this device", Toast.LENGTH_SHORT).show()
+                .putString("scene", renderer.save()).apply()
+            Toast.makeText(this, "Project saved on this phone", Toast.LENGTH_SHORT).show()
+            refresh("SAVED")
+        }
+        tool("Export OBJ") {
+            pendingExport = renderer.toObj()
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TITLE, "blender-mobile-model.obj")
+            }
+            startActivityForResult(intent, exportRequest)
         }
         root.addView(scroll)
         setContentView(root)
+        refresh("READY")
+    }
+
+    @Deprecated("Use of the document picker result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == exportRequest && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) {
+                try {
+                    contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(pendingExport) }
+                    Toast.makeText(this, "OBJ model exported. Import it in Unreal Mobile.", Toast.LENGTH_LONG).show()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Export failed: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::viewport.isInitialized) viewport.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::viewport.isInitialized) viewport.onResume()
     }
 }
 
+private data class SceneObject(
+    val type: Int,
+    var x: Float,
+    var y: Float,
+    var z: Float,
+    var scale: Float,
+    var material: Int
+)
+
 private class BlenderRenderer : GLSurfaceView.Renderer {
-    @Volatile var primitive = 0
-    @Volatile var material = 0
+    private val objects = mutableListOf<SceneObject>()
+    @Volatile private var selected = 0
     @Volatile private var angleX = -18f
     @Volatile private var angleY = 28f
     private var lastX = 0f
@@ -96,19 +161,129 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private lateinit var sphere: FloatBuffer
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
-    private val model = FloatArray(16)
     private val vp = FloatArray(16)
+    private val model = FloatArray(16)
     private val mvp = FloatArray(16)
 
-    fun selectPrimitive(value: Int) { primitive = value }
-    fun nextMaterial() { material = (material + 1) % 4 }
-    fun rotateStep() { angleY += 35f; angleX -= 12f }
-    fun reset() { angleX = -18f; angleY = 28f }
+    init {
+        objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
+    }
+
+    @Synchronized
+    fun addObject(type: Int) {
+        val n = objects.size
+        objects.add(SceneObject(type, ((n % 3) - 1) * 1.35f, 0f, -(n / 3) * 1.35f, 0.85f, n % 4))
+        selected = objects.lastIndex
+    }
+
+    @Synchronized
+    fun duplicateSelected() {
+        if (objects.isEmpty()) return
+        val source = objects[selected.coerceIn(0, objects.lastIndex)]
+        objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f))
+        selected = objects.lastIndex
+    }
+
+    @Synchronized
+    fun deleteSelected() {
+        if (objects.size <= 1) return
+        objects.removeAt(selected.coerceIn(0, objects.lastIndex))
+        selected = objects.lastIndex
+    }
+
+    @Synchronized
+    fun nextMaterial() {
+        if (objects.isNotEmpty()) {
+            val item = objects[selected.coerceIn(0, objects.lastIndex)]
+            item.material = (item.material + 1) % 4
+        }
+    }
+
+    fun rotateStep() {
+        angleY += 35f
+        angleX -= 12f
+    }
+
     fun touch(x: Float, y: Float, down: Boolean) {
-        if (down || !dragging) { lastX = x; lastY = y; dragging = true; return }
+        if (down || !dragging) {
+            lastX = x
+            lastY = y
+            dragging = true
+            return
+        }
         angleY += (x - lastX) * 0.65f
         angleX += (y - lastY) * 0.65f
-        lastX = x; lastY = y
+        lastX = x
+        lastY = y
+    }
+
+    @Synchronized
+    fun sceneSummary(): String = objects.size.toString() + " OBJECTS"
+
+    @Synchronized
+    fun save(): String {
+        val array = JSONArray()
+        objects.forEach { item ->
+            array.put(JSONObject()
+                .put("type", item.type)
+                .put("x", item.x.toDouble())
+                .put("y", item.y.toDouble())
+                .put("z", item.z.toDouble())
+                .put("scale", item.scale.toDouble())
+                .put("material", item.material))
+        }
+        return JSONObject().put("objects", array).put("selected", selected).toString()
+    }
+
+    @Synchronized
+    fun load(data: String) {
+        try {
+            val root = JSONObject(data)
+            val array = root.getJSONArray("objects")
+            objects.clear()
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                objects.add(SceneObject(
+                    item.optInt("type", 0).coerceIn(0, 1),
+                    item.optDouble("x", 0.0).toFloat(),
+                    item.optDouble("y", 0.0).toFloat(),
+                    item.optDouble("z", 0.0).toFloat(),
+                    item.optDouble("scale", 0.85).toFloat().coerceIn(0.1f, 4f),
+                    item.optInt("material", 0).coerceIn(0, 3)
+                ))
+            }
+            if (objects.isEmpty()) objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
+            selected = root.optInt("selected", objects.lastIndex).coerceIn(0, objects.lastIndex)
+        } catch (_: Exception) {
+            objects.clear()
+            objects.add(SceneObject(0, 0f, 0f, 0f, 0.85f, 0))
+            selected = 0
+        }
+    }
+
+    @Synchronized
+    fun toObj(): String {
+        val out = StringBuilder("# Blender Mobile OBJ export\n")
+        var nextIndex = 1
+        objects.forEachIndexed { index, item ->
+            out.append("o Object_").append(index + 1).append('\n')
+            val mesh = if (item.type == 1) sphereVertices(12, 18) else cubeVertices()
+            var i = 0
+            while (i + 8 < mesh.size) {
+                for (corner in 0..2) {
+                    val base = i + corner * 3
+                    val vx = mesh[base] * item.scale + item.x
+                    val vy = mesh[base + 1] * item.scale + item.y
+                    val vz = mesh[base + 2] * item.scale + item.z
+                    out.append("v ").append(vx).append(' ').append(vy).append(' ').append(vz).append('\n')
+                }
+                out.append("f ").append(nextIndex).append(' ')
+                    .append(nextIndex + 1).append(' ').append(nextIndex + 2).append('\n')
+                nextIndex += 3
+                i += 9
+            }
+        }
+        return out.toString()
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -119,7 +294,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val vs = compile(GLES20.GL_VERTEX_SHADER, vertex)
         val fs = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
         program = GLES20.glCreateProgram().also {
-            GLES20.glAttachShader(it, vs); GLES20.glAttachShader(it, fs); GLES20.glLinkProgram(it)
+            GLES20.glAttachShader(it, vs)
+            GLES20.glAttachShader(it, fs)
+            GLES20.glLinkProgram(it)
         }
         positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMVP")
@@ -131,63 +308,83 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         GLES20.glViewport(0, 0, width, height)
         Matrix.perspectiveM(projection, 0, 45f, width.toFloat() / height.coerceAtLeast(1), 0.1f, 100f)
-        Matrix.setLookAtM(view, 0, 0f, 0.3f, 4.7f, 0f, 0f, 0f, 0f, 1f, 0f)
+        Matrix.setLookAtM(view, 0, 0f, 0.3f, 5.2f, 0f, 0f, 0f, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
     }
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
-        Matrix.setIdentityM(model, 0)
-        Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
-        Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
-        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
-        GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
-        val chosen = if (primitive == 1) sphere else cube
-        chosen.position(0)
-        GLES20.glEnableVertexAttribArray(positionHandle)
-        GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, chosen)
-        val colors = arrayOf(
-            floatArrayOf(0.95f,0.42f,0.13f,1f),
-            floatArrayOf(0.12f,0.68f,0.88f,1f),
-            floatArrayOf(0.28f,0.78f,0.42f,1f),
-            floatArrayOf(0.72f,0.42f,0.92f,1f)
-        )
-        GLES20.glUniform4fv(colorHandle, 1, colors[material], 0)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chosen.capacity() / 3)
-        GLES20.glDisableVertexAttribArray(positionHandle)
+        val snapshot = synchronized(this) { objects.map { it.copy() } }
+        snapshot.forEachIndexed { index, item ->
+            Matrix.setIdentityM(model, 0)
+            Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
+            Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
+            Matrix.translateM(model, 0, item.x, item.y, item.z)
+            Matrix.scaleM(model, 0, item.scale, item.scale, item.scale)
+            Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
+            GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
+            val palette = arrayOf(
+                floatArrayOf(0.95f, 0.42f, 0.13f, 1f),
+                floatArrayOf(0.12f, 0.68f, 0.88f, 1f),
+                floatArrayOf(0.28f, 0.78f, 0.42f, 1f),
+                floatArrayOf(0.72f, 0.42f, 0.92f, 1f)
+            )
+            GLES20.glUniform4fv(colorHandle, 1, palette[item.material], 0)
+            val mesh = if (item.type == 1) sphere else cube
+            mesh.position(0)
+            GLES20.glEnableVertexAttribArray(positionHandle)
+            GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, mesh.capacity() / 3)
+            GLES20.glDisableVertexAttribArray(positionHandle)
+            if (index == selected) {
+                // Selection is tracked for editing; geometry stays clean for mobile performance.
+            }
+        }
     }
 
     private fun compile(type: Int, source: String): Int {
         val shader = GLES20.glCreateShader(type)
-        GLES20.glShaderSource(shader, source); GLES20.glCompileShader(shader)
-        val status = IntArray(1); GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
+        GLES20.glShaderSource(shader, source)
+        GLES20.glCompileShader(shader)
+        val status = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
         check(status[0] == GLES20.GL_TRUE) { GLES20.glGetShaderInfoLog(shader) }
         return shader
     }
+
     private fun buffer(values: FloatArray): FloatBuffer =
         ByteBuffer.allocateDirect(values.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(values).also { it.position(0) }
 
     private fun cubeVertices(): FloatArray {
         val p = arrayOf(
-            floatArrayOf(-1f,-1f,1f), floatArrayOf(1f,-1f,1f), floatArrayOf(1f,1f,1f), floatArrayOf(-1f,1f,1f),
-            floatArrayOf(1f,-1f,-1f), floatArrayOf(-1f,-1f,-1f), floatArrayOf(-1f,1f,-1f), floatArrayOf(1f,1f,-1f)
+            floatArrayOf(-1f, -1f, 1f), floatArrayOf(1f, -1f, 1f), floatArrayOf(1f, 1f, 1f), floatArrayOf(-1f, 1f, 1f),
+            floatArrayOf(1f, -1f, -1f), floatArrayOf(-1f, -1f, -1f), floatArrayOf(-1f, 1f, -1f), floatArrayOf(1f, 1f, -1f)
         )
-        val faces = arrayOf(intArrayOf(0,1,2,3), intArrayOf(4,5,6,7), intArrayOf(5,0,3,6), intArrayOf(1,4,7,2), intArrayOf(3,2,7,6), intArrayOf(5,4,1,0))
+        val faces = arrayOf(
+            intArrayOf(0, 1, 2, 3), intArrayOf(4, 5, 6, 7), intArrayOf(5, 0, 3, 6),
+            intArrayOf(1, 4, 7, 2), intArrayOf(3, 2, 7, 6), intArrayOf(5, 4, 1, 0)
+        )
         val out = ArrayList<Float>(108)
-        for (f in faces) for (i in intArrayOf(0,1,2,0,2,3)) for (v in p[f[i]]) out.add(v * 0.85f)
+        for (face in faces) for (i in intArrayOf(0, 1, 2, 0, 2, 3)) {
+            for (v in p[face[i]]) out.add(v * 0.85f)
+        }
         return out.toFloatArray()
     }
+
     private fun sphereVertices(stacks: Int, slices: Int): FloatArray {
         val out = ArrayList<Float>()
         fun point(i: Int, j: Int): FloatArray {
             val a = Math.PI * i / stacks
             val b = 2.0 * Math.PI * j / slices
-            return floatArrayOf((sin(a)*cos(b)).toFloat()*0.9f, cos(a).toFloat()*0.9f, (sin(a)*sin(b)).toFloat()*0.9f)
+            return floatArrayOf((sin(a) * cos(b)).toFloat() * 0.9f, cos(a).toFloat() * 0.9f, (sin(a) * sin(b)).toFloat() * 0.9f)
         }
         for (i in 0 until stacks) for (j in 0 until slices) {
-            val a=point(i,j); val b=point(i+1,j); val c=point(i+1,j+1); val d=point(i,j+1)
-            for (v in arrayOf(a,b,c,a,c,d)) for (n in v) out.add(n)
+            val a = point(i, j)
+            val b = point(i + 1, j)
+            val c = point(i + 1, j + 1)
+            val d = point(i, j + 1)
+            for (v in arrayOf(a, b, c, a, c, d)) for (n in v) out.add(n)
         }
         return out.toFloatArray()
     }
