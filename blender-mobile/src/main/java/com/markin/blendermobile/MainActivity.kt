@@ -112,6 +112,28 @@ class MainActivity : Activity() {
         root.addView(scroll)
         setContentView(root)
         refresh("READY")
+        handleIncomingBridgeIntent(intent)
+    }
+
+    private fun handleIncomingBridgeIntent(incoming: Intent?) {
+        if (incoming?.action != Intent.ACTION_SEND || incoming.type != "text/plain") return
+        val script = incoming.getStringExtra(Intent.EXTRA_TEXT)?.trim() ?: return
+        if (!script.startsWith("{")) return
+        try {
+            val message = renderer.executeCommands(script)
+            getSharedPreferences("blendermobile", MODE_PRIVATE).edit()
+                .putString("scene", renderer.save()).apply()
+            title.text = "BLENDER MOBILE  /  SHARED AI: $message"
+            Toast.makeText(this, "AI Bridge: $message", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "AI Bridge: " + error.message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onNewIntent(incoming: Intent) {
+        super.onNewIntent(incoming)
+        setIntent(incoming)
+        handleIncomingBridgeIntent(incoming)
     }
 
 
