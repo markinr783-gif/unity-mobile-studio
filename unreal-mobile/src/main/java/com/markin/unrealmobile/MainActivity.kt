@@ -1447,9 +1447,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     return "ПОЛИЦИЯ ПЕРЕКРЫВАЕТ ВЫХОД — УСТРАНИ ОСТАВШИХСЯ ОФИЦЕРОВ."
                 }
                 15 -> {
-                    prologueStage = 5
-                    selectedHero = 0
-                    return "КОМАНДА ДОБРАЛАСЬ ДО МАШИНЫ. МАЙКЛ САДИТСЯ ЗА РУЛЬ.\n\nЗАДАНИЕ: НАЖМИ DRIVE, ЧТОБЫ НАЧАТЬ ПОГОНЮ."
+                    val car = actors.filter { it.kind == 19 }
+                        .minByOrNull { distance(playerX, playerZ, it.x, it.z) }
+                    if (car != null && distance(playerX, playerZ, car.x, car.z) < 2.8f) {
+                        prologueStage = 5
+                        selectedHero = 0
+                        return "КОМАНДА ДОБРАЛАСЬ ДО МАШИНЫ. МАЙКЛ САДИТСЯ ЗА РУЛЬ.\n\nЗАДАНИЕ: НАЖМИ DRIVE, ЧТОБЫ НАЧАТЬ ПОГОНЮ."
+                    }
+                    return "ПРОДВИГАЙСЯ К МАШИНЕ ДЛЯ ПОБЕГА."
                 }
                 8 -> {
                     val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
@@ -1572,7 +1577,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun selectHero(hero: Int): String {
         if (!cityWorld) return "OPEN CITY WORLD FIRST"
-        if (!prologueComplete && hero != 0) return "СНАЧАЛА ЗАВЕРШИ ПРОЛОГ ЗА МАЙКЛА"
+        if (!prologueComplete && hero != 0 && !(hero == 2 && prologueStage in 8..14)) return "ФРАНКЛИН ПОКА НЕДОСТУПЕН. ВО ВРЕМЯ ПЕРЕСТРЕЛКИ МОЖНО ПЕРЕКЛЮЧАТЬСЯ МЕЖДУ МАЙКЛОМ И ТРЕВОРОМ."
         selectedHero = hero.coerceIn(0, 2)
         return "PLAYING AS " + when (selectedHero) {
             0 -> "MICHAEL"
