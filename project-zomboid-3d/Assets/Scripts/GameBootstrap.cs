@@ -265,8 +265,8 @@ namespace LastDays
                 new Vector3(1.3f, 2f, 0.12f), roof, hinge.transform);
             door.transform.localPosition = new Vector3(0.65f, 1f, 0.06f);
             GameObject handle = CreatePrimitive(PrimitiveType.Sphere, "Front door handle", Vector3.zero,
-                new Vector3(0.10f, 0.10f, 0.10f), Mat(new Color(0.68f, 0.57f, 0.32f)), hinge.transform);
-            handle.transform.localPosition = new Vector3(1.08f, 1f, 0.13f);
+                new Vector3(0.10f, 0.10f, 0.10f), Mat(new Color(0.68f, 0.57f, 0.32f)), door.transform);
+            handle.transform.localPosition = new Vector3(0.43f, 0f, 0.07f);
 
             BoxCollider proximity = hinge.AddComponent<BoxCollider>();
             proximity.isTrigger = true;
