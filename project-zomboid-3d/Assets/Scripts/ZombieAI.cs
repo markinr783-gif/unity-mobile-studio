@@ -20,6 +20,8 @@ namespace LastDays
         private float attackTimer;
         private float alertUntil;
         private float hurtUntil;
+        private float staggerUntil;
+        private Vector3 knockbackVelocity;
         private Transform[] animatedArms;
         private Transform[] animatedLegs;
         private Transform infectedHead;
@@ -70,7 +72,15 @@ namespace LastDays
                 alertUntil = Time.time + 4f;
 
             bool chasing = distance < detectionRange + 10f && Time.time < alertUntil;
-            if (chasing && distance > 1.3f)
+            if (Time.time < staggerUntil)
+            {
+                // Use CharacterController movement so knockback still respects
+                // walls and other colliders instead of teleporting the infected.
+                controller.SimpleMove(knockbackVelocity);
+                knockbackVelocity = Vector3.Lerp(knockbackVelocity, Vector3.zero,
+                    Mathf.Clamp01(Time.deltaTime * 7f));
+            }
+            else if (chasing && distance > 1.3f)
             {
                 Vector3 direction = flat.normalized;
                 transform.rotation = Quaternion.Slerp(
@@ -198,6 +208,13 @@ namespace LastDays
             health -= amount;
             alertUntil = Time.time + 8f;
             hurtUntil = Time.time + 0.14f;
+            staggerUntil = Time.time + 0.24f;
+            Vector3 hitDirection = transform.position;
+            if (GameBootstrap.Instance != null && GameBootstrap.Instance.Player != null)
+                hitDirection -= GameBootstrap.Instance.Player.transform.position;
+            hitDirection.y = 0f;
+            if (hitDirection.sqrMagnitude < 0.001f) hitDirection = -transform.forward;
+            knockbackVelocity = hitDirection.normalized * 2.8f;
             ApplyColor(new Color(0.95f, 0.28f, 0.22f));
 
             if (health <= 0f)
