@@ -65,12 +65,17 @@ class MainActivity : Activity() {
         val savedCity = savedLevel?.let {
             runCatching { JSONObject(it).optString("worldMode") == "city" }.getOrDefault(false)
         } ?: false
-        if (savedCity) {
+        // Saves created by the old editor-first build have no campaign marker.
+        // Do not reopen those editor sessions as if they were a finished game save.
+        val campaignSave = savedLevel?.let {
+            runCatching { JSONObject(it).optInt("storyVersion", 0) >= 7 }.getOrDefault(false)
+        } ?: false
+        val startFreshCampaign = !savedCity || !campaignSave
+        if (!startFreshCampaign) {
             renderer.load(savedLevel!!)
-            // A city save made while the editor was paused must still open as a playable game.
             if (!renderer.playing) renderer.togglePlay()
         } else {
-            // First launch (or an older empty editor save): start in the playable city.
+            // First launch or an editor-era save: enter the North Yankton story, not the editor.
             renderer.startCityGame()
         }
         viewport = GLSurfaceView(this).apply {
@@ -136,6 +141,26 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             })
         }
+        val developerTools = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val developerScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = android.view.View.GONE
+            addView(developerTools)
+        }
+        fun devTool(label: String, action: () -> Unit) {
+            developerTools.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener { action() }
+            })
+        }
+        tool("DEV") {
+            developerScroll.visibility = if (developerScroll.visibility == android.view.View.VISIBLE)
+                android.view.View.GONE else android.view.View.VISIBLE
+        }
         tool("Heroes") {
             val choices = renderer.heroChoices()
             val names = choices.map { it.first }.toTypedArray()
@@ -174,39 +199,40 @@ class MainActivity : Activity() {
                 .setNegativeButton("ЗАКРЫТЬ", null)
                 .show()
         }
-        tool("AI Bridge") { showAiBridge() }
-        tool("Add Wall") { renderer.addActor(1); refresh() }
-        tool("Add Coin") { renderer.addActor(2); refresh() }
-        tool("Add Enemy") { renderer.addActor(3); refresh() }
-        tool("Add Ramp") { renderer.addActor(36); refresh("RAMP ADDED") }
-        tool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
-        tool("City World") { renderer.startCityGame(); refresh("CITY FREE ROAM") }
+        devTool("AI Bridge") { showAiBridge() }
+        devTool("Add Wall") { renderer.addActor(1); refresh() }
+        devTool("Add Coin") { renderer.addActor(2); refresh() }
+        devTool("Add Enemy") { renderer.addActor(3); refresh() }
+        devTool("Add Ramp") { renderer.addActor(36); refresh("RAMP ADDED") }
+        devTool("Bank Scene") { renderer.buildBankKit(); refresh("BANK INTERIOR KIT") }
+        devTool("City World") { renderer.startCityGame(); refresh("CITY FREE ROAM") }
         tool("Drive") { refresh(renderer.vehicleActionText()) }
         tool("Run") { refresh(renderer.toggleSprint()) }
         tool("Cover") { refresh(renderer.toggleCover()) }
         tool("Heal") { refresh(renderer.useMedkit()) }
         tool("Buy Medkit") { refresh(renderer.buyMedkit()) }
         tool("Garage") { refresh(renderer.garageAction()) }
-        tool("Day / Night") { refresh(renderer.toggleLighting()) }
+        devTool("Day / Night") { refresh(renderer.toggleLighting()) }
         tool("Fire") { refresh(renderer.fireWeapon()) }
         tool("Reload") { refresh(renderer.reloadWeapon()) }
-        tool("Import OBJ") {
+        devTool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
             }
             startActivityForResult(intent, importRequest)
         }
-        tool("Play / Edit") { renderer.togglePlay(); refresh() }
-        tool("Grid") { renderer.toggleGrid(); refresh() }
-        tool("New Level") { renderer.startCityGame(); refresh("NEW CITY SESSION") }
-        tool("Save") {
+        devTool("Play / Edit") { renderer.togglePlay(); refresh() }
+        devTool("Grid") { renderer.toggleGrid(); refresh() }
+        devTool("New Level") { renderer.startCityGame(); refresh("NEW CITY SESSION") }
+        devTool("Save") {
             getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                 .putString("level", renderer.save()).apply()
             Toast.makeText(this, "Level saved on this phone", Toast.LENGTH_SHORT).show()
             refresh("LEVEL SAVED")
         }
         root.addView(toolScroll)
+        root.addView(developerScroll)
 
         val pad = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1974,7 +2000,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("trevorReturning", trevorReturning)
             .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
-            .put("storyVersion", 6)
+.put("storyVersion", 7)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("magazineAmmo", magazineAmmo)
