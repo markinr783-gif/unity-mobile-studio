@@ -80,8 +80,8 @@ namespace LastDays
                 verticalVelocity = 0f;
 
             if (attackCooldown > 0f) attackCooldown -= Time.deltaTime;
-            UpdateCamera(cameraYaw);
-            UpdateLocomotionAnimation(input, speed);
+            UpdateCamera();
+            UpdateLocomotionAnimation(input);
         }
 
         private Vector2 ReadMovementInput()
@@ -127,7 +127,7 @@ namespace LastDays
             IsIsometric = !IsIsometric;
             ResolveCamera();
             ApplyCameraMode();
-            UpdateCamera(Quaternion.Euler(0f, yaw, 0f));
+            UpdateCamera();
             Debug.Log("[LastDays] Camera mode: " + (IsIsometric ? "Isometric" : "Third person"));
         }
 
@@ -147,7 +147,7 @@ namespace LastDays
             rightArmPivot = transform.Find("Animated Right Arm");
         }
 
-        private void UpdateLocomotionAnimation(Vector2 input, float speed)
+        private void UpdateLocomotionAnimation(Vector2 input)
         {
             if (leftLegPivot == null || rightLegPivot == null) return;
             float amount = Mathf.Clamp01(input.magnitude);
@@ -160,7 +160,7 @@ namespace LastDays
             if (rightArmPivot != null) rightArmPivot.localRotation = Quaternion.Euler(swing * 0.72f, 0f, 0f);
         }
 
-        private void UpdateCamera(Quaternion cameraYaw)
+        private void UpdateCamera()
         {
             ResolveCamera();
             if (playerCamera == null) return;
