@@ -512,7 +512,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         for (i in 0 until commands.length()) {
             val command = commands.getJSONObject(i)
             when (command.getString("op")) {
-                "add" -> addObject(if (command.optString("type", "cube") == "sphere") 1 else 0)
+                "add" -> addObject(when (command.optString("type", "cube")) {
+                    "sphere" -> 1
+                    "cylinder" -> 2
+                    else -> 0
+                })
                 "add_cube" -> addObject(0)
                 "add_sphere" -> addObject(1)
                 "add_cylinder" -> addObject(2)
@@ -533,7 +537,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     command.optDouble("x", 0.0).toFloat(),
                     command.optDouble("y", 0.0).toFloat(),
                     command.optDouble("z", 0.0).toFloat()
-                ),
+                )
                 "rotate_view" -> {
                     angleY += command.optDouble("y", 25.0).toFloat()
                     angleX += command.optDouble("x", 0.0).toFloat()
@@ -648,19 +652,18 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val rx = Math.toRadians(item.rotX.toDouble())
         val ry = Math.toRadians(item.rotY.toDouble())
         val rz = Math.toRadians(item.rotZ.toDouble())
-        var ny = y * cos(rx) - z * sin(rx)
-        var nz = y * sin(rx) + z * cos(rx)
+        val crx = cos(rx).toFloat(); val srx = sin(rx).toFloat()
+        val cry = cos(ry).toFloat(); val sry = sin(ry).toFloat()
+        val crz = cos(rz).toFloat(); val srz = sin(rz).toFloat()
+        var ny = y * crx - z * srx
+        var nz = y * srx + z * crx
         y = ny; z = nz
-        var nx = x * cos(ry) + z * sin(ry)
-        nz = -x * sin(ry) + z * cos(ry)
+        var nx = x * cry + z * sry
+        nz = -x * sry + z * cry
         x = nx; z = nz
-        nx = x * cos(rz) - y * sin(rz)
-        ny = x * sin(rz) + y * cos(rz)
-        return floatArrayOf(
-            (nx + item.x).toFloat(),
-            (ny + item.y).toFloat(),
-            (z + item.z).toFloat()
-        )
+        nx = x * crz - y * srz
+        ny = x * srz + y * crz
+        return floatArrayOf(nx + item.x, ny + item.y, z + item.z)
     }
 
     private fun cylinderVertices(slices: Int): FloatArray {
