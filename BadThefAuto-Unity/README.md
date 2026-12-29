@@ -13,9 +13,9 @@ This is the separate Unity project track. The existing Kotlin/OpenGL Android app
 GitHub Actions workflow: `.github/workflows/unity-android.yml`
 
 Add these repository Actions secrets before running the workflow:
-- `UNITY_LICENSE` — Unity license file contents (serial/activation details as required by Unity licensing)
-- `UNITY_EMAIL`
-- `UNITY_PASSWORD`
+- `UNITY_LICENSE` — recommended: contents of the Unity license `.ulf` file for a Personal license
+- `UNITY_SERIAL` — optional alternative for a Unity license serial
+- `UNITY_EMAIL` and `UNITY_PASSWORD` — only if the selected activation flow requires them
 
 Do not commit license files, passwords, or activation credentials. The first cloud build cannot authenticate until the required secrets are configured.
 
