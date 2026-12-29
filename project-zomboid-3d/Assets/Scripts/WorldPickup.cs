@@ -32,13 +32,25 @@ namespace LastDays
 
         private void OnTriggerEnter(Collider other)
         {
-            if (other.GetComponent<PlayerController>() != null)
-                Nearby = this;
+            PlayerController player = other.GetComponent<PlayerController>();
+            if (player != null) ConsiderAsNearby(player);
         }
 
         private void OnTriggerStay(Collider other)
         {
-            if (other.GetComponent<PlayerController>() != null && Nearby == null)
+            PlayerController player = other.GetComponent<PlayerController>();
+            if (player != null) ConsiderAsNearby(player);
+        }
+
+        // Several supplies can overlap the player's trigger range. Always show
+        // the closest valid item so the pickup button never targets a distant one.
+        private void ConsiderAsNearby(PlayerController player)
+        {
+            if (collected || player == null) return;
+            float candidateDistance = (player.transform.position - transform.position).sqrMagnitude;
+            WorldPickup current = Nearby;
+            if (current == null || current.collected ||
+                (player.transform.position - current.transform.position).sqrMagnitude > candidateDistance)
                 Nearby = this;
         }
 
