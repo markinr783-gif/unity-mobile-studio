@@ -922,7 +922,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             2 -> "МИССИЯ 1 — НЕУДАЧНЫЙ ПОВОРОТ\n\nСигнализация подняла шум, и патруль уже рядом. Ламар спорит по телефону с диспетчером, а Франклин пытается вывести машину из района.\n\nФРАНКЛИН: «Ты говорил, что всё согласовано!»\nЛАМАР: «Я говорил, что почти всё согласовано!»\n\nЗАДАНИЕ: оторвись от полиции и сбрось розыск."
             3 -> "ПОСЛЕ ПОГОНИ — БРЭД\n\nВ гараже Франклина ждёт Брэд — старый знакомый, который неожиданно объявился с информацией о машине. Он утверждает, что в ней спрятан носитель с записями чужих сделок.\n\nБРЭД: «Вы забрали не ту машину. Хотя, возможно, именно ту, что нам и нужна».\n\nЗАДАНИЕ: найди Брэда у южного гаража и поговори с ним."
             4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nБрэд объясняет, что копии файлов хранятся в трёх тайниках по городу. Франклин должен собрать их, пока владельцы не удалили данные.\n\nФРАНКЛИН: «Сначала машина, теперь охота за флешками. У тебя всегда такие планы?»\nБРЭД: «Только когда дело того стоит».\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
-            5 -> "ВОЗВРАЩЕНИЕ К БРЭДУ\n\nВсе носители собраны. Брэд обещает объяснить, почему эта машина оказалась в центре чужой сделки.\n\nЗАДАНИЕ: вернись к Брэдy у южного гаража и нажми TALK."
+            5 -> "ВОЗВРАЩЕНИЕ К БРЭДУ\n\nВсе носители собраны. Брэд обещает объяснить, почему эта машина оказалась в центре чужой сделки.\n\nЗАДАНИЕ: вернись к Брэду у южного гаража и нажми TALK."
             else -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин узнаёт, что за обычным возвратом автомобиля скрывается цепочка подставных компаний. Брэд передаёт копию файлов Майклу и Тревору: теперь у каждого своя причина вмешаться.\n\nПРОДОЛЖЕНИЕ: команда готовится к первой большой операции."
         }
     }
@@ -1007,7 +1007,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.4f) {
                 missionStage = 1
-                return "LAMAR: "Let's grab that car."  /  FRANKLIN: "Just keep it simple.""
+                return """LAMAR: "Let's grab that car." / FRANKLIN: "Just keep it simple." """.trim()
             }
         }
         if (missionStage == 3 || missionStage == 5) {
@@ -1021,11 +1021,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     actors.add(WorldActor(2, -12.2f, -6.0f))
                     actors.add(WorldActor(2, 12.2f, 6.0f))
                     actors.add(WorldActor(2, -6.0f, 12.2f))
-                    return "BRAD: "The car had more inside it than anyone knew.""
+                    return """BRAD: "The car had more inside it than anyone knew." """.trim()
                 }
                 missionStage = 6
                 cash += 800
-                return "BRAD: "That's enough to start something bigger."  /  CASH +$800"
+                return """BRAD: "That's enough to start something bigger." / CASH +$800""
             }
         }
         return "NO STORY CHARACTER CLOSE ENOUGH"
@@ -1120,7 +1120,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
                     item.optInt("paint", 0).coerceIn(0, 4),
-                    item.optInt("style", 0).coerceIn(0, 5)
+                    item.optInt("style", 0).coerceIn(0, 10)
                 ))
             }
             if (actors.isEmpty()) resetLevelData()
@@ -1128,6 +1128,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = root.optDouble("playerZ", 1.8).toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 })
             cityWorld = root.optString("worldMode", "custom") == "city"
+            if (cityWorld && actors.none { it.kind == 27 && it.style == 10 }) {
+                actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
+            }
+            if (cityWorld && actors.none { it.kind == 27 && it.style == 9 }) {
+                actors.add(WorldActor(27, 2.8f, -10.35f, style = 9))
+            }
             health = root.optInt("health", 100).coerceIn(1, 100)
             wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
             score = root.optInt("score", 0).coerceAtLeast(0)
