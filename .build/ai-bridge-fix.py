@@ -511,8 +511,8 @@ gradle = gradle.replace(
     'applicationId = "com.unitymobilestudio.next"',
     'applicationId = "com.unitymobilestudio.bridge"'
 )
-gradle = gradle.replace("versionCode = 2", "versionCode = 5")
-gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.8.0"')
+gradle = gradle.replace("versionCode = 2", "versionCode = 6")
+gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.9.0"')
 gradle_path.write_text(gradle)
 
 print("Applied AI Developer Bridge.")
@@ -669,3 +669,67 @@ else:
 
 main_path.write_text(main)
 print("Integrated Undo/Redo history into the Unity Mobile Studio editor.")
+
+# Add fast object duplication to the mobile editor and AI Bridge.
+main = main_path.read_text()
+redo_anchor = '''    fun redoScene() {
+        restoreHistory(sceneHistory.redo(scene.toList(), selectedId))
+    }
+'''
+duplicate_function = r'''    fun duplicateSelectedObject() {
+        val original = scene.firstOrNull { it.id == selectedId } ?: return
+        SceneHistory.shared.checkpoint(scene.toList(), selectedId)
+        val duplicate = original.copy(
+            id = java.util.UUID.randomUUID().toString(),
+            name = original.name + " Copy",
+            x = original.x + 1f
+        )
+        scene.add(duplicate)
+        selectedId = duplicate.id
+        sceneRevision++
+        status = "Создан дубликат: " + duplicate.name
+    }
+'''
+if "fun duplicateSelectedObject()" not in main:
+    if redo_anchor not in main:
+        raise SystemExit("Duplicate object insertion point missing")
+    main = main.replace(redo_anchor, redo_anchor + duplicate_function, 1)
+
+redo_call = '                onRedo = { redoScene() },'
+duplicate_call = redo_call + '\n                onDuplicate = { duplicateSelectedObject() },'
+if "onDuplicate = { duplicateSelectedObject() }" not in main:
+    if redo_call not in main:
+        raise SystemExit("TopBar redo callback missing")
+    main = main.replace(redo_call, duplicate_call, 1)
+
+old_sig = 'private fun TopBar(playing: Boolean, onBridge: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, canUndo: Boolean, canRedo: Boolean, onSave: () -> Unit, onLoad: () -> Unit, onPlay: () -> Unit) {'
+new_sig = 'private fun TopBar(playing: Boolean, onBridge: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onDuplicate: () -> Unit, canUndo: Boolean, canRedo: Boolean, onSave: () -> Unit, onLoad: () -> Unit, onPlay: () -> Unit) {'
+if old_sig in main:
+    main = main.replace(old_sig, new_sig, 1)
+elif new_sig not in main:
+    raise SystemExit("TopBar signature for duplicate button missing")
+
+load_button = '        IconButton(onClick = onLoad, modifier = Modifier.size(36.dp))'
+duplicate_button = '''        IconButton(onClick = onDuplicate, modifier = Modifier.size(36.dp)) {
+            Text("⧉", fontSize = 20.sp, color = Color.White)
+        }
+''' + load_button
+if "onClick = onDuplicate" not in main:
+    if load_button not in main:
+        raise SystemExit("TopBar load button anchor missing for duplicate control")
+    main = main.replace(load_button, duplicate_button, 1)
+
+bridge_delete = '                "delete_selected" -> {'
+bridge_duplicate = '''                "duplicate_selected" -> {
+                    duplicateSelectedObject()
+                    "Создан дубликат объекта"
+                }
+''' + bridge_delete
+if '"duplicate_selected" -> {' not in main:
+    if bridge_delete not in main:
+        raise SystemExit("AI Bridge delete action anchor missing for duplication command")
+    main = main.replace(bridge_delete, bridge_duplicate, 1)
+
+main_path.write_text(main)
+print("Added duplicate object control and AI Bridge command.")
+
