@@ -299,8 +299,15 @@ namespace LastDays
         {
             if (attackCooldown > 0f || GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
             attackCooldown = 0.55f;
-            Vector3 origin = transform.position + Vector3.up * 0.95f + transform.forward * 0.85f;
-            int hitCount = Physics.OverlapSphereNonAlloc(origin, 1.35f, attackHits);
+
+            // Isometric controls need a broader melee arc because the survivor
+            // faces the last movement direction, not necessarily the target.
+            float overlapRadius = IsIsometric ? 2.05f : 1.35f;
+            float maxDistanceSqr = IsIsometric ? 7.29f : 4.8f;
+            float minFacingDot = IsIsometric ? -0.2f : 0.15f;
+            Vector3 origin = transform.position + Vector3.up * 0.95f +
+                transform.forward * (IsIsometric ? 0.35f : 0.85f);
+            int hitCount = Physics.OverlapSphereNonAlloc(origin, overlapRadius, attackHits);
             ZombieAI nearest = null;
             float nearestDistance = float.MaxValue;
             for (int i = 0; i < hitCount; i++)
@@ -311,7 +318,8 @@ namespace LastDays
                 Vector3 toZombie = zombie.transform.position - transform.position;
                 toZombie.y = 0f;
                 float distance = toZombie.sqrMagnitude;
-                if (distance > 4.8f || Vector3.Dot(transform.forward, toZombie.normalized) < 0.15f) continue;
+                if (distance > maxDistanceSqr ||
+                    Vector3.Dot(transform.forward, toZombie.normalized) < minFacingDot) continue;
                 if (distance < nearestDistance) { nearestDistance = distance; nearest = zombie; }
             }
             for (int i = 0; i < hitCount; i++) attackHits[i] = null;
