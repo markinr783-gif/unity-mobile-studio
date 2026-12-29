@@ -376,9 +376,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         floatArrayOf(0.72f, 0.42f, 0.92f, 1f)
     )
     private val selectedObjectColor = floatArrayOf(1f, 0.82f, 0.28f, 1f)
-    private val faceHighlightColor = faceHighlightColor
-    private val edgeHighlightColor = edgeHighlightColor
-    private val vertexHighlightColor = vertexHighlightColor
+    private val faceHighlightColor = floatArrayOf(1f, 0.72f, 0.08f, 1f)
+    private val edgeHighlightColor = floatArrayOf(0.08f, 0.95f, 1f, 1f)
+    private val vertexHighlightColor = floatArrayOf(1f, 0.12f, 0.08f, 1f)
     // Cache custom mesh buffers by scene index and source-array identity.
     // Mesh edits replace the FloatArray, which naturally invalidates one entry.
     private val customMeshBuffers = HashMap<Int, Pair<FloatArray, FloatBuffer>>()
@@ -1050,7 +1050,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     faceHighlightBuffer.position(0)
                     GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL)
                     GLES20.glPolygonOffset(-1f, -1f)
-                    GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(1f, 0.72f, 0.08f, 1f), 0)
+                    GLES20.glUniform4fv(colorHandle, 1, faceHighlightColor, 0)
                     GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, faceHighlightBuffer)
                     GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
                     GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
@@ -1065,7 +1065,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 edgeHighlightBuffer.put(mesh.get(selectedEdgeB * 3 + 1))
                 edgeHighlightBuffer.put(mesh.get(selectedEdgeB * 3 + 2))
                 edgeHighlightBuffer.position(0)
-                GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(0.08f, 0.95f, 1f, 1f), 0)
+                GLES20.glUniform4fv(colorHandle, 1, edgeHighlightColor, 0)
                 GLES20.glLineWidth(4f)
                 // Keep the edge visible on its own surface, but occlude its hidden parts.
                 GLES20.glDepthFunc(GLES20.GL_LEQUAL)
@@ -1074,7 +1074,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 GLES20.glDepthFunc(GLES20.GL_LESS)
             }
             if (index == selected && selectedVertex in 0 until mesh.capacity() / 3) {
-                GLES20.glUniform4fv(colorHandle, 1, floatArrayOf(1f, 0.12f, 0.08f, 1f), 0)
+                GLES20.glUniform4fv(colorHandle, 1, vertexHighlightColor, 0)
                 mesh.position(selectedVertex * 3)
                 GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
                 GLES20.glDrawArrays(GLES20.GL_POINTS, 0, 1)
