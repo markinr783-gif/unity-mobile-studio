@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var viewport: GLSurfaceView
     private lateinit var renderer: BlenderRenderer
     private var pendingExport = ""
+    private var vertexMoveEnabled = false
     private val exportRequest = 41
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,6 +100,12 @@ class MainActivity : Activity() {
         tool("Add Plane") { renderer.addObject(3); refresh("PLANE ADDED") }
         tool("Select") { renderer.selectNext(); refresh("SELECTED") }
         tool("Edit Vertex") { showVertexDialog() }
+        tool("Move Vertex") {
+            vertexMoveEnabled = !vertexMoveEnabled
+            renderer.setVertexMoveMode(vertexMoveEnabled)
+            refresh(if (vertexMoveEnabled) "VERTEX DRAG ON · SELECTED VERTEX" else "VERTEX DRAG OFF")
+            Toast.makeText(this, if (vertexMoveEnabled) "Касайся и перетаскивай выбранную вершину" else "Перемещение вершин выключено", Toast.LENGTH_SHORT).show()
+        }
         tool("Move") { showTransformDialog(false) }
         tool("Scale") { showTransformDialog(true) }
         tool("Rotate Object") { showRotationDialog() }
@@ -317,6 +324,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     private var dragging = false
     private var gestureMoved = false
     @Volatile private var selectedVertex = -1
+    @Volatile private var vertexMoveMode = false
     @Volatile private var viewportWidth = 1
     @Volatile private var viewportHeight = 1
     private var program = 0
@@ -430,6 +438,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     fun selectedVertexIndex(): Int = selectedVertex
 
     @Synchronized
+    fun setVertexMoveMode(enabled: Boolean) {
+        vertexMoveMode = enabled
+    }
+
+    @Synchronized
     fun pickVertex(screenX: Float, screenY: Float): Int {
         if (gestureMoved) {
             gestureMoved = false
@@ -512,6 +525,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         angleX -= 12f
     }
 
+    @Synchronized
     fun touch(x: Float, y: Float, down: Boolean) {
         if (down || !dragging) {
             lastX = x
@@ -523,8 +537,21 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val dx = x - lastX
         val dy = y - lastY
         if (dx * dx + dy * dy > 64f) gestureMoved = true
-        angleY += dx * 0.65f
-        angleX += dy * 0.65f
+        if (vertexMoveMode && selectedVertex >= 0 && objects.isNotEmpty()) {
+            val item = objects[selected.coerceIn(0, objects.lastIndex)]
+            val vertices = meshVertices(item).copyOf()
+            val base = selectedVertex * 3
+            if (base + 2 < vertices.size) {
+                // Screen-space drag maps to the mesh's local XY plane.
+                // This gives a predictable first-pass vertex sculpting control.
+                vertices[base] = (vertices[base] + dx * 0.012f).coerceIn(-100f, 100f)
+                vertices[base + 1] = (vertices[base + 1] - dy * 0.012f).coerceIn(-100f, 100f)
+                item.mesh = vertices
+            }
+        } else {
+            angleY += dx * 0.65f
+            angleX += dy * 0.65f
+        }
         lastX = x
         lastY = y
     }
