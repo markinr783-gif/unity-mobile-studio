@@ -920,7 +920,7 @@ namespace LastDays
             for (int i = 0; i < survivorPositions.Length; i++)
             {
                 GameObject survivor = CreatePrimitive(PrimitiveType.Capsule,
-                    i == 0 ? "Camp survivor Irina" : "Camp survivor guard",
+                    i == 0 ? "Camp survivor Irina" : "Camp survivor Mark",
                     survivorPositions[i], new Vector3(0.5f, 0.9f, 0.5f),
                     i == 0 ? Mat(new Color(0.38f, 0.30f, 0.24f)) : Mat(new Color(0.22f, 0.26f, 0.28f)), worldRoot);
                 Collider survivorCollider = survivor.GetComponent<Collider>();
@@ -1058,9 +1058,9 @@ namespace LastDays
         {
             if (!SchoolCampUnlocked || schoolCampReached) return;
             schoolCampReached = true;
-            CurrentObjective = "ГЛАВА 2 ЗАВЕРШЕНА • Школьный лагерь выживших найден.";
-            hud?.SetMessage("Ты добрался до лагеря. Ирина встречает тебя у костра.");
-            hud?.SetSubtitle("ИРИНА: Ты всё-таки дошёл. Здесь пока безопасно, но запасы заканчиваются. Нам понадобится твоя помощь.", 9f);
+            CurrentObjective = "ГЛАВА 2 • Помогите лагерю укрепить ворота и найти Сашу.";
+            hud?.SetMessage("Ты добрался до лагеря. Марк выходит к воротам.");
+            hud?.SetSubtitle("МАРК: Стой! Ворота повреждены, а Саша пропал. Ирина говорит, тебе можно доверять. Поможешь нам?", 9f);
             Debug.Log("[LastDays] Story chapter 2 completed: survivor camp reached.");
             SaveGame();
         }
