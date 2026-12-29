@@ -189,7 +189,7 @@ namespace LastDays
         {
             menuVisible = false;
             Time.timeScale = 1f;
-            SetMessage("РИВЕРТОН • ДЕНЬ 1\\nНайди припасы и выйди на связь.");
+            SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
         }
 
         private void Eat()
