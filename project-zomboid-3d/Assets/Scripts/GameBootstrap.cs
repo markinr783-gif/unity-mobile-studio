@@ -22,6 +22,9 @@ namespace LastDays
         private int kills;
         private bool radioReached;
         private bool schoolCampReached;
+        private int campGatePartsFound;
+        private bool sashaClueFound;
+        private bool campReturned;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -647,6 +650,9 @@ namespace LastDays
             IsGameOver = false;
             radioReached = false;
             schoolCampReached = false;
+            campGatePartsFound = 0;
+            sashaClueFound = false;
+            campReturned = false;
             hasFood = false;
             hasWater = false;
             supplies = 0;
@@ -703,6 +709,9 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveHasWater", hasWater ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveRadioReached", radioReached ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveSchoolCampReached", schoolCampReached ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveCampGateParts", campGatePartsFound);
+            PlayerPrefs.SetInt("LastDays.SaveSashaClueFound", sashaClueFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveCampReturned", campReturned ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -730,6 +739,9 @@ namespace LastDays
             hasWater = PlayerPrefs.GetInt("LastDays.SaveHasWater", 0) != 0;
             radioReached = PlayerPrefs.GetInt("LastDays.SaveRadioReached", 0) != 0;
             schoolCampReached = PlayerPrefs.GetInt("LastDays.SaveSchoolCampReached", 0) != 0;
+            campGatePartsFound = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveCampGateParts", 0), 0, 2);
+            sashaClueFound = PlayerPrefs.GetInt("LastDays.SaveSashaClueFound", 0) != 0;
+            campReturned = PlayerPrefs.GetInt("LastDays.SaveCampReturned", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -831,9 +843,13 @@ namespace LastDays
             // Rare ammunition cache hidden in the back room of the third house.
             CreateSearchableContainer("Оружейный тайник", new Vector3(-23.8f, 0.55f, 19.9f), PickupType.Ammo, new Color(0.38f, 0.32f, 0.16f));
             CreateSearchableContainer("Медицинский ящик лагеря", new Vector3(5.2f, 0.55f, 50.2f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
+            // Chapter two: two material crates unlock the search for Sasha's backpack.
+            CreateSearchableContainer("Материалы для ворот • ящик 1", new Vector3(-12.2f, 0.55f, 49.5f), PickupType.Ammo, new Color(0.38f, 0.29f, 0.18f), "camp_gate_part");
+            CreateSearchableContainer("Материалы для ворот • ящик 2", new Vector3(12.2f, 0.55f, 49.5f), PickupType.Ammo, new Color(0.38f, 0.29f, 0.18f), "camp_gate_part");
+            CreateSearchableContainer("Рюкзак Саши", new Vector3(0f, 0.55f, 68f), PickupType.Ammo, new Color(0.18f, 0.28f, 0.22f), "sasha_backpack");
         }
 
-        private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
+        private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
         {
             string persistenceKey = "LastDays.WorldSearch." +
                 Mathf.RoundToInt(position.x) + "." + Mathf.RoundToInt(position.z);
@@ -851,7 +867,7 @@ namespace LastDays
             Rigidbody body = container.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
-            container.AddComponent<SearchableContainer>().Initialize(loot, persistenceKey);
+            container.AddComponent<SearchableContainer>().Initialize(loot, persistenceKey, missionKey);
         }
 
         private void BuildRadioStation()
@@ -1056,12 +1072,62 @@ namespace LastDays
 
         public void ReachSchoolCamp()
         {
-            if (!SchoolCampUnlocked || schoolCampReached) return;
+            // The camp trigger is also the return point after finding Sasha's backpack.
+            if (schoolCampReached)
+            {
+                if (sashaClueFound && !campReturned)
+                {
+                    campReturned = true;
+                    CurrentObjective = "ГЛАВА 2 ЗАВЕРШЕНА • Марк получил сведения о пропавшем Саше.";
+                    hud?.SetMessage("Марк изучает найденный рюкзак. Теперь лагерь знает, где искать Сашу.");
+                    hud?.SetSubtitle("МАРК: Это его рюкзак... Значит, он добрался до старого корпуса. Мы подготовимся и пойдём за ним.", 8f);
+                    Debug.Log("[LastDays] Chapter 2 completed: gate materials recovered, Sasha's backpack found, and evidence returned to Mark.");
+                    SaveGame();
+                }
+                return;
+            }
+            if (!SchoolCampUnlocked) return;
             schoolCampReached = true;
-            CurrentObjective = "ГЛАВА 2 • Помогите лагерю укрепить ворота и найти Сашу.";
-            hud?.SetMessage("Ты добрался до лагеря. Марк выходит к воротам.");
-            hud?.SetSubtitle("МАРК: Стой! Ворота повреждены, а Саша пропал. Ирина говорит, тебе можно доверять. Поможешь нам?", 9f);
-            Debug.Log("[LastDays] Story chapter 2 completed: survivor camp reached.");
+            CurrentObjective = "ГЛАВА 2 • Найдите 2 ящика с материалами для ремонта ворот (0/2).";
+            hud?.SetMessage("Ты добрался до лагеря. Марк просит укрепить ворота и найти Сашу.");
+            hud?.SetSubtitle("МАРК: Саша ушёл за школьный корпус и не вернулся. Сначала укрепим ворота: найди два ящика с материалами. Потом проверим его следы.", 10f);
+            Debug.Log("[LastDays] Chapter 2 started: collect two gate-repair supply crates.");
+            SaveGame();
+        }
+
+        public bool CanSearchCampObjective(string missionKey)
+        {
+            if (!schoolCampReached || campReturned || string.IsNullOrEmpty(missionKey)) return false;
+            if (missionKey == "camp_gate_part") return campGatePartsFound < 2;
+            if (missionKey == "sasha_backpack") return campGatePartsFound >= 2 && !sashaClueFound;
+            return false;
+        }
+
+        public void CompleteCampObjective(string missionKey)
+        {
+            if (!CanSearchCampObjective(missionKey)) return;
+            if (missionKey == "camp_gate_part")
+            {
+                campGatePartsFound = Mathf.Clamp(campGatePartsFound + 1, 0, 2);
+                if (campGatePartsFound < 2)
+                {
+                    CurrentObjective = "ГЛАВА 2 • Найдите ящик с материалами для ворот (" + campGatePartsFound + "/2).";
+                    hud?.SetMessage("Материалы найдены. Остался ещё один ящик.");
+                }
+                else
+                {
+                    CurrentObjective = "ГЛАВА 2 • Ищите рюкзак Саши за школьным корпусом.";
+                    hud?.SetMessage("Марк укрепил ворота. Теперь ищите следы Саши за школой.");
+                    hud?.SetSubtitle("ИРИНА: За задней стеной школы мы нашли свежие следы. Проверь старый рюкзак у забора.", 7f);
+                }
+            }
+            else if (missionKey == "sasha_backpack")
+            {
+                sashaClueFound = true;
+                CurrentObjective = "ГЛАВА 2 • Вернитесь к Марку у ворот лагеря.";
+                hud?.SetMessage("В рюкзаке нашлась записка Саши. Отнеси её Марку.");
+                hud?.SetSubtitle("ЗАПИСКА САШИ: Я спрятался в старом корпусе. Не идите через главный вход — там заражённые.", 8f);
+            }
             SaveGame();
         }
 
