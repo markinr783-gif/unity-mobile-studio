@@ -1228,14 +1228,21 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 val dx = playerX - officer.x
                 val dz = playerZ - officer.z
                 val distanceToPlayer = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
+                // Officers approach from alternating sides instead of stacking
+                // directly on top of one another in the player's position.
+                val flank = if (index % 2 == 0) -1f else 1f
+                val targetX = playerX + (-dz / distanceToPlayer) * flank * 1.35f
+                val targetZ = playerZ + (dx / distanceToPlayer) * flank * 1.35f
+                val flankDx = targetX - officer.x
+                val flankDz = targetZ - officer.z
+                val flankDistance = sqrt(flankDx * flankDx + flankDz * flankDz).coerceAtLeast(0.001f)
                 if (distanceToPlayer > 2.8f) {
-                    val advance = (dt * 0.42f).coerceAtMost(distanceToPlayer - 2.8f)
-                    officer.x += dx / distanceToPlayer * advance
-                    officer.z += dz / distanceToPlayer * advance
+                    val advance = (dt * 0.42f).coerceAtMost(flankDistance)
+                    officer.x += flankDx / flankDistance * advance
+                    officer.z += flankDz / flankDistance * advance
                 } else {
-                    val direction = if (index % 2 == 0) 1f else -1f
-                    officer.x += (-dz / distanceToPlayer) * direction * dt * 0.22f
-                    officer.z += (dx / distanceToPlayer) * direction * dt * 0.22f
+                    officer.x += (-dz / distanceToPlayer) * flank * dt * 0.22f
+                    officer.z += (dx / distanceToPlayer) * flank * dt * 0.22f
                 }
                 officer.x = officer.x.coerceIn(-14.5f, 14.5f)
                 officer.z = officer.z.coerceIn(-14.5f, 14.5f)
