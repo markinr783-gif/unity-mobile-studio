@@ -15,9 +15,13 @@ namespace LastDays.Editor
             PlayerSettings.companyName = "Riverton Studio";
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.riverton.lastdays");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+
+            // ARM64 Android builds require the IL2CPP scripting backend.
+            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
+
             PlayerSettings.runInBackground = false;
         }
     }
