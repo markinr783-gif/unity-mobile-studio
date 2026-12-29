@@ -135,17 +135,25 @@ namespace LastDays
 
             float amount = moving ? 1f : 0.15f;
             float swing = Mathf.Sin(animationPhase) * (chasing ? 30f : 18f) * amount;
+            float stagger = Time.time < staggerUntil
+                ? Mathf.Clamp01((staggerUntil - Time.time) / 0.24f) : 0f;
             if (animatedArms != null)
                 for (int i = 0; i < animatedArms.Length; i++)
                     if (animatedArms[i] != null)
-                        animatedArms[i].localRotation = Quaternion.Euler(i == 0 ? -swing : swing, 0f, i == 0 ? -12f : 12f);
+                    {
+                        float side = i == 0 ? -1f : 1f;
+                        float armSwing = i == 0 ? -swing : swing;
+                        animatedArms[i].localRotation = Quaternion.Euler(
+                            armSwing - stagger * 22f, 0f, side * (12f + stagger * 28f));
+                    }
             if (animatedLegs != null)
                 for (int i = 0; i < animatedLegs.Length; i++)
                     if (animatedLegs[i] != null)
                         animatedLegs[i].localRotation = Quaternion.Euler(i == 0 ? swing : -swing, 0f, 0f);
             if (infectedHead != null)
-                infectedHead.localRotation = Quaternion.Euler(Mathf.Sin(animationPhase * 0.5f) * 5f, 0f,
-                    Mathf.Sin(animationPhase * 0.7f) * 7f);
+                infectedHead.localRotation = Quaternion.Euler(
+                    Mathf.Sin(animationPhase * 0.5f) * 5f + stagger * 12f, 0f,
+                    Mathf.Sin(animationPhase * 0.7f) * 7f + stagger * 10f);
         }
 
         private void Wander()
