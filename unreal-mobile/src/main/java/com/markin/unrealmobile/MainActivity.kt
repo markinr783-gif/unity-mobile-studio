@@ -319,7 +319,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         floatArrayOf(0.70f, 0.66f, 0.56f, 1f), // Trevor: worn pale shirt
         floatArrayOf(0.10f, 0.38f, 0.22f, 1f), // Franklin: green streetwear
         floatArrayOf(0.55f, 0.34f, 0.18f, 1f), // Brad: muted workwear
-        floatArrayOf(0.30f, 0.12f, 0.34f, 1f)  // Lamar: purple streetwear
+        floatArrayOf(0.30f, 0.12f, 0.34f, 1f), // Lamar: purple streetwear
+        floatArrayOf(0.07f, 0.12f, 0.24f, 1f)  // North Yankton police uniform
     )
     private val characterPants = arrayOf(
         floatArrayOf(0.12f, 0.16f, 0.23f, 1f),
@@ -340,7 +341,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         floatArrayOf(0.78f, 0.65f, 0.55f, 1f), // Trevor
         floatArrayOf(0.43f, 0.27f, 0.19f, 1f), // Franklin
         floatArrayOf(0.82f, 0.69f, 0.57f, 1f), // Brad
-        floatArrayOf(0.38f, 0.23f, 0.16f, 1f)  // Lamar
+        floatArrayOf(0.38f, 0.23f, 0.16f, 1f), // Lamar
+        floatArrayOf(0.80f, 0.61f, 0.48f, 1f)  // Police officer skin
     )
     private val characterHair = arrayOf(
         floatArrayOf(0.10f, 0.075f, 0.055f, 1f),
@@ -1650,7 +1652,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
                 3 -> {
                     val phase = (frameNowNanos / 210_000_000.0 + actor.x * 2.0).toFloat()
-                    drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 5), phase, false)
+                    if (!prologueComplete && prologueStage == 8) {
+                        drawHumanoid(actor.x, actor.z, 11, phase, false)
+                        drawCharacterPart(actor.x, actor.z, 0f, 0.49f, 0f,
+                            0.25f, 0.065f, 0.24f, floatArrayOf(0.035f, 0.065f, 0.14f, 1f))
+                        drawCharacterPart(actor.x, actor.z, 0f, 0.45f, 0.16f,
+                            0.28f, 0.025f, 0.12f, floatArrayOf(0.035f, 0.065f, 0.14f, 1f))
+                    } else {
+                        drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 5), phase, false)
+                    }
                 }
                 23 -> {
                     val phase = (frameNowNanos / 190_000_000.0 + actor.x * 1.6 + actor.z).toFloat()
@@ -1723,7 +1733,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private fun drawHumanoid(x: Float, z: Float, outfit: Int, phase: Float, moving: Boolean, player: Boolean = false) {
         val walkAmplitude = if (sprinting && player) 34f else 23f
         val walk = if (moving) sin(phase) * walkAmplitude else sin(phase * 0.35f) * 2.2f
-        val paletteIndex = outfit.coerceIn(0, 10)
+        val paletteIndex = outfit.coerceIn(0, 11)
         val shirt = characterShirts[paletteIndex]
         val pants = characterPants[paletteIndex % characterPants.size]
         val hairIndex = when (paletteIndex) { 7 -> 2; 8, 10 -> 3; 9 -> 1; else -> 0 }
