@@ -78,10 +78,40 @@ class MainActivity : Activity() {
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setOnTouchListener { _, event ->
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> { renderer.touch(event.x, event.y, true); true }
-                    MotionEvent.ACTION_MOVE -> { renderer.touch(event.x, event.y, false); true }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { renderer.endTouch(); true }
+                // Two-finger gestures are reserved for system gestures; only a single
+                // finger rotates the camera. Re-seed the camera when returning to one finger
+                // so the view never jumps after a pointer is lifted.
+                var multiTouch = false
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        multiTouch = false
+                        renderer.touch(event.x, event.y, true)
+                        true
+                    }
+                    MotionEvent.ACTION_POINTER_DOWN -> {
+                        multiTouch = true
+                        renderer.endTouch()
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (event.pointerCount == 1 && !multiTouch) {
+                            renderer.touch(event.x, event.y, false)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_POINTER_UP -> {
+                        if (event.pointerCount == 2) {
+                            val remaining = if (event.actionIndex == 0) 1 else 0
+                            renderer.touch(event.getX(remaining), event.getY(remaining), true)
+                            multiTouch = false
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        multiTouch = false
+                        renderer.endTouch()
+                        true
+                    }
                     else -> true
                 }
             }
