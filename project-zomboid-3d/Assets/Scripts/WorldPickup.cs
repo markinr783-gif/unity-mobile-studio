@@ -133,7 +133,7 @@ namespace LastDays
         private void OnTriggerStay(Collider other)
         {
             GameBootstrap game = GameBootstrap.Instance;
-            if (other.GetComponent<PlayerController>() != null && game != null && game.SchoolCampUnlocked)
+            if (other.GetComponent<PlayerController>() != null && game != null)
                 game.ReachSchoolCamp();
         }
     }
