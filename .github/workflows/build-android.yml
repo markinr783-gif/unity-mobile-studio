@@ -68,23 +68,26 @@ jobs:
       - name: Publish Bad Thef Auto APK to repository
         shell: bash
         run: |
-          mkdir -p builds
-          cp artifacts/Unreal-Mobile-debug.apk builds/Bad-Thef-Auto-latest.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add builds/Bad-Thef-Auto-latest.apk
-          if git diff --cached --quiet; then
-            echo "APK is already up to date"
-          else
+          for attempt in 1 2 3 4 5 6; do
+            # Rebuild the publish commit on the latest main instead of rebasing
+            # two independently generated binary APK commits.
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p builds
+            cp artifacts/Unreal-Mobile-debug.apk builds/Bad-Thef-Auto-latest.apk
+            git add builds/Bad-Thef-Auto-latest.apk
+            if git diff --cached --quiet; then
+              echo "APK is already up to date"
+              exit 0
+            fi
             git commit -m "build: publish Bad Thef Auto APK [apk-bot]"
-            for attempt in 1 2 3 4 5 6; do
-              git pull --rebase origin main
-              if git push; then
-                exit 0
-              fi
-              echo "Push raced with another main update; retrying ($attempt/6)"
-              sleep 3
-            done
-            echo "Could not publish APK after six retries"
-            exit 1
-          fi
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Main changed during APK publication; retrying ($attempt/6)"
+            sleep 3
+          done
+          echo "Could not publish APK after six retries"
+          exit 1
