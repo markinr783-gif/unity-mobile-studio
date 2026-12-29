@@ -9,6 +9,8 @@ namespace LastDays
         public SurvivalStats PlayerStats { get; private set; }
         public bool IsGameOver { get; private set; }
         public bool IsFreeRoam { get; private set; }
+        public bool WorldReady { get; private set; }
+        public string WorldStartupError { get; private set; }
         public int Kills => kills;
         public bool RadioUnlocked => hasFood && hasWater && !radioReached;
         public Vector3 RadioStationPosition { get; private set; }
@@ -51,14 +53,28 @@ namespace LastDays
             hud = gameObject.AddComponent<MobileHUD>();
             hud.Build();
 
-            worldRoot = new GameObject("Riverton World").transform;
-            BuildLighting();
-            BuildWorld();
-            BuildPlayer();
-            BuildZombies();
-            BuildPickups();
-            BuildRadioStation();
-            Debug.Log("[LastDays] World initialization completed.");
+            try
+            {
+                worldRoot = new GameObject("Riverton World").transform;
+                BuildLighting();
+                BuildWorld();
+                BuildPlayer();
+                BuildZombies();
+                BuildPickups();
+                BuildRadioStation();
+                WorldReady = Player != null && (Camera.main != null || FindObjectOfType<Camera>() != null);
+                if (!WorldReady)
+                    throw new System.InvalidOperationException("Игрок или игровая камера не были созданы.");
+                Debug.Log("[LastDays] World initialization completed. Player and camera are ready.");
+            }
+            catch (System.Exception exception)
+            {
+                WorldReady = false;
+                WorldStartupError = exception.GetType().Name + ": " + exception.Message;
+                Debug.LogError("[LastDays] World initialization failed: " + WorldStartupError);
+                Debug.LogException(exception);
+                hud?.SetMessage("ОШИБКА ЗАПУСКА МИРА\\n" + WorldStartupError);
+            }
         }
 
         private void OnApplicationPause(bool paused)
@@ -577,8 +593,11 @@ namespace LastDays
                 return cached;
 
             Shader shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Legacy Shaders/Diffuse");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null)
-                shader = Shader.Find("Legacy Shaders/Diffuse");
+                throw new System.InvalidOperationException("Не найден совместимый Shader (Standard/Unlit). Проверь настройки графики и сборки.");
             Material material = new Material(shader);
             material.color = color;
             materialCache.Add(color, material);
