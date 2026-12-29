@@ -34,10 +34,10 @@ object GitHubDeveloperBridge {
 
     fun loadConfig(context: Context): Config? = runCatching {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val repository = prefs.getString("repository", null) ?: return null
-        val encrypted = prefs.getString("token", null) ?: return null
+        val repository = prefs.getString("repository", null) ?: return@runCatching null
+        val encrypted = prefs.getString("token", null) ?: return@runCatching null
         val token = decrypt(encrypted)
-        if (token.isBlank()) return null
+        if (token.isBlank()) return@runCatching null
         Config(repository, token, prefs.getString("branch", "main") ?: "main")
     }.getOrNull()
 
