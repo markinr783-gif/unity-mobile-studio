@@ -55,6 +55,7 @@ namespace LastDays
             }
             CacheAnimationRig();
             ApplyCameraMode();
+            UpdateCamera();
         }
 
         private void Update()
@@ -151,6 +152,23 @@ namespace LastDays
                 playerCamera = cameraObject.AddComponent<Camera>();
                 cameraObject.AddComponent<AudioListener>();
             }
+        }
+
+        public void ActivateGameplay()
+        {
+            if (!enabled) enabled = true;
+            if (controller != null) controller.enabled = true;
+            ResolveCamera();
+            if (playerCamera != null)
+            {
+                playerCamera.enabled = true;
+                playerCamera.gameObject.SetActive(true);
+                playerCamera.clearFlags = CameraClearFlags.Skybox;
+                playerCamera.cullingMask = ~0;
+                playerCamera.targetDisplay = 0;
+            }
+            UpdateCamera();
+            Debug.Log("[LastDays] Gameplay activated; camera=" + (playerCamera != null) + ", player=" + transform.position);
         }
 
         public void ToggleCameraMode()
