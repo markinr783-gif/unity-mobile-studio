@@ -53,6 +53,8 @@ jobs:
 
       - name: Apply mobile performance optimizations
         run: python3 .build/performance-fix.py
+      - name: Apply AI developer bridge
+        run: python3 .build/ai-bridge-fix.py
 
       - name: Align Java and Kotlin bytecode targets
         shell: bash
