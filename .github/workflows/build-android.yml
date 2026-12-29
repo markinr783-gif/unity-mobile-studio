@@ -3,6 +3,8 @@ name: Build Blender and Unreal Android APKs
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - ".ai-bridge/**"
   workflow_dispatch:
 
 permissions:
