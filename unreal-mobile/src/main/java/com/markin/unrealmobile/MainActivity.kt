@@ -2388,6 +2388,20 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         drawCharacterPart(x, z, 0.25f , -0.15f + stanceDrop, 0f, 0.12f, 0.34f, 0.13f, shirt, -walk)
         drawCharacterPart(x, z, -0.12f , -0.48f + stanceDrop, 0f, 0.14f, 0.34f, 0.15f, pants, -walk * 0.85f)
         drawCharacterPart(x, z, 0.12f , -0.48f + stanceDrop, 0f, 0.14f, 0.34f, 0.15f, pants, walk * 0.85f)
+
+        // A compact sidearm stays attached to the player's right hand.
+        // A short recoil kick is driven by the same timestamp as the muzzle flash.
+        if (player && !driving) {
+            val shotAge = (System.nanoTime() - lastShotNanos).coerceAtLeast(0L)
+            val recoil = if (shotAge < 105_000_000L) -16f * (1f - shotAge / 105_000_000f) else 0f
+            val weaponColor = floatArrayOf(0.055f, 0.065f, 0.075f, 1f)
+            drawCharacterPart(x, z, 0.34f, -0.19f + stanceDrop, 0.18f,
+                0.075f, 0.055f, 0.12f, weaponColor, recoil)
+            drawCharacterPart(x, z, 0.35f, -0.16f + stanceDrop, 0.29f,
+                0.035f, 0.035f, 0.12f, weaponColor, recoil)
+            drawCharacterPart(x, z, 0.34f, -0.27f + stanceDrop, 0.19f,
+                0.045f, 0.075f, 0.045f, weaponColor, recoil)
+        }
     }
 
     private fun drawDownedCharacter(x: Float, z: Float, style: Int) {
