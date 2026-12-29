@@ -26,6 +26,8 @@ namespace LastDays
         private bool sessionStarted;
         private float saveTimer;
         private Transform worldRoot;
+        private Transform worldActorsRoot;
+        private Transform worldLootRoot;
 
         public bool HasSavedGame => PlayerPrefs.GetInt("LastDays.SaveVersion", 0) > 0;
 
@@ -311,8 +313,11 @@ namespace LastDays
             // and bedroom spaces while leaving clear walk-through openings.
             CreatePrimitive(PrimitiveType.Cube, "Interior partition kitchen side", p + new Vector3(1.25f, 2.0f, -2.35f),
                 new Vector3(0.12f, 4.0f, 2.9f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Interior partition bedroom side", p + new Vector3(-2.0f, 2.0f, 1.15f),
-                new Vector3(4.0f, 4.0f, 0.12f), wall, worldRoot);
+            // Split the bedroom partition and leave a 1.5 m passage aligned with the front entrance.
+            CreatePrimitive(PrimitiveType.Cube, "Interior partition bedroom left", p + new Vector3(-3.25f, 2.0f, 1.15f),
+                new Vector3(1.5f, 4.0f, 0.12f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Interior partition bedroom right", p + new Vector3(-0.5f, 2.0f, 1.15f),
+                new Vector3(1.0f, 4.0f, 0.12f), wall, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Bedroom bed frame", p + new Vector3(-3.35f, 0.34f, 2.65f),
                 new Vector3(2.25f, 0.42f, 1.25f), furniture, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Bedroom mattress", p + new Vector3(-3.35f, 0.62f, 2.65f),
@@ -403,8 +408,37 @@ namespace LastDays
             PlayerStats = player.AddComponent<SurvivalStats>();
         }
 
+        private void EnsureRuntimeRoots()
+        {
+            if (worldActorsRoot == null)
+            {
+                worldActorsRoot = new GameObject("Riverton Actors").transform;
+                if (worldRoot != null) worldActorsRoot.SetParent(worldRoot, true);
+            }
+            if (worldLootRoot == null)
+            {
+                worldLootRoot = new GameObject("Riverton Searchable Loot").transform;
+                if (worldRoot != null) worldLootRoot.SetParent(worldRoot, true);
+            }
+        }
+
+        private void RebuildRuntimeEntities()
+        {
+            WorldPickup.ClearNearby();
+            SearchableContainer.ClearNearby();
+            if (worldActorsRoot != null) Destroy(worldActorsRoot.gameObject);
+            if (worldLootRoot != null) Destroy(worldLootRoot.gameObject);
+            worldActorsRoot = null;
+            worldLootRoot = null;
+            EnsureRuntimeRoots();
+            BuildZombies();
+            BuildPickups();
+            BuildSearchableContainers();
+        }
+
         private void BuildZombies()
         {
+            EnsureRuntimeRoots();
             for (int i = 0; i < 14; i++)
             {
                 Vector2 circle = Random.insideUnitCircle.normalized * Random.Range(11f, 43f);
@@ -415,12 +449,13 @@ namespace LastDays
             // Two infected have settled inside abandoned homes. Their positions
             // are kept clear of the main furniture and near walkable room space.
             CreateInfected(new Vector3(17.2f, 1f, -18.1f), 14);
-            CreateInfected(new Vector3(-23.1f, 1f, 18.1f), 15);
+            CreateInfected(new Vector3(-21f, 1f, 15.4f), 15);
         }
 
         private void CreateInfected(Vector3 position, int variant)
         {
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            zombie.transform.SetParent(worldActorsRoot, false);
             zombie.name = variant >= 14 ? "House infected" : "Infected";
             zombie.transform.position = position;
             zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
@@ -572,6 +607,8 @@ namespace LastDays
 
         public void StartNewGame(bool freeRoam)
         {
+            // A second New Game must restore supplies and infected removed during the previous run.
+            if (sessionStarted) RebuildRuntimeEntities();
             IsGameOver = false;
             radioReached = false;
             hasFood = false;
@@ -709,6 +746,7 @@ namespace LastDays
 
         private void BuildPickups()
         {
+            EnsureRuntimeRoots();
             CreatePickup(PickupType.Food, new Vector3(-10, 0.65f, 1), new Color(0.78f, 0.52f, 0.12f), "Canned food");
             CreatePickup(PickupType.Water, new Vector3(11, 0.65f, -2), new Color(0.12f, 0.55f, 0.85f), "Water bottle");
             CreatePickup(PickupType.Medkit, new Vector3(-26, 0.65f, 16), new Color(0.82f, 0.82f, 0.78f), "First aid kit");
@@ -720,6 +758,7 @@ namespace LastDays
         {
             GameObject item = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             item.name = label;
+            item.transform.SetParent(worldActorsRoot, false);
             item.transform.position = position;
             item.transform.localScale = Vector3.one * 0.55f;
             SphereCollider pickupTrigger = item.GetComponent<SphereCollider>();
@@ -735,6 +774,7 @@ namespace LastDays
 
         private void BuildSearchableContainers()
         {
+            EnsureRuntimeRoots();
             CreateSearchableContainer("Аптечный шкаф", new Vector3(-25.5f, 0.55f, -18f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
             CreateSearchableContainer("Ящик с припасами", new Vector3(20.8f, 0.55f, -21.8f), PickupType.Food, new Color(0.48f, 0.34f, 0.19f));
             CreateSearchableContainer("Брошенный рюкзак", new Vector3(-29f, 0.55f, 17f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
@@ -745,14 +785,14 @@ namespace LastDays
             CreateSearchableContainer("Кладовка второго дома", new Vector3(15.1f, 0.55f, -22.6f), PickupType.Water, new Color(0.18f, 0.36f, 0.42f));
             CreateSearchableContainer("Аптечный ящик третьего дома", new Vector3(-19.6f, 0.55f, 14.2f), PickupType.Medkit, new Color(0.55f, 0.64f, 0.56f));
             // Rare ammunition cache hidden in the back room of the third house.
-            CreateSearchableContainer("Оружейный тайник", new Vector3(-26.1f, 0.55f, 19.4f), PickupType.Ammo, new Color(0.38f, 0.32f, 0.16f));
+            CreateSearchableContainer("Оружейный тайник", new Vector3(-23.8f, 0.55f, 19.9f), PickupType.Ammo, new Color(0.38f, 0.32f, 0.16f));
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color)
         {
             GameObject container = GameObject.CreatePrimitive(PrimitiveType.Cube);
             container.name = label;
-            container.transform.SetParent(worldRoot);
+            container.transform.SetParent(worldLootRoot);
             container.transform.position = position;
             container.transform.localScale = new Vector3(1.25f, 0.85f, 0.8f);
             container.GetComponent<Renderer>().material = Mat(color);
