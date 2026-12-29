@@ -14,6 +14,8 @@ namespace LastDays
         private float pitch = 16f;
         private float verticalVelocity;
         private float attackCooldown;
+        private int movementFingerId = int.MinValue;
+        private Vector2 movementFingerOrigin;
         private static readonly Collider[] attackHits = new Collider[16];
         public bool IsSprinting { get; private set; }
         public bool IsIsometric { get; private set; }
@@ -51,11 +53,7 @@ namespace LastDays
             }
 #endif
 
-            Vector2 input = MobileHUD.MoveInput;
-#if UNITY_EDITOR || UNITY_STANDALONE
-            if (input.sqrMagnitude < 0.01f)
-                input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-#endif
+            Vector2 input = ReadMovementInput();
             input = Vector2.ClampMagnitude(input, 1f);
 
             Quaternion cameraYaw = Quaternion.Euler(0f, yaw, 0f);
@@ -79,6 +77,30 @@ namespace LastDays
 
             if (attackCooldown > 0f) attackCooldown -= Time.deltaTime;
             UpdateCamera(cameraYaw);
+        }
+
+        private Vector2 ReadMovementInput()
+        {
+            Vector2 input = MobileHUD.MoveInput;
+            if (input.sqrMagnitude > 0.0025f) return input;
+#if UNITY_EDITOR || UNITY_STANDALONE
+            input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            if (input.sqrMagnitude > 0.0025f) return input;
+#endif
+            // Raw left-side touch fallback if the virtual joystick UI is interrupted.
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                if (touch.position.x > Screen.width * 0.58f) continue;
+                if (touch.phase == TouchPhase.Began)
+                { movementFingerId = touch.fingerId; movementFingerOrigin = touch.position; }
+                if (touch.fingerId != movementFingerId) continue;
+                if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                { movementFingerId = int.MinValue; return Vector2.zero; }
+                Vector2 delta = touch.position - movementFingerOrigin;
+                return Vector2.ClampMagnitude(delta / Mathf.Max(90f, Screen.dpi * 0.75f), 1f);
+            }
+            return Vector2.zero;
         }
 
         public void ToggleCameraMode()
