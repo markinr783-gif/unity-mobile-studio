@@ -57,17 +57,6 @@ jobs:
         run: python3 .build/performance-fix.py
       - name: Apply AI developer bridge
         run: python3 .build/ai-bridge-fix.py
-      - name: Package AI bridge source for inspection
-        run: |
-          cd UnityMobileStudio
-          zip -qr /tmp/ai-bridge-source.zip app/src/main/java/com/unitymobilestudio
-      - name: Upload AI bridge source snapshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: UnityMobileStudio-ai-bridge-source
-          path: /tmp/ai-bridge-source.zip
-          retention-days: 1
-
 
       - name: Align Java and Kotlin bytecode targets
         shell: bash
