@@ -1501,21 +1501,30 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing) return false
         if (kotlin.math.abs(dx) + kotlin.math.abs(dz) > 0.001f) covering = false
         val speed = if (driving) 2.0f else if (sprinting) 1.55f else 1.0f
+        // Normalize diagonal input so moving diagonally is never faster than moving straight.
+        val inputLength = sqrt(dx * dx + dz * dz)
+        if (inputLength < 0.001f) return false
+        val moveX = dx / inputLength * minOf(inputLength, 1f) * speed
+        val moveZ = dz / inputLength * minOf(inputLength, 1f) * speed
         val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
-        val nextX = (playerX + dx * speed).coerceIn(-worldLimit, worldLimit)
-        val nextZ = (playerZ + dz * speed).coerceIn(-worldLimit, worldLimit)
-        val blocked = actors.any {
-            (it.kind == 1 && distance(nextX, nextZ, it.x, it.z) < 0.68f) ||
-            (it.kind == 17 && distance(nextX, nextZ, it.x, it.z) < 1.45f) ||
-            (it.kind == 19 && (!driving || it !== drivingVehicle) && distance(nextX, nextZ, it.x, it.z) < 0.95f) ||
-            (it.kind == 21 && distance(nextX, nextZ, it.x, it.z) < 0.52f) ||
-            (!driving && it.kind == 22 && distance(nextX, nextZ, it.x, it.z) < 1.05f) ||
-            (!driving && it.kind == 23 && distance(nextX, nextZ, it.x, it.z) < 0.62f) ||
-            (!driving && it.kind == 24 && distance(nextX, nextZ, it.x, it.z) < 1.05f)
+        fun blockedAt(x: Float, z: Float): Boolean = actors.any {
+            (it.kind == 1 && distance(x, z, it.x, it.z) < 0.68f) ||
+            (it.kind == 17 && distance(x, z, it.x, it.z) < 1.45f) ||
+            (it.kind == 19 && (!driving || it !== drivingVehicle) && distance(x, z, it.x, it.z) < 0.95f) ||
+            (it.kind == 21 && distance(x, z, it.x, it.z) < 0.52f) ||
+            (!driving && it.kind == 22 && distance(x, z, it.x, it.z) < 1.05f) ||
+            (!driving && it.kind == 23 && distance(x, z, it.x, it.z) < 0.62f) ||
+            (!driving && it.kind == 24 && distance(x, z, it.x, it.z) < 1.05f)
         }
-        if (blocked) return false
-        playerX = nextX
-        playerZ = nextZ
+        // Resolve axes separately: a wall blocks only the blocked component, allowing the
+        // player to slide along it instead of becoming stuck at corners.
+        val targetX = (playerX + moveX).coerceIn(-worldLimit, worldLimit)
+        val targetZ = (playerZ + moveZ).coerceIn(-worldLimit, worldLimit)
+        val resolvedX = if (targetX != playerX && !blockedAt(targetX, playerZ)) targetX else playerX
+        val resolvedZ = if (targetZ != playerZ && !blockedAt(resolvedX, targetZ)) targetZ else playerZ
+        if (resolvedX == playerX && resolvedZ == playerZ) return false
+        playerX = resolvedX
+        playerZ = resolvedZ
         if (!driving) {
             lastPlayerMoveNanos = System.nanoTime()
             val directionLength = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
