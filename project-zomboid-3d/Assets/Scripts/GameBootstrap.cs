@@ -26,7 +26,11 @@ namespace LastDays
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = 45;
+            QualitySettings.vSyncCount = 0;
+            QualitySettings.antiAliasing = 0;
+            QualitySettings.shadows = ShadowQuality.Disable;
+            QualitySettings.pixelLightCount = 1;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
             worldRoot = new GameObject("Riverton World").transform;
