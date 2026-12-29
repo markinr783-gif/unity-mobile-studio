@@ -157,7 +157,9 @@ namespace LastDays
                 Vector3 p = places[i];
                 Material wall = i % 2 == 0 ? concrete : brick;
                 CreatePrimitive(PrimitiveType.Cube, "Abandoned house " + i, p + new Vector3(0, 2.1f, 0), new Vector3(10, 4.2f, 8), wall, worldRoot);
-                CreatePrimitive(PrimitiveType.Cube, "Roof " + i, p + new Vector3(0, 4.35f, 0), new Vector3(10.8f, 0.45f, 8.8f), roof, worldRoot);
+                GameObject roofObject = CreatePrimitive(PrimitiveType.Cube, "Roof " + i, p + new Vector3(0, 4.35f, 0), new Vector3(10.8f, 0.45f, 8.8f), roof, worldRoot);
+                IsometricRoofVisibility roofVisibility = roofObject.AddComponent<IsometricRoofVisibility>();
+                roofVisibility.Initialize(8.5f);
                 CreatePrimitive(PrimitiveType.Cube, "Side window " + i, p + new Vector3(5.04f, 2.5f, 1.5f), new Vector3(0.08f, 1.2f, 1.5f), glass, worldRoot);
                 for (int w = 0; w < 3; w++)
                 {
@@ -688,5 +690,41 @@ namespace LastDays
         }
 
         public void OnZombieKilled() { kills++; hud?.SetMessage("Заражённый устранён."); }
+    }
+
+    /// <summary>
+    /// Hides a building roof only while the survivor is close enough to be
+    /// inside that building, keeping the player and nearby infected readable
+    /// from the isometric camera without removing roofs across the whole town.
+    /// </summary>
+    public sealed class IsometricRoofVisibility : MonoBehaviour
+    {
+        private Renderer roofRenderer;
+        private float hideRadius = 8.5f;
+
+        public void Initialize(float radius)
+        {
+            hideRadius = Mathf.Max(1f, radius);
+            roofRenderer = GetComponent<Renderer>();
+        }
+
+        private void Update()
+        {
+            if (roofRenderer == null) roofRenderer = GetComponent<Renderer>();
+            if (roofRenderer == null) return;
+
+            GameBootstrap game = GameBootstrap.Instance;
+            PlayerController player = game != null ? game.Player : null;
+            bool shouldHide = false;
+            if (player != null && player.IsIsometric && player.gameObject.activeInHierarchy)
+            {
+                Vector3 delta = player.transform.position - transform.position;
+                delta.y = 0f;
+                shouldHide = delta.sqrMagnitude <= hideRadius * hideRadius;
+            }
+
+            if (roofRenderer.enabled == shouldHide)
+                roofRenderer.enabled = !shouldHide;
+        }
     }
 }
