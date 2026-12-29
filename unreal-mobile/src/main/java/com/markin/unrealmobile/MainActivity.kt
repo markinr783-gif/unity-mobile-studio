@@ -2174,6 +2174,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
+                    if (actor.kind == 22) {
+                        // Alternating red/blue roof beacons make active pursuit readable.
+                        val redPhase = (frameNowNanos / 220_000_000L) % 2L == 0L
+                        val beaconPositions = listOf(
+                            Triple(-0.22f, 0.25f, floatArrayOf(1f, 0.08f, 0.06f, 1f)),
+                            Triple(0.22f, 0.25f, floatArrayOf(0.08f, 0.28f, 1f, 1f))
+                        )
+                        beaconPositions.forEachIndexed { beaconIndex, beacon ->
+                            val active = if (beaconIndex == 0) redPhase else !redPhase
+                            if (active) {
+                                Matrix.setIdentityM(itemMatrix, 0)
+                                Matrix.translateM(itemMatrix, 0, actor.x + beacon.first, beacon.second, actor.z - 0.12f)
+                                Matrix.scaleM(itemMatrix, 0, 0.105f, 0.055f, 0.09f)
+                                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, beacon.third, combine(itemMatrix))
+                            }
+                        }
+                    }
                 }
             }
         }
