@@ -17,6 +17,8 @@ namespace LastDays
         private Text foodLabel;
         private Text waterLabel;
         private Text medkitLabel;
+        private Text cameraModeLabel;
+        private GameObject mainMenu;
 
         public static Vector2 ConsumeLookDelta()
         {
@@ -64,7 +66,10 @@ namespace LastDays
             Button medkit = MakeButton(canvas.transform, "АПТЕЧКА 0", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-980, 150), new Vector2(155, 100), UseMedkit, new Color(0.27f, 0.30f, 0.27f, 0.92f), 17);
             medkitLabel = medkit.GetComponentInChildren<Text>();
             MakeLookPad(canvas.transform);
+            Button cameraMode = MakeButton(canvas.transform, "ИЗОМЕТРИЯ", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-155, -155), new Vector2(245, 90), ToggleCameraMode, new Color(0.12f, 0.20f, 0.24f, 0.9f), 22);
+            cameraModeLabel = cameraMode.GetComponentInChildren<Text>();
             SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
+            BuildMainMenu();
         }
 
         private void Update()
@@ -86,6 +91,8 @@ namespace LastDays
             if (foodLabel != null) foodLabel.text = $"ЕДА {s.FoodItems}";
             if (waterLabel != null) waterLabel.text = $"ВОДА {s.WaterBottles}";
             if (medkitLabel != null) medkitLabel.text = $"АПТЕЧКА {s.Medkits}";
+            if (cameraModeLabel != null && GameBootstrap.Instance.Player != null)
+                cameraModeLabel.text = GameBootstrap.Instance.Player.IsIsometric ? "КАМЕРА: ИЗОМЕТРИЯ" : "КАМЕРА: 3D";
         }
 
         public void SetMessage(string value)
@@ -96,6 +103,30 @@ namespace LastDays
         }
         private void ClearMessage() { if (messageText != null) messageText.text = ""; }
         private void ToggleSprint() { SprintHeld = !SprintHeld; }
+
+        private void ToggleCameraMode()
+        {
+            GameBootstrap.Instance?.Player?.ToggleCameraMode();
+        }
+
+        private void BuildMainMenu()
+        {
+            Time.timeScale = 0f;
+            RectTransform panel = MakePanel(transform, "Main Menu", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 560), new Color(0.025f, 0.04f, 0.045f, 0.96f));
+            mainMenu = panel.gameObject;
+            MakeText(panel, "GAME TITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -85), new Vector2(740, 100), 52, TextAnchor.MiddleCenter).text = "ПОСЛЕДНИЕ ДНИ";
+            MakeText(panel, "GAME SUBTITLE", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -175), new Vector2(740, 70), 25, TextAnchor.MiddleCenter).text = "ЭПИДЕМИЯ • РИВЕРТОН";
+            MakeText(panel, "MENU DESCRIPTION", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 35), new Vector2(680, 100), 24, TextAnchor.MiddleCenter).text = "Собирай припасы. Избегай заражённых.\nНайди источник радиосигнала.";
+            MakeButton(panel, "НАЧАТЬ ИГРУ", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 105), new Vector2(420, 105), StartGame, new Color(0.22f, 0.34f, 0.25f, 1f), 30);
+            MakeText(panel, "MENU FOOTER", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 35), new Vector2(700, 45), 17, TextAnchor.MiddleCenter).text = "МОБИЛЬНАЯ ВЕРСИЯ • АВТОСОХРАНЕНИЕ НЕ ДОСТУПНО";
+        }
+
+        private void StartGame()
+        {
+            if (mainMenu != null) mainMenu.SetActive(false);
+            Time.timeScale = 1f;
+            SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
+        }
 
         private void Eat()
         {
