@@ -10,6 +10,11 @@ namespace LastDays
 
         public string DisplayName => gameObject.name;
 
+        public static void ClearNearby()
+        {
+            Nearby = null;
+        }
+
         public void Initialize(PickupType containedLoot)
         {
             loot = containedLoot;
