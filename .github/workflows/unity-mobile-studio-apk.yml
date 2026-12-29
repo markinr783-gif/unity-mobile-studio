@@ -73,18 +73,6 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Package Unity Mobile Studio source snapshot for profiling
-        shell: bash
-        run: |
-          cd UnityMobileStudio
-          zip -qr /tmp/ums-source-snapshot.zip . -x '**/build/**' '**/.gradle/**'
-      - name: Upload source snapshot for profiling
-        uses: actions/upload-artifact@v4
-        with:
-          name: UnityMobileStudio-source-snapshot
-          path: /tmp/ums-source-snapshot.zip
-          retention-days: 1
-
       - name: Build debug APK
         run: gradle --no-daemon -p UnityMobileStudio clean assembleDebug --stacktrace
 
