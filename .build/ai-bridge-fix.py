@@ -1,0 +1,463 @@
+from pathlib import Path
+
+root = Path("UnityMobileStudio/app/src/main")
+main_path = root / "java/com/unitymobilestudio/MainActivity.kt"
+store_path = root / "java/com/unitymobilestudio/engine/SceneStore.kt"
+bridge_path = root / "java/com/unitymobilestudio/engine/GitHubDeveloperBridge.kt"
+manifest_path = root / "AndroidManifest.xml"
+gradle_path = root.parent.parent / "build.gradle.kts"
+
+bridge_source = r"""
+package com.unitymobilestudio.engine
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+object GitHubDeveloperBridge {
+    data class Config(val repository: String, val token: String, val branch: String = "main")
+    private const val API = "https://api.github.com"
+    private const val PREFS = "ums_ai_developer_bridge"
+    private const val KEY_ALIAS = "ums_ai_bridge_token_key"
+    private const val COMMAND_PATH = ".ai-bridge/command.json"
+    private const val STATE_PATH = ".ai-bridge/device-state.json"
+
+    fun loadConfig(context: Context): Config? = runCatching {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val repository = prefs.getString("repository", null) ?: return null
+        val encrypted = prefs.getString("token", null) ?: return null
+        val token = decrypt(encrypted)
+        if (token.isBlank()) return null
+        Config(repository, token, prefs.getString("branch", "main") ?: "main")
+    }.getOrNull()
+
+    fun saveConfig(context: Context, config: Config) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("repository", config.repository)
+            .putString("branch", config.branch)
+            .putString("token", encrypt(config.token))
+            .apply()
+    }
+
+    fun disconnect(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("repository").remove("branch").remove("token")
+            .remove("last_command_sha").apply()
+    }
+
+    fun initialize(context: Context, config: Config) {
+        require(config.repository.matches(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) {
+            "Укажи репозиторий в формате owner/name"
+        }
+        requestJson(API + "/repos/" + config.repository, "GET", config.token)
+        val commandFile = requestJson(
+            API + "/repos/" + config.repository + "/contents/" + COMMAND_PATH + "?ref=" + config.branch,
+            "GET", config.token
+        )
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("last_command_sha", commandFile.optString("sha")).apply()
+    }
+
+    fun pollCommand(context: Context, config: Config): JSONObject? {
+        val remote = requestJson(
+            API + "/repos/" + config.repository + "/contents/" + COMMAND_PATH + "?ref=" + config.branch,
+            "GET", config.token
+        )
+        val sha = remote.optString("sha")
+        if (sha.isBlank()) return null
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val lastSha = prefs.getString("last_command_sha", null)
+        if (lastSha == null) {
+            prefs.edit().putString("last_command_sha", sha).apply()
+            return null
+        }
+        if (lastSha == sha) return null
+        prefs.edit().putString("last_command_sha", sha).apply()
+        val encoded = remote.optString("content").replace("\n", "").replace("\r", "")
+        return JSONObject(String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8))
+    }
+
+    fun publishDeviceState(config: Config, state: JSONObject) {
+        val existingSha = try {
+            requestJson(
+                API + "/repos/" + config.repository + "/contents/" + STATE_PATH + "?ref=" + config.branch,
+                "GET", config.token
+            ).optString("sha")
+        } catch (error: Exception) {
+            if (error.message?.contains("404") == true) null else throw error
+        }
+        val body = JSONObject()
+            .put("message", "AI Bridge: update Android editor state")
+            .put("content", Base64.encodeToString(state.toString(2).toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+            .put("branch", config.branch)
+        if (!existingSha.isNullOrBlank()) body.put("sha", existingSha)
+        requestJson(API + "/repos/" + config.repository + "/contents/" + STATE_PATH, "PUT", config.token, body)
+    }
+
+    private fun requestJson(url: String, method: String, token: String, body: JSONObject? = null): JSONObject {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 12_000
+            readTimeout = 12_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("Authorization", "Bearer " + token)
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("User-Agent", "Unity-Mobile-Studio-AI-Bridge")
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        try {
+            if (body != null) connection.outputStream.use {
+                it.write(body.toString().toByteArray(Charsets.UTF_8))
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                val detail = runCatching { JSONObject(response).optString("message") }
+                    .getOrDefault(response.take(240))
+                throw IOException("GitHub API " + code + ": " + detail)
+            }
+            return if (response.isBlank()) JSONObject() else JSONObject(response)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun secretKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (!store.containsAlias(KEY_ALIAS)) {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            val spec = KeyGenParameterSpec.Builder(
+                KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+            generator.init(spec)
+            generator.generateKey()
+        }
+        return store.getKey(KEY_ALIAS, null) as SecretKey
+    }
+
+    private fun encrypt(value: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+    }
+
+    private fun decrypt(value: String): String {
+        val packed = Base64.decode(value, Base64.NO_WRAP)
+        require(packed.size > 12) { "Повреждён сохранённый токен" }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, packed.copyOfRange(0, 12)))
+        return String(cipher.doFinal(packed.copyOfRange(12, packed.size)), Charsets.UTF_8)
+    }
+}
+"""
+bridge_path.write_text(bridge_source)
+
+# Add a public scene serializer without changing the existing save-file format.
+store = store_path.read_text()
+if "fun serialize(objects: List<SceneObject>)" not in store:
+    serializer = """
+    fun serialize(objects: List<SceneObject>): String {
+        val root = JSONObject()
+        root.put("format", "ums-scene")
+        root.put("version", 2)
+        val array = JSONArray()
+        objects.forEach { o ->
+            array.put(JSONObject().apply {
+                put("id", o.id); put("name", o.name); put("type", o.type)
+                put("x", o.x); put("y", o.y); put("z", o.z)
+                put("rx", o.rx); put("ry", o.ry); put("rz", o.rz)
+                put("sx", o.sx); put("sy", o.sy); put("sz", o.sz)
+                put("color", o.color)
+            })
+        }
+        root.put("objects", array)
+        return root.toString(2)
+    }
+"""
+    index = store.rfind("\n}")
+    if index < 0:
+        raise SystemExit("SceneStore closing brace not found")
+    store = store[:index] + "\n" + serializer + store[index:]
+    store_path.write_text(store)
+
+main = main_path.read_text()
+imports = [
+    ("import android.os.Bundle", "import android.os.Bundle\nimport android.os.Build"),
+    ("import androidx.compose.material.icons.filled.Add", "import androidx.compose.material.icons.filled.Add\nimport androidx.compose.material.icons.filled.CloudSync"),
+    ("import androidx.compose.runtime.*", "import androidx.compose.runtime.*\nimport androidx.compose.runtime.rememberCoroutineScope"),
+    ("import androidx.compose.ui.unit.sp", "import androidx.compose.ui.unit.sp\nimport androidx.compose.ui.text.input.PasswordVisualTransformation"),
+    ("import com.unitymobilestudio.engine.SceneObject", "import com.unitymobilestudio.engine.GitHubDeveloperBridge\nimport com.unitymobilestudio.engine.SceneObject"),
+    ("import com.unitymobilestudio.engine.ViewportView", "import com.unitymobilestudio.engine.ViewportView\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.delay\nimport kotlinx.coroutines.isActive\nimport kotlinx.coroutines.launch\nimport kotlinx.coroutines.withContext\nimport org.json.JSONObject")
+]
+for old, new in imports:
+    if old not in main:
+        raise SystemExit("MainActivity import anchor not found: " + old)
+    main = main.replace(old, new, 1)
+
+state_anchor = '    val selected = remember(sceneRevision, selectedId) { scene.firstOrNull { it.id == selectedId } }\n'
+state_addition = r'''    val selected = remember(sceneRevision, selectedId) { scene.firstOrNull { it.id == selectedId } }
+    var showBridgeDialog by remember { mutableStateOf(false) }
+    var bridgeConfig by remember { mutableStateOf(GitHubDeveloperBridge.loadConfig(context)) }
+    var bridgeStatus by remember { mutableStateOf(if (bridgeConfig == null) "Не подключено" else "Подключено · синхронизация активна") }
+    var bridgeRepository by remember { mutableStateOf("markinr783-gif/unity-mobile-studio") }
+    var bridgeToken by remember { mutableStateOf("") }
+    val bridgeScope = rememberCoroutineScope()
+
+    fun makeDeviceReport(lastCommand: String, commandResult: String): JSONObject {
+        val version = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+        }.getOrDefault("unknown")
+        return JSONObject()
+            .put("schema", "ums-ai-bridge/v1")
+            .put("app", "Unity Mobile Studio")
+            .put("appVersion", version)
+            .put("timestampUtcMillis", System.currentTimeMillis())
+            .put("device", JSONObject()
+                .put("manufacturer", Build.MANUFACTURER)
+                .put("model", Build.MODEL)
+                .put("androidSdk", Build.VERSION.SDK_INT))
+            .put("selectedObjectId", selectedId)
+            .put("lastCommand", lastCommand)
+            .put("commandResult", commandResult)
+            .put("scene", JSONObject(SceneStore.serialize(scene.toList())))
+    }
+
+    fun applyBridgeCommand(command: JSONObject): String {
+        val action = command.optString("action", "ping")
+        val args = command.optJSONObject("args") ?: JSONObject()
+        return runCatching {
+            when (action) {
+                "ping" -> "pong"
+                "add_primitive" -> {
+                    val type = args.optString("type", "Cube")
+                    require(type in listOf("Cube", "Sphere", "Cylinder")) { "Неизвестный примитив" }
+                    addPrimitive(type)
+                    type + " добавлен"
+                }
+                "select_object" -> {
+                    val target = args.optString("id", args.optString("name"))
+                    val obj = scene.firstOrNull { it.id == target || it.name == target }
+                        ?: error("Объект не найден: " + target)
+                    selectedId = obj.id
+                    status = "AI Bridge выбрал " + obj.name
+                    "Выбран " + obj.name
+                }
+                "transform_delta" -> {
+                    val requestedMode = args.optString("mode", "POSITION").uppercase()
+                    mode = TransformMode.valueOf(requestedMode)
+                    val axis = args.optString("axis", "X").uppercase()
+                    require(axis in listOf("X", "Y", "Z")) { "Ось должна быть X, Y или Z" }
+                    val delta = args.optDouble("delta", 0.25).toFloat().coerceIn(-10f, 10f)
+                    editSelected(axis, delta)
+                    "Изменён " + requestedMode + "." + axis + " на " + delta
+                }
+                "set_transform" -> {
+                    val requestedMode = TransformMode.valueOf(args.optString("mode", "POSITION").uppercase())
+                    val axis = args.optString("axis", "X").uppercase()
+                    require(axis in listOf("X", "Y", "Z")) { "Ось должна быть X, Y или Z" }
+                    val index = scene.indexOfFirst { it.id == selectedId }
+                    require(index >= 0) { "Нет выбранного объекта" }
+                    require(scene[index].type !in listOf("Camera", "Light")) { "Этот объект нельзя изменять" }
+                    val value = args.optDouble("value", 0.0).toFloat()
+                    val obj = scene[index]
+                    val updated = when (requestedMode) {
+                        TransformMode.POSITION -> when (axis) {
+                            "X" -> obj.copy(x = value.coerceIn(-20f, 20f))
+                            "Y" -> obj.copy(y = value.coerceIn(-2f, 20f))
+                            else -> obj.copy(z = value.coerceIn(-20f, 20f))
+                        }
+                        TransformMode.ROTATION -> when (axis) {
+                            "X" -> obj.copy(rx = value % 360f)
+                            "Y" -> obj.copy(ry = value % 360f)
+                            else -> obj.copy(rz = value % 360f)
+                        }
+                        TransformMode.SCALE -> when (axis) {
+                            "X" -> obj.copy(sx = value.coerceIn(0.1f, 8f))
+                            "Y" -> obj.copy(sy = value.coerceIn(0.1f, 8f))
+                            else -> obj.copy(sz = value.coerceIn(0.1f, 8f))
+                        }
+                    }
+                    scene[index] = updated
+                    sceneRevision++
+                    requestedMode + "." + axis + " установлено: " + value
+                }
+                "delete_selected" -> {
+                    val index = scene.indexOfFirst { it.id == selectedId }
+                    require(index >= 0 && scene[index].type !in listOf("Camera", "Light")) { "Нельзя удалить этот объект" }
+                    val removed = scene.removeAt(index)
+                    sceneRevision++
+                    selectedId = scene.firstOrNull { it.type == "Cube" }?.id ?: scene.firstOrNull()?.id.orEmpty()
+                    "Удалён " + removed.name
+                }
+                "save_scene" -> {
+                    SceneStore.save(context, scene.toList())
+                    "Сцена сохранена на устройстве"
+                }
+                "snapshot" -> "Состояние сцены отправлено"
+                else -> error("Команда не поддерживается: " + action)
+            }
+        }.getOrElse { "Ошибка: " + (it.message ?: "неизвестная ошибка") }
+    }
+
+    LaunchedEffect(bridgeConfig) {
+        val config = bridgeConfig ?: return@LaunchedEffect
+        while (isActive) {
+            try {
+                val command = withContext(Dispatchers.IO) {
+                    GitHubDeveloperBridge.pollCommand(context, config)
+                }
+                if (command != null) {
+                    val commandId = command.optString("id", "unnamed")
+                    val result = applyBridgeCommand(command)
+                    val report = makeDeviceReport(commandId, result)
+                    withContext(Dispatchers.IO) {
+                        GitHubDeveloperBridge.publishDeviceState(config, report)
+                    }
+                    bridgeStatus = "Команда " + commandId + " выполнена · " + result
+                    status = "AI Bridge · " + result
+                }
+            } catch (error: Exception) {
+                bridgeStatus = "Связь: " + (error.message ?: "ошибка")
+            }
+            delay(8_000)
+        }
+    }
+'''
+if state_anchor not in main:
+    raise SystemExit("MainActivity state anchor not found")
+main = main.replace(state_anchor, state_addition, 1)
+
+top_call = '''            TopBar(
+                playing = playing,'''
+top_call_new = '''            TopBar(
+                playing = playing,
+                onBridge = { showBridgeDialog = true },'''
+if top_call not in main:
+    raise SystemExit("TopBar call anchor not found")
+main = main.replace(top_call, top_call_new, 1)
+
+theme_anchor = '''    MaterialTheme(colorScheme = darkColorScheme('''
+dialog = r'''
+    if (showBridgeDialog) {
+        AlertDialog(
+            onDismissRequest = { showBridgeDialog = false },
+            title = { Text("AI Developer Bridge") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Мост связывает приложение с GitHub. Я смогу читать состояние сцены и отправлять ограниченные команды, пока редактор открыт.")
+                    OutlinedTextField(
+                        value = bridgeRepository,
+                        onValueChange = { bridgeRepository = it },
+                        label = { Text("GitHub repository") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = bridgeToken,
+                        onValueChange = { bridgeToken = it },
+                        label = { Text("Fine-grained GitHub token") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    Text("Токен нужен только этому приложению. Не отправляй его в чат. Разрешение токена: Contents — Read and write, только для этого репозитория.", color = Muted, fontSize = 11.sp)
+                    Text(bridgeStatus, color = Accent, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    bridgeScope.launch {
+                        bridgeStatus = "Подключение к GitHub..."
+                        try {
+                            val config = GitHubDeveloperBridge.Config(
+                                repository = bridgeRepository.trim(),
+                                token = bridgeToken.trim()
+                            )
+                            withContext(Dispatchers.IO) {
+                                GitHubDeveloperBridge.initialize(context, config)
+                            }
+                            GitHubDeveloperBridge.saveConfig(context, config)
+                            withContext(Dispatchers.IO) {
+                                GitHubDeveloperBridge.publishDeviceState(
+                                    config, makeDeviceReport("connect", "Подключение успешно")
+                                )
+                            }
+                            bridgeConfig = config
+                            bridgeToken = ""
+                            bridgeStatus = "Подключено · редактор синхронизируется"
+                            showBridgeDialog = false
+                        } catch (error: Exception) {
+                            bridgeStatus = "Ошибка подключения: " + (error.message ?: "проверь токен и права")
+                        }
+                    }
+                }) { Text("Подключить") }
+            },
+            dismissButton = {
+                Row {
+                    if (bridgeConfig != null) {
+                        TextButton(onClick = {
+                            GitHubDeveloperBridge.disconnect(context)
+                            bridgeConfig = null
+                            bridgeStatus = "Отключено"
+                            bridgeToken = ""
+                        }) { Text("Отключить") }
+                    }
+                    TextButton(onClick = { showBridgeDialog = false }) { Text("Закрыть") }
+                }
+            }
+        )
+    }
+
+'''
+if theme_anchor not in main:
+    raise SystemExit("Theme anchor not found")
+main = main.replace(theme_anchor, dialog + theme_anchor, 1)
+
+top_sig_old = '''private fun TopBar(playing: Boolean, onSave: () -> Unit, onLoad: () -> Unit, onPlay: () -> Unit) {'''
+top_sig_new = '''private fun TopBar(playing: Boolean, onBridge: () -> Unit, onSave: () -> Unit, onLoad: () -> Unit, onPlay: () -> Unit) {'''
+if top_sig_old not in main:
+    raise SystemExit("TopBar signature not found")
+main = main.replace(top_sig_old, top_sig_new, 1)
+top_button = '''        IconButton(onClick = onLoad, modifier = Modifier.size(36.dp))'''
+if top_button not in main:
+    raise SystemExit("TopBar button not found")
+main = main.replace(
+    top_button,
+    '''        IconButton(onClick = onBridge, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.CloudSync, "AI Bridge", tint = Muted) }
+''' + top_button,
+    1
+)
+main_path.write_text(main)
+
+# Add network permission; keep all existing application flags.
+manifest = manifest_path.read_text()
+if "android.permission.INTERNET" not in manifest:
+    manifest = manifest.replace(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET" />'
+    )
+manifest_path.write_text(manifest)
+
+# Keep the separate package identity from v0.6, bump its version for the bridge build.
+gradle = gradle_path.read_text()
+gradle = gradle.replace("versionCode = 2", "versionCode = 3")
+gradle = gradle.replace('versionName = "0.6.0"', 'versionName = "0.7.0"')
+gradle_path.write_text(gradle)
+
+print("Applied AI Developer Bridge.")
