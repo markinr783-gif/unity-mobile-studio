@@ -307,7 +307,8 @@ class MainActivity : Activity() {
             val uri = data?.data
             if (uri != null) {
                 try {
-                    contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(pendingExport) }
+                    val output = requireNotNull(contentResolver.openOutputStream(uri)) { "Не удалось открыть файл для записи" }
+                    output.bufferedWriter(Charsets.UTF_8).use { writer -> writer.write(pendingExport) }
                     Toast.makeText(this, "OBJ model exported. Import it in Unreal Mobile.", Toast.LENGTH_LONG).show()
                 } catch (error: Exception) {
                     Toast.makeText(this, "Export failed: " + error.message, Toast.LENGTH_LONG).show()
@@ -887,15 +888,23 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         objects.forEachIndexed { index, item ->
             out.append("o Object_").append(index + 1).append('\n')
             val mesh = meshVertices(item)
+            require(mesh.isNotEmpty() && mesh.size % 9 == 0) {
+                "Object " + (index + 1) + ": mesh must contain complete triangles"
+            }
+            require(mesh.all { it.isFinite() }) {
+                "Object " + (index + 1) + ": invalid vertex coordinates"
+            }
             var i = 0
-            while (i + 8 < mesh.size) {
-                for (corner in 0..2) {
-                    val base = i + corner * 3
-                    val vertex = transformVertex(mesh[base], mesh[base + 1], mesh[base + 2], item)
-                    val vx = vertex[0]
-                    val vy = vertex[1]
-                    val vz = vertex[2]
-                    out.append("v ").append(vx).append(' ').append(vy).append(' ').append(vz).append('\n')
+            while (i < mesh.size) {
+                val v0 = transformVertex(mesh[i], mesh[i + 1], mesh[i + 2], item)
+                val v1 = transformVertex(mesh[i + 3], mesh[i + 4], mesh[i + 5], item)
+                val v2 = transformVertex(mesh[i + 6], mesh[i + 7], mesh[i + 8], item)
+                require(v0.all { it.isFinite() } && v1.all { it.isFinite() } && v2.all { it.isFinite() }) {
+                    "Object " + (index + 1) + ": transform produced invalid coordinates"
+                }
+                for (vertex in arrayOf(v0, v1, v2)) {
+                    out.append("v ").append(vertex[0]).append(' ')
+                        .append(vertex[1]).append(' ').append(vertex[2]).append('\n')
                 }
                 out.append("f ").append(nextIndex).append(' ')
                     .append(nextIndex + 1).append(' ').append(nextIndex + 2).append('\n')
