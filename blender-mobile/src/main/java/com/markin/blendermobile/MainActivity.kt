@@ -618,12 +618,17 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         for (i in vertices.indices step 3) {
             val p = floatArrayOf(vertices[i], vertices[i + 1], vertices[i + 2], 1f)
             Matrix.multiplyMV(projected, 0, pickMvp, 0, p, 0)
-            if (projected[3] <= 0.001f) points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
-            else points.add(floatArrayOf(
-                (projected[0] / projected[3] + 1f) * 0.5f * viewportWidth,
-                (1f - projected[1] / projected[3]) * 0.5f * viewportHeight,
-                projected[2] / projected[3]
-            ))
+            if (projected[3] <= 0.001f) {
+                points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
+            } else {
+                val depth = projected[2] / projected[3]
+                if (depth !in -1f..1f) points.add(floatArrayOf(Float.NaN, Float.NaN, Float.NaN))
+                else points.add(floatArrayOf(
+                    (projected[0] / projected[3] + 1f) * 0.5f * viewportWidth,
+                    (1f - projected[1] / projected[3]) * 0.5f * viewportHeight,
+                    depth
+                ))
+            }
         }
         var bestDistance = 14f * 14f
         var bestDepth = Float.POSITIVE_INFINITY
@@ -633,9 +638,11 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         var currentEdge = 0
         for (triangle in 0 until vertices.size / 9) {
             val base = triangle * 3
-            for (pair in arrayOf(intArrayOf(base, base + 1), intArrayOf(base + 1, base + 2), intArrayOf(base + 2, base))) {
-                val a = points[pair[0]]
-                val b = points[pair[1]]
+            for (side in 0..2) {
+                val aIndex = when (side) { 0 -> base; 1 -> base + 1; else -> base + 2 }
+                val bIndex = when (side) { 0 -> base + 1; 1 -> base + 2; else -> base }
+                val a = points[aIndex]
+                val b = points[bIndex]
                 if (a[0].isFinite() && b[0].isFinite()) {
                     val dx = b[0] - a[0]
                     val dy = b[1] - a[1]
@@ -652,8 +659,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     if (clearlyCloserOnScreen || (sameScreenHit && depth < bestDepth)) {
                         bestDistance = distance
                         bestDepth = depth
-                        bestA = pair[0]
-                        bestB = pair[1]
+                        bestA = aIndex
+                        bestB = bIndex
                         edgeIndex = currentEdge
                     }
                 }
