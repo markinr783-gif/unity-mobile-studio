@@ -1,15 +1,18 @@
 package com.markin.unrealmobile
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import android.text.InputType
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.Button
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -82,6 +85,7 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             })
         }
+        tool("AI Bridge") { showAiBridge() }
         tool("Add Wall") { renderer.addActor(1); refresh() }
         tool("Add Coin") { renderer.addActor(2); refresh() }
         tool("Add Enemy") { renderer.addActor(3); refresh() }
@@ -126,6 +130,49 @@ class MainActivity : Activity() {
         root.addView(pad)
         setContentView(root)
         refresh()
+    }
+
+
+    private fun showAiBridge() {
+        val editor = EditText(this).apply {
+            setText("{\\\"version\\\":1,\\\"commands\\\":[{\\\"op\\\":\\\"add\\\",\\\"type\\\":\\\"coin\\\"},{\\\"op\\\":\\\"add\\\",\\\"type\\\":\\\"wall\\\"}]}")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            gravity = Gravity.TOP
+            minLines = 7
+            maxLines = 12
+            setPadding(18, 14, 18, 14)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("AI Bridge · Unreal")
+            .setMessage("Вставь сюда команды для игрового уровня. Кнопка «Передать сцену» отправит описание уровня в ChatGPT через меню Android.")
+            .setView(editor)
+            .setNegativeButton("Закрыть", null)
+            .setNeutralButton("Передать сцену", null)
+            .setPositiveButton("Выполнить", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Unreal Mobile level")
+                    putExtra(Intent.EXTRA_TEXT, renderer.exportState())
+                }
+                startActivity(Intent.createChooser(share, "Передать уровень в ChatGPT"))
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val message = renderer.executeCommands(editor.text.toString())
+                    getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
+                        .putString("level", renderer.save()).apply()
+                    title.text = "UNREAL MOBILE  /  AI: $message"
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Команды не выполнены: " + error.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     @Deprecated("Use of the document picker result callback")
@@ -229,6 +276,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     fun toggleGrid() {
         showGrid = !showGrid
+    }
+
+    fun toggleLighting() {
+        bright = !bright
     }
 
     @Synchronized
@@ -402,6 +453,65 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         angleX += (y - lastY) * 0.6f
         lastX = x
         lastY = y
+    }
+
+
+    @Synchronized
+    fun exportState(): String {
+        val items = JSONArray()
+        actors.forEach { actor ->
+            items.put(JSONObject()
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; else -> "imported_model" })
+                .put("x", actor.x.toDouble())
+                .put("z", actor.z.toDouble())
+                .put("vertices", actor.mesh?.size?.div(3) ?: 0))
+        }
+        return JSONObject()
+            .put("app", "unreal-mobile")
+            .put("version", 1)
+            .put("mode", if (playing) "play" else "edit")
+            .put("player", JSONObject().put("x", playerX.toDouble()).put("z", playerZ.toDouble()))
+            .put("coins_collected", score)
+            .put("actors", items)
+            .toString(2)
+    }
+
+    @Synchronized
+    fun executeCommands(script: String): String {
+        val root = JSONObject(script)
+        require(root.optInt("version", 1) == 1) { "Неизвестная версия команд" }
+        val commands = root.getJSONArray("commands")
+        require(commands.length() in 1..100) { "Нужно от 1 до 100 команд" }
+        var done = 0
+        for (i in 0 until commands.length()) {
+            val command = commands.getJSONObject(i)
+            when (command.getString("op")) {
+                "add" -> when (command.optString("type", "wall")) {
+                    "wall" -> addActor(1)
+                    "coin" -> addActor(2)
+                    "enemy" -> addActor(3)
+                    else -> throw IllegalArgumentException("Тип объекта должен быть wall, coin или enemy")
+                }
+                "add_wall" -> addActor(1)
+                "add_coin" -> addActor(2)
+                "add_enemy" -> addActor(3)
+                "toggle_grid" -> toggleGrid()
+                "toggle_lighting" -> toggleLighting()
+                "new_level" -> newLevel()
+                "play_toggle" -> togglePlay()
+                "start_play" -> { if (!playing) togglePlay() }
+                "stop_play" -> { if (playing) togglePlay() }
+                "move_player" -> {
+                    require(playing) { "Сначала запусти Play mode" }
+                    movePlayer(command.optDouble("dx", 0.0).toFloat().coerceIn(-1f, 1f),
+                        command.optDouble("dz", 0.0).toFloat().coerceIn(-1f, 1f))
+                }
+                "save" -> Unit
+                else -> throw IllegalArgumentException("Неизвестная команда: " + command.optString("op"))
+            }
+            done++
+        }
+        return "выполнено команд: $done"
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {

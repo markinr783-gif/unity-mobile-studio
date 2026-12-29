@@ -20,3 +20,22 @@ The GitHub Actions workflow named **Build Blender and Unreal Android APKs** runs
 ## Scope
 
 These are original Android prototypes built with Kotlin and OpenGL ES 2.0, not official ports of Blender or Unreal Engine. The OBJ pipeline currently transfers basic triangle geometry; advanced materials, textures, rigging, animation timelines, scripting graphs and production game packaging are not included yet.
+
+
+## AI Bridge (copy/paste mode)
+
+Both apps include an **AI Bridge** panel. This first bridge works without an API key:
+- **Share scene** sends a compact JSON description through Android's share sheet. Choose ChatGPT, or copy the text and paste it into your chat.
+- Ask ChatGPT to prepare commands for the relevant app.
+- Paste the returned JSON into **AI Bridge** and tap **Run**.
+
+Command format:
+\`\`\`json
+{"version":1,"commands":[{"op":"add","type":"cube"},{"op":"move_selected","x":1,"y":0,"z":0}]}
+\`\`\`
+
+Blender commands: \`add\` (\`cube\` / \`sphere\`), \`add_cube\`, \`add_sphere\`, \`duplicate\`, \`delete\`, \`material_next\`, \`move_selected\`, \`scale_selected\`, \`rotate_view\`, \`save\`.
+
+Unreal commands: \`add\` (\`wall\` / \`coin\` / \`enemy\`), \`add_wall\`, \`add_coin\`, \`add_enemy\`, \`toggle_grid\`, \`toggle_lighting\`, \`new_level\`, \`play_toggle\`, \`start_play\`, \`stop_play\`, \`move_player\`, \`save\`.
+
+The app validates commands and limits each batch to 100 operations. This is a manual ChatGPT-to-app bridge, not a live remote MCP connection. Direct live connections require a compatible ChatGPT workspace and an HTTPS MCP endpoint or Secure MCP Tunnel; those are not available in every plan or mobile surface.
