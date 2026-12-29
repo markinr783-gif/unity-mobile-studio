@@ -312,7 +312,7 @@ state_addition = r'''    val selected = remember(sceneRevision, selectedId) { sc
                     }
                     scene[index] = updated
                     sceneRevision++
-                    requestedMode + "." + axis + " установлено: " + value
+                    requestedMode.name + "." + axis + " установлено: " + value
                 }
                 "delete_selected" -> {
                     val index = scene.indexOfFirst { it.id == selectedId }
