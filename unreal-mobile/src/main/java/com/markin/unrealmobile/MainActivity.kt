@@ -77,14 +77,14 @@ class MainActivity : Activity() {
             setEGLContextClientVersion(2)
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            var cameraMultiTouch = false
             setOnTouchListener { _, event ->
                 // Two-finger gestures are reserved for system gestures; only a single
                 // finger rotates the camera. Re-seed the camera when returning to one finger
                 // so the view never jumps after a pointer is lifted.
-                var multiTouch = false
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        multiTouch = false
+                        cameraMultiTouch = false
                         renderer.touch(event.x, event.y, true)
                         true
                     }
