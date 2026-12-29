@@ -84,3 +84,8 @@ The Unreal Mobile editor now includes a first playable city sandbox:
 - Movement, pickups and city obstacles are available in Play mode. Use the on-screen arrows to explore.
 
 This is an original low-poly open-world prototype, not a copy of GTA V assets, characters, missions or story. It is an early city-blockout milestone, not yet a full-scale open-world game.
+
+
+## Bad Thef Auto 0.2.2 — playable city opens automatically
+
+The launcher now starts directly in a playable city session on first launch, rather than the old sparse editor test level. Older saved editor levels without a city-world marker are migrated to the city start. Saving a city session preserves its city-world marker. The City World and New Level controls also restart the playable city.
