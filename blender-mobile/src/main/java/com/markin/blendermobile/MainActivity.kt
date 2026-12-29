@@ -365,6 +365,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         objects.add(SceneObject(type, ((n % 3) - 1) * 1.35f, 0f, -(n / 3) * 1.35f, 0.85f, n % 4))
         selected = objects.lastIndex
         selectedVertex = -1
+        selectedFace = -1
     }
 
     @Synchronized
@@ -398,12 +399,15 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         put(0, 1.55f, -0.05f, 0.65f, 0.34f, 0)
         put(1, 1.55f, 0.36f, 0.65f, 0.2f, 3)
         selected = objects.lastIndex
+        selectedFace = -1
+        selectedVertex = -1
     }
 
     @Synchronized
     fun selectNext() {
         if (objects.isNotEmpty()) selected = (selected + 1) % objects.size
         selectedVertex = -1
+        selectedFace = -1
     }
 
     @Synchronized
@@ -553,6 +557,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             }
         }
         selectedVertex = bestIndex
+        selectedFace = -1
         return bestIndex
     }
 
@@ -570,6 +575,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f, mesh = source.mesh?.copyOf()))
         selected = objects.lastIndex
         selectedVertex = -1
+        selectedFace = -1
     }
 
     @Synchronized
@@ -578,6 +584,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         objects.removeAt(selected.coerceIn(0, objects.lastIndex))
         selected = objects.lastIndex
         selectedVertex = -1
+        selectedFace = -1
     }
 
     @Synchronized
