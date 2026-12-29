@@ -775,6 +775,22 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bankBox(0f, -0.62f + height * 0.22f, depth * 0.53f, 0.62f, 0.07f, 0.16f)
         )
         actors.add(WorldActor(17, x, z, trim))
+
+        // Selected buildings get a readable street-level storefront instead of a blank wall.
+        if (((x * 10f).toInt() * 2 + (z * 10f).toInt() * 3) % 5 == 0) {
+            val displayGlass = mergeCityMeshes(
+                bankBox(-width * 0.22f, -0.34f, depth * 0.53f, width * 0.14f, 0.20f, 0.045f),
+                bankBox(width * 0.22f, -0.34f, depth * 0.53f, width * 0.14f, 0.20f, 0.045f)
+            )
+            actors.add(WorldActor(18, x, z, displayGlass))
+            val shopCanopy = mergeCityMeshes(
+                bankBox(0f, -0.06f, depth * 0.59f, width * 0.43f, 0.055f, 0.15f),
+                bankBox(0f, 0.17f, depth * 0.54f, width * 0.34f, 0.075f, 0.055f)
+            )
+            actors.add(WorldActor(26, x, z, shopCanopy))
+            actors.add(WorldActor(13, x, z,
+                bankBox(0f, 0.17f, depth * 0.585f, width * 0.24f, 0.018f, 0.025f)))
+        }
     }
 
     private fun addCityCar(x: Float, z: Float) {
@@ -816,6 +832,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bankBox(0f, 0.18f, 0f, 0.72f, 0.08f, 0.12f)
         )
         actors.add(WorldActor(26, x, z, station))
+    }
+
+    private fun addStreetLamp(x: Float, z: Float) {
+        val darkMetal = mergeCityMeshes(
+            bankBox(0f, 0.36f, 0f, 0.055f, 1.0f, 0.055f),
+            bankBox(0.32f, 1.20f, 0f, 0.40f, 0.055f, 0.055f),
+            bankBox(0.68f, 1.08f, 0f, 0.085f, 0.14f, 0.085f)
+        )
+        actors.add(WorldActor(30, x, z, darkMetal))
+        actors.add(WorldActor(13, x, z,
+            bankSphere(0.68f, 0.99f, 0f, 0.16f, 0.10f, 0.16f)))
     }
 
     @Synchronized
@@ -1025,6 +1052,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addCityBuilding(4.8f, -13.0f, 3.0f, 2.8f, 2.5f)
         addCityBuilding(-4.8f, 13.0f, 3.0f, 2.8f, 2.3f)
         addCityBuilding(4.8f, 13.0f, 3.0f, 2.8f, 3.2f)
+
+        // Warm street lamps frame the downtown junction and help landmarks read at a glance.
+        for ((lampX, lampZ) in listOf(
+            Pair(-3.55f, -3.55f), Pair(3.55f, -3.55f),
+            Pair(-3.55f, 3.55f), Pair(3.55f, 3.55f)
+        )) {
+            addStreetLamp(lampX, lampZ)
+        }
 
         addCityCar(-0.88f, -4.2f)
         addCityCar(0.88f, 4.2f)
