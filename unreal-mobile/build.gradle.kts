@@ -6,11 +6,11 @@ android {
     namespace = "com.markin.unrealmobile"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.markin.badthefauto"
+        applicationId = "com.markin.badthefauto.city"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.2.2"
+        versionCode = 5
+        versionName = "0.2.3"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
