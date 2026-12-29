@@ -341,7 +341,7 @@ namespace LastDays
             AudioListener.volume = volume;
             PlayerPrefs.SetFloat("LastDays.Volume", volume);
 
-            if (GUI.Button(new Rect(panel.center.x - 95f, panel.y + height - 57f, 190f, 42f * scale), "ГОТОВО"))
+            if (GUI.Button(new Rect(panel.center.x - 95f, panel.y + height - 48f * scale, 190f, 36f * scale), "ГОТОВО"))
             {
                 PlayerPrefs.Save();
                 settingsVisible = false;
