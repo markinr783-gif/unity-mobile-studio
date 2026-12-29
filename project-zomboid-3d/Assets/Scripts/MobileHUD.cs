@@ -71,7 +71,7 @@ namespace LastDays
         {
             if (GameBootstrap.Instance == null || statusText == null) return;
             SurvivalStats s = GameBootstrap.Instance.PlayerStats;
-            statusText.text = $"ЗДОРОВЬЕ  {s.Health:0}\nГОЛОД       {s.Hunger:0}\nЖАЖДА      {s.Thirst:0}\nВЫНОСЛ.    {s.Stamina:0}\nУБИЙСТВА   {GameBootstrap.Instance.Kills}";
+            statusText.text = $"ЗДОРОВЬЕ  {s.Health:0}\nГОЛОД       {s.Hunger:0}\nЖАЖДА      {s.Thirst:0}\nВЫНОСЛ.    {s.Stamina:0}\nУБИЙСТВА   {GameBootstrap.Instance.Kills}\\nПАТРОНЫ    {s.AmmoBoxes}";
             string objective = GameBootstrap.Instance.CurrentObjective;
             if (GameBootstrap.Instance.RadioUnlocked && GameBootstrap.Instance.Player != null)
             {

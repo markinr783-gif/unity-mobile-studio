@@ -42,9 +42,9 @@ jobs:
               echo "The Android build was not started because one or more Unity secrets are missing."
               echo
               echo "Add these in **Settings → Secrets and variables → Actions**:"
-              echo "- `UNITY_LICENSE` — contents of your Unity Personal `.ulf` license file"
-              echo "- `UNITY_EMAIL` — email for the Unity account"
-              echo "- `UNITY_PASSWORD` — password for the Unity account"
+              echo '- `UNITY_LICENSE` — contents of your Unity Personal `.ulf` license file'
+              echo '- `UNITY_EMAIL` — email for the Unity account'
+              echo '- `UNITY_PASSWORD` — password for the Unity account'
               echo
               echo "Do not post the license file or account password in chat."
             } >> "$GITHUB_STEP_SUMMARY"
