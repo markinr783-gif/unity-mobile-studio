@@ -54,7 +54,8 @@ namespace LastDays
         {
             SearchableContainer container = Nearby;
             GameBootstrap game = GameBootstrap.Instance;
-            if (container == null || container.searched || game == null || game.Player == null)
+            if (container == null || container.searched || !container.isActiveAndEnabled ||
+                !container.gameObject.activeInHierarchy || game == null || game.Player == null)
                 return false;
             if ((game.Player.transform.position - container.transform.position).sqrMagnitude > 3.4f * 3.4f)
             {
@@ -72,6 +73,11 @@ namespace LastDays
             game.Collect(container.loot);
             Destroy(container.gameObject);
             return true;
+        }
+
+        private void OnDisable()
+        {
+            if (Nearby == this) Nearby = null;
         }
 
         private void OnDestroy()
