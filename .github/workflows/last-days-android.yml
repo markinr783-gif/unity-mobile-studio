@@ -80,7 +80,7 @@ jobs:
           buildName: LastDays-Android
           androidExportType: androidPackage
           androidVersionCode: 2
-          androidTargetSdkVersion: 35
+          androidTargetSdkVersion: 34
           versioning: Custom
           version: 0.1.0
 
