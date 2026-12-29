@@ -23,6 +23,7 @@ namespace LastDays
         private Transform[] animatedArms;
         private Transform[] animatedLegs;
         private Transform infectedHead;
+        private Renderer threatRingRenderer;
         private float animationPhase;
 
         private void Awake()
@@ -48,6 +49,8 @@ namespace LastDays
             spawnPosition = transform.position;
             ChooseWanderTarget();
             CacheInfectedRig();
+            Transform ring = transform.Find("Isometric Threat Ring");
+            if (ring != null) threatRingRenderer = ring.GetComponent<Renderer>();
         }
 
         private void Update()
@@ -56,6 +59,8 @@ namespace LastDays
             if (target == null && GameBootstrap.Instance.Player != null)
                 target = GameBootstrap.Instance.Player.transform;
             if (target == null) return;
+            if (threatRingRenderer != null)
+                threatRingRenderer.enabled = GameBootstrap.Instance.Player != null && GameBootstrap.Instance.Player.IsIsometric;
 
             Vector3 flat = target.position - transform.position;
             flat.y = 0f;
