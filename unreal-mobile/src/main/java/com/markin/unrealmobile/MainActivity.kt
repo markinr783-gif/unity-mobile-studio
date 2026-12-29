@@ -367,6 +367,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var lastShotZ = 0f
     private var lastShotStartX = 0f
     private var lastShotStartZ = 0f
+    private var lastWeaponFireNanos = 0L
     private var cash = 300
     private val meshBuffers = java.util.IdentityHashMap<FloatArray, FloatBuffer>()
     private val combinedMatrix = FloatArray(16)
@@ -907,11 +908,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun fireWeapon(): String {
         if (!playing) return "PRESS PLAY FIRST"
+        val fireNow = System.nanoTime()
+        if (lastWeaponFireNanos != 0L && fireNow - lastWeaponFireNanos < 380_000_000L) return "RELOADING..."
         val target = actors.filter { it.kind == 3 }
             .map { it to distance(playerX, playerZ, it.x, it.z) }
             .filter { it.second < 5.2f }
             .minByOrNull { it.second }?.first
         if (target == null) return if (!prologueComplete && prologueStage == 8) "NO POLICE IN RANGE" else "NO TARGET IN RANGE"
+        lastWeaponFireNanos = fireNow
         lastShotStartX = playerX
         lastShotStartZ = playerZ
         lastShotX = target.x
