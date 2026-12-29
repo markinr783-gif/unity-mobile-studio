@@ -67,7 +67,10 @@ namespace LastDays
                 BuildPickups();
                 BuildSearchableContainers();
                 BuildRadioStation();
-                WorldReady = Player != null && (Camera.main != null || FindObjectOfType<Camera>() != null);
+                Camera startupCamera = Camera.main;
+                if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
+                WorldReady = Player != null && PlayerStats != null &&
+                    startupCamera != null && startupCamera.isActiveAndEnabled;
                 if (!WorldReady)
                     throw new System.InvalidOperationException("Игрок или игровая камера не были созданы.");
                 Debug.Log("[LastDays] World initialization completed. Player and camera are ready.");
