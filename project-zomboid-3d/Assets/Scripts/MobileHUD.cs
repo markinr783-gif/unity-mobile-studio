@@ -26,6 +26,9 @@ namespace LastDays
 
         public void Build()
         {
+            MoveInput = Vector2.zero;
+            SprintHeld = false;
+            lookDelta = Vector2.zero;
             GameObject canvasObject = new GameObject("Mobile HUD Canvas");
             Canvas canvas = canvasObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -40,8 +43,8 @@ namespace LastDays
                 es.AddComponent<StandaloneInputModule>();
             }
 
-            statusText = MakeText(canvas.transform, "STATUS", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -25), new Vector2(520, 135), 30, TextAnchor.UpperLeft);
-            objectiveText = MakeText(canvas.transform, "OBJECTIVE", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(850, 90), 30, TextAnchor.UpperCenter);
+            statusText = MakeText(canvas.transform, "STATUS", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -25), new Vector2(560, 175), 28, TextAnchor.UpperLeft);
+            objectiveText = MakeText(canvas.transform, "OBJECTIVE", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(900, 125), 28, TextAnchor.UpperCenter);
             messageText = MakeText(canvas.transform, "MESSAGE", new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(1000, 80), 34, TextAnchor.MiddleCenter);
 
             RectTransform stick = MakePanel(canvas.transform, "Movement Joystick", new Vector2(0, 0), new Vector2(0, 0), new Vector2(175, 170), new Vector2(280, 280), new Color(0.04f, 0.06f, 0.07f, 0.42f));
