@@ -561,8 +561,25 @@ namespace LastDays
             }
             PlayerStats?.ResetForNewGame();
             if (freeRoam) EnableFreeRoam();
-            else BeginStoryMode();
+            else
+            {
+                BeginStoryMode();
+                StartCoroutine(PlayOpeningPrologue());
+            }
             SaveGame();
+        }
+
+        private System.Collections.IEnumerator PlayOpeningPrologue()
+        {
+            CurrentObjective = "ПРОЛОГ • ПЕРВЫЙ СИГНАЛ";
+            hud?.SetSubtitle("РИВЕРТОН. 06:42. Три дня назад город ещё жил обычной жизнью.", 4.5f);
+            yield return new WaitForSeconds(4.5f);
+            hud?.SetSubtitle("ЭКСТРЕННОЕ СООБЩЕНИЕ: Всем жителям оставаться в помещениях. Не приближайтесь к заражённым.", 5f);
+            yield return new WaitForSeconds(5f);
+            hud?.SetSubtitle("ЛЕНА: Алекс, если ты слышишь меня… не верь объявлению об эвакуации. Найди радиостанцию.", 6f);
+            yield return new WaitForSeconds(6f);
+            CurrentObjective = "Найдите консервы и воду (0/2).";
+            hud?.SetMessage("ПРОЛОГ ЗАВЕРШЁН • Доберитесь до радиостанции.");
         }
 
         public void SaveGame()
@@ -841,9 +858,10 @@ namespace LastDays
                 return;
             }
             radioReached = true;
-            CurrentObjective = "ГЛАВА 1 ЗАВЕРШЕНА • В эфире слышен голос: «Если ты меня слышишь — не приезжай в центр...»";
+            CurrentObjective = "ГЛАВА 1 ЗАВЕРШЕНА • Найдите школьный лагерь выживших.";
             hud.SetMessage("Сигнал пойман. Кто-то ещё жив.");
-            hud.SetSubtitle("НЕИЗВЕСТНЫЙ ГОЛОС: Если ты меня слышишь — не приезжай в центр. Там уже никого не спасти.", 7f);
+            hud.SetSubtitle("ИРИНА: Меня зовут Ирина. Я слышу тебя. У школы на севере собираются выжившие. Но будь осторожен — дорога туда опасна.", 8f);
+            Debug.Log("[LastDays] Story chapter 1 completed: first radio contact with Irina.");
         }
 
         public void OnZombieKilled() { kills++; hud?.SetMessage("Заражённый устранён."); }
