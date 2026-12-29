@@ -9,8 +9,21 @@ android {
         applicationId = "com.markin.badthefauto.city"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.14.1"
+        versionCode = 20
+        versionName = "0.14.2"
+    }
+    signingConfigs {
+        create("stableDebug") {
+            storeFile = rootProject.file(".build/badthefauto-dev.keystore")
+            storePassword = "badthefauto-dev-store"
+            keyAlias = "badthefauto"
+            keyPassword = "badthefauto-key"
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
