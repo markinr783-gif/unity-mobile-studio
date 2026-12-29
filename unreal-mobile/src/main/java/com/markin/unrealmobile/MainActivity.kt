@@ -105,6 +105,7 @@ class MainActivity : Activity() {
                 .show()
         }
         tool("Talk") { refresh(renderer.interactNearby()) }
+        tool("Phone / Detonate") { refresh(renderer.detonateCharge()) }
         tool("Story") {
             AlertDialog.Builder(this)
                 .setTitle("BAD THEF AUTO · СЮЖЕТ")
@@ -336,6 +337,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var missionStage = 0
     private var prologueStage = 0
     private var prologueComplete = false
+    private var chargePlaced = false
     @Volatile private var selectedHero = 0 // The campaign opens with Michael.
     private var lastPlayerMoveNanos = 0L
     private var cash = 300
@@ -430,6 +432,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         missionStage = 0
         prologueStage = 0
         prologueComplete = false
+        chargePlaced = false
         selectedHero = 0
         cash = 300
         wantedEscapeStartNanos = 0L
@@ -640,6 +643,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         missionStage = 0
         prologueStage = 0
         prologueComplete = false
+        chargePlaced = false
         selectedHero = 0
         cash = 300
 
@@ -899,6 +903,25 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val dt = ((now - lastAiUpdateNanos) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.05f)
         lastAiUpdateNanos = now
 
+        // Trevor autonomously walks to the vault while the player remains Michael.
+        if (cityWorld && !prologueComplete && prologueStage == 1 && !chargePlaced) {
+            val trevor = actors.firstOrNull { it.kind == 27 && it.style == 7 }
+            if (trevor != null) {
+                val dx = -trevor.x
+                val dz = -5.15f - trevor.z
+                val d = sqrt(dx * dx + dz * dz)
+                if (d > 0.30f) {
+                    val step = minOf(d, dt * 1.15f)
+                    trevor.x += dx / d * step
+                    trevor.z += dz / d * step
+                } else {
+                    chargePlaced = true
+                    val charge = mergeCityMeshes(bankBox(0f, -0.42f, 0f, 0.18f, 0.10f, 0.12f), bankBox(0f, -0.30f, 0f, 0.08f, 0.06f, 0.08f))
+                    actors.add(WorldActor(31, 0f, -5.15f, charge))
+                }
+            }
+        }
+
         // Slow traffic cruises along the central avenue and loops at city limits.
         actors.filter { it.kind == 24 }.forEachIndexed { index, car ->
             val direction = if (index % 2 == 0) 1f else -1f
@@ -1154,9 +1177,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun statusText(): String {
         return if (playing) {
             val mission = if (!cityWorld) "COINS $score/$coinTarget" else if (!prologueComplete) when (prologueStage) {
-                0 -> "PROLOGUE: INSIDE THE BANK"
-                1 -> "PROLOGUE: TALK TO TREVOR"
-                2 -> "PROLOGUE: BLOW THE VAULT"
+                0 -> "PROLOGUE: CONTROL THE HOSTAGES"
+                1 -> if (chargePlaced) "PROLOGUE: MICHAEL — PHONE / DETONATE" else "PROLOGUE: TREVOR PLANTS THE CHARGE"
+                2 -> "PROLOGUE: DETONATE THE VAULT"
                 3 -> "PROLOGUE: COLLECT CASH $score/$coinTarget"
                 4 -> "PROLOGUE: FREE MICHAEL"
                 5 -> "PROLOGUE: GETAWAY CAR"
@@ -1268,6 +1291,21 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun detonateCharge(): String {
+        if (!playing || !cityWorld || prologueComplete) return "ТЕЛЕФОН ДОСТУПЕН ВО ВРЕМЯ ОГРАБЛЕНИЯ"
+        if (prologueStage != 1) return "СЕЙЧАС НЕТ ПРИЧИНЫ ЗВОНИТЬ"
+        if (!chargePlaced) return "ТРЕВОР ЕЩЁ НЕ УСТАНОВИЛ ЗАРЯД"
+        chargePlaced = false
+        prologueStage = 3
+        score = 0
+        actors.removeAll { it.kind == 12 || it.kind == 31 }
+        actors.add(WorldActor(2, -1.45f, -4.65f))
+        actors.add(WorldActor(2, 0f, -4.4f))
+        actors.add(WorldActor(2, 1.45f, -4.65f))
+        return "МАЙКЛ ЗВОНИТ В DETONATE…\n\nВЗРЫВ! ДВЕРЬ ХРАНИЛИЩА ОТКРЫТА. ЗАБЕРИ ТРИ СУМКИ."
+    }
+
+    @Synchronized
     fun interactNearby(): String {
         if (!playing || !cityWorld) return "START CITY STORY FIRST"
         if (!prologueComplete) {
@@ -1276,27 +1314,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     val brad = actors.firstOrNull { it.kind == 27 && it.style == 9 }
                     if (brad != null && distance(playerX, playerZ, brad.x, brad.z) < 2.5f) {
                         prologueStage = 1
-                        return "BRAD: \"Заложники под контролем. Тревор, дверь твоя.\" / MICHAEL: \"Работаем быстро.\""
+                        chargePlaced = false
+                        return "БРЭД: \"Заложники под контролем.\" / МАЙКЛ: \"Тревор, ставь заряд.\" / Тревор самостоятельно идёт к хранилищу."
                     }
                 }
-                1 -> {
-                    val trevor = actors.firstOrNull { it.kind == 27 && it.style == 7 }
-                    if (trevor != null && distance(playerX, playerZ, trevor.x, trevor.z) < 2.5f) {
-                        prologueStage = 2
-                        return "TREVOR: \"Заряд установлен. Отойди от двери.\" / MICHAEL: \"Давай сигнал.\""
-                    }
-                }
-                2 -> {
-                    if (distance(playerX, playerZ, 0f, -5.6f) < 2.5f) {
-                        prologueStage = 3
-                        score = 0
-                        actors.removeAll { it.kind == 12 }
-                        actors.add(WorldActor(2, -1.45f, -4.65f))
-                        actors.add(WorldActor(2, 0f, -4.4f))
-                        actors.add(WorldActor(2, 1.45f, -4.65f))
-                        return "ВЗРЫВ! ДВЕРЬ ХРАНИЛИЩА ОТКРЫТА / ЗАБЕРИ ТРИ СУМКИ"
-                    }
-                }
+                1 -> return if (chargePlaced) "ЗАРЯД ГОТОВ — НАЖМИ PHONE / DETONATE НА ТЕЛЕФОНЕ МАЙКЛА" else "ТРЕВОР СТАВИТ ЗАРЯД — ПРОДОЛЖАЙ УПРАВЛЯТЬ МАЙКЛОМ"
                 4 -> {
                     val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
                     if (!actors.any { it.kind == 3 } && michael != null &&
@@ -1357,9 +1379,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
             }
             return when (prologueStage) {
-                0 -> "ПОДОЙДИ К БРЭДУ"
-                1 -> "ПОДОЙДИ К ТРЕВОРУ"
-                2 -> "ПОДОЙДИ К ДВЕРИ ХРАНИЛИЩА"
+                0 -> "ПОДОЙДИ К БРЭДУ И ПРОВЕРЬ ЗАЛОЖНИКОВ"
+                1 -> if (chargePlaced) "МАЙКЛ: НАЖМИ PHONE / DETONATE" else "ТРЕВОР СТАВИТ ЗАРЯД — ПОДОЖДИ"
                 4 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ОХРАННИКА КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
                 8 -> if (actors.any { it.kind == 3 }) "ПЕРЕСТРЕЛКА: УСТРАНИ ПОЛИЦЕЙСКИХ ЗА ТРЕВОРА" else "ПОДОЙДИ К БРЭДУ"
                 9 -> "ПОСМОТРИ НА БРЭДА — ОН ПОГИБ"
@@ -1460,8 +1481,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("bright", bright)
             .put("missionStage", missionStage)
             .put("prologueStage", prologueStage.coerceIn(0, 10))
+            .put("chargePlaced", chargePlaced)
             .put("prologueComplete", prologueComplete)
-            .put("storyVersion", 3)
+            .put("storyVersion", 4)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("playing", playing)
@@ -1485,7 +1507,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     mesh = FloatArray(meshJson.length()) { index -> meshJson.getDouble(index).toFloat() }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 30),
+                    item.optInt("kind", 1).coerceIn(1, 31),
                     item.optDouble("x", 0.0).toFloat(),
                     item.optDouble("z", 0.0).toFloat(),
                     mesh,
@@ -1507,9 +1529,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 6)
             prologueComplete = root.optBoolean("prologueComplete", false)
             prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 10)
+            chargePlaced = root.optBoolean("chargePlaced", false)
             selectedHero = root.optInt("selectedHero", 0).coerceIn(0, 2)
             cash = root.optInt("cash", 300).coerceAtLeast(0)
-            if (cityWorld && root.optInt("storyVersion", 0) < 3) {
+            if (cityWorld && root.optInt("storyVersion", 0) < 4) {
                 val oldCash = cash
                 val oldHealth = health
                 val oldMedkits = medkitInventory
@@ -1614,7 +1637,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -1756,7 +1779,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 29 -> drawDownedCharacter(actor.x, actor.z, actor.style)
-                in 4..30 -> {
+                in 4..31 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
@@ -1783,6 +1806,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         26 -> floatArrayOf(0.95f, 0.64f, 0.12f, 1f)
                         28 -> floatArrayOf(1.0f, 0.12f, 0.48f, 1f) // Paint splatter on Michael's jacket
                         30 -> floatArrayOf(0.055f, 0.065f, 0.075f, 1f) // Dave's pistol
+                        31 -> floatArrayOf(0.18f, 0.18f, 0.20f, 1f) // planted charge
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
