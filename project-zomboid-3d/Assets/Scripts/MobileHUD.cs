@@ -80,7 +80,7 @@ namespace LastDays
             Button medkit = MakeButton(canvas.transform, "АПТЕЧКА 0", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-980, 150), new Vector2(155, 100), UseMedkit, new Color(0.27f, 0.30f, 0.27f, 0.92f), 17);
             medkitLabel = medkit.GetComponentInChildren<Text>();
             MakeLookPad(canvas.transform);
-            Button cameraMode = MakeButton(canvas.transform, "ИЗОМЕТРИЯ", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-155, -155), new Vector2(245, 90), ToggleCameraMode, new Color(0.12f, 0.20f, 0.24f, 0.9f), 22);
+            Button cameraMode = MakeButton(canvas.transform, "ИЗОМЕТРИЯ", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-155, -265), new Vector2(245, 90), ToggleCameraMode, new Color(0.12f, 0.20f, 0.24f, 0.9f), 22);
             cameraModeLabel = cameraMode.GetComponentInChildren<Text>();
             SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
             BuildMainMenu();
