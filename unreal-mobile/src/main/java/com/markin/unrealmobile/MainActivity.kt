@@ -105,7 +105,26 @@ class MainActivity : Activity() {
                 .show()
         }
         tool("Talk") { refresh(renderer.interactNearby()) }
-        tool("Phone / Detonate") { refresh(renderer.detonateCharge()) }
+        tool("Phone") {
+            AlertDialog.Builder(this)
+                .setTitle("MICHAEL'S PHONE")
+                .setItems(arrayOf("Contacts")) { _, _ ->
+                    AlertDialog.Builder(this)
+                        .setTitle("CONTACTS")
+                        .setItems(arrayOf("Detonate")) { _, _ ->
+                            AlertDialog.Builder(this)
+                                .setTitle("DETONATE")
+                                .setMessage("Позвонить контакту Detonate и активировать заряд у хранилища?")
+                                .setNegativeButton("Отмена", null)
+                                .setPositiveButton("CALL") { _, _ -> refresh(renderer.detonateCharge()) }
+                                .show()
+                        }
+                        .setNegativeButton("Назад", null)
+                        .show()
+                }
+                .setNegativeButton("Закрыть", null)
+                .show()
+        }
         tool("Story") {
             AlertDialog.Builder(this)
                 .setTitle("BAD THEF AUTO · СЮЖЕТ")
@@ -1186,7 +1205,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!prologueComplete) {
             return when (prologueStage) {
                 0 -> "ПРОЛОГ — ОГРАБЛЕНИЕ БАНКА\n\nМайкл управляет заложниками. Брэд помогает ему держать банк под контролем. Тревор готовится установить заряд.\n\nЗАДАНИЕ: подойди к Брэду и нажми TALK."
-                1 -> if (chargePlaced && !trevorReturning) "ПРОЛОГ — ТЕЛЕФОН МАЙКЛА\n\nТревор самостоятельно подошёл к хранилищу и установил заряд. Игрок всё это время управляет Майклом.\n\nЗАДАНИЕ: нажми PHONE / DETONATE, чтобы позвонить и взорвать дверь." else "ПРОЛОГ — ТРЕВОР СТАВИТ ЗАРЯД\n\nТревор самостоятельно идёт к двери хранилища. Не переключайся на него — продолжай управлять Майклом.\n\nЗАДАНИЕ: дождись установки заряда."
+                1 -> if (chargePlaced && !trevorReturning) "ПРОЛОГ — ТЕЛЕФОН МАЙКЛА\n\nТревор самостоятельно подошёл к хранилищу и установил заряд. Игрок всё это время управляет Майклом.\n\nЗАДАНИЕ: открой PHONE и выбери CONTACTS → DETONATE → CALL, чтобы позвонить и взорвать дверь." else "ПРОЛОГ — ТРЕВОР СТАВИТ ЗАРЯД\n\nТревор самостоятельно идёт к двери хранилища. Не переключайся на него — продолжай управлять Майклом.\n\nЗАДАНИЕ: дождись установки заряда."
                 2 -> "ПРОЛОГ — ТЕЛЕФОН МАЙКЛА\n\nОткрой телефон и выбери Detonate."
                 3 -> "ПРОЛОГ — ЗАБРАТЬ ДЕНЬГИ\n\nВзрыв открыл хранилище. Забери три сумки с деньгами, пока полиция не перекрыла выход.\n\nЗАДАНИЕ: собери сумки $score/$coinTarget."
                 4 -> "ПРОЛОГ — ОХРАННИК ХВАТАЕТ МАЙКЛА\\n\\nКогда команда забирает деньги, охранник хватает Майкла и срывает с него маску. Управление переходит к Тревору.\\n\\nЗАДАНИЕ: устрани охранника кнопкой FIRE и освободи Майкла."
@@ -1354,7 +1373,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         return "БРЭД: \"Заложники под контролем.\" / МАЙКЛ: \"Тревор, ставь заряд.\" / Тревор самостоятельно идёт к хранилищу."
                     }
                 }
-                1 -> return if (chargePlaced && !trevorReturning) "ТРЕВОР ВЕРНУЛСЯ — НАЖМИ PHONE / DETONATE НА ТЕЛЕФОНЕ МАЙКЛА" else if (chargePlaced) "ТРЕВОР ВОЗВРАЩАЕТСЯ К КОМАНДЕ — ПОДОЖДИ" else "ТРЕВОР СТАВИТ ЗАРЯД — ПРОДОЛЖАЙ УПРАВЛЯТЬ МАЙКЛОМ"
+                1 -> return if (chargePlaced && !trevorReturning) "ТРЕВОР ВЕРНУЛСЯ — ОТКРОЙ PHONE И ВЫБЕРИ CONTACTS → DETONATE → CALL НА ТЕЛЕФОНЕ МАЙКЛА" else if (chargePlaced) "ТРЕВОР ВОЗВРАЩАЕТСЯ К КОМАНДЕ — ПОДОЖДИ" else "ТРЕВОР СТАВИТ ЗАРЯД — ПРОДОЛЖАЙ УПРАВЛЯТЬ МАЙКЛОМ"
                 4 -> {
                     val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
                     if (!actors.any { it.kind == 3 } && michael != null &&
@@ -1416,7 +1435,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
             return when (prologueStage) {
                 0 -> "ПОДОЙДИ К БРЭДУ И ПРОВЕРЬ ЗАЛОЖНИКОВ"
-                1 -> if (chargePlaced) "МАЙКЛ: НАЖМИ PHONE / DETONATE" else "ТРЕВОР СТАВИТ ЗАРЯД — ПОДОЖДИ"
+                1 -> if (chargePlaced) "МАЙКЛ: ОТКРОЙ PHONE И ВЫБЕРИ CONTACTS → DETONATE → CALL" else "ТРЕВОР СТАВИТ ЗАРЯД — ПОДОЖДИ"
                 4 -> if (actors.any { it.kind == 3 }) "УСТРАНИ ОХРАННИКА КНОПКОЙ FIRE" else "ПОДОЙДИ К МАЙКЛУ"
                 8 -> if (actors.any { it.kind == 3 }) "ПЕРЕСТРЕЛКА: УСТРАНИ ПОЛИЦЕЙСКИХ ЗА ТРЕВОРА" else "ПОДОЙДИ К БРЭДУ"
                 9 -> "ПОСМОТРИ НА БРЭДА — ОН ПОГИБ"
