@@ -419,9 +419,29 @@ namespace LastDays
             return material;
         }
 
+        public void BeginStoryMode()
+        {
+            IsFreeRoam = false;
+            IsGameOver = false;
+            CurrentObjective = "Найдите консервы и воду (0/2).";
+            if (worldRoot != null) worldRoot.gameObject.SetActive(true);
+            if (Player != null)
+            {
+                Player.gameObject.SetActive(true);
+                Player.ActivateGameplay();
+            }
+            Camera activeCamera = Camera.main;
+            if (activeCamera == null) activeCamera = FindObjectOfType<Camera>();
+            if (activeCamera != null) activeCamera.enabled = true;
+            Debug.Log("[LastDays] Story session started. World=" + (worldRoot != null) + ", player=" + (Player != null) + ", camera=" + (activeCamera != null));
+        }
+
         public void EnableFreeRoam()
         {
             IsFreeRoam = true;
+            IsGameOver = false;
+            if (worldRoot != null) worldRoot.gameObject.SetActive(true);
+            if (Player != null) { Player.gameObject.SetActive(true); Player.ActivateGameplay(); }
             CurrentObjective = "СВОБОДНЫЙ РЕЖИМ • Исследуй Ривертон, собирай припасы и выживай.";
             hud?.SetMessage("Связь с лагерем потеряна. Теперь ты сам себе хозяин.");
         }
