@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
 
 namespace LastDays
 {
@@ -15,6 +16,7 @@ namespace LastDays
         private Text statusText;
         private Text objectiveText;
         private Text messageText;
+        private Text subtitleText;
         private Text sprintLabel;
         private Text foodLabel;
         private Text waterLabel;
@@ -27,6 +29,8 @@ namespace LastDays
         private int graphicsPreset = 1;
         private bool graphicsShadows = true;
         private int graphicsFps = 45;
+        private int renderScaleIndex = 0;
+        private static readonly float[] RenderScales = { 1f, 0.85f, 0.70f };
         private Transform canvasRoot;
 
         public static Vector2 ConsumeLookDelta()
@@ -59,6 +63,7 @@ namespace LastDays
             graphicsPreset = PlayerPrefs.GetInt("LastDays.GraphicsPreset", 1);
             graphicsShadows = PlayerPrefs.GetInt("LastDays.GraphicsShadows", 1) != 0;
             graphicsFps = PlayerPrefs.GetInt("LastDays.GraphicsFPS", 45);
+            renderScaleIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.RenderScale", 0), 0, 2);
             ApplyGraphicsSettings();
             lookDelta = Vector2.zero;
             GameObject canvasObject = new GameObject("Mobile HUD Canvas");
@@ -88,6 +93,11 @@ namespace LastDays
             statusText = MakeText(canvas.transform, "STATUS", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -25), new Vector2(560, 210), 28, TextAnchor.UpperLeft);
             objectiveText = MakeText(canvas.transform, "OBJECTIVE", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(900, 125), 28, TextAnchor.UpperCenter);
             messageText = MakeText(canvas.transform, "MESSAGE", new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(1000, 80), 34, TextAnchor.MiddleCenter);
+            subtitleText = MakeText(canvas.transform, "CINEMATIC SUBTITLES", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 105), new Vector2(1500, 118), 34, TextAnchor.MiddleCenter);
+            subtitleText.color = new Color(1f, 0.96f, 0.84f, 1f);
+            subtitleText.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.95f);
+            subtitleText.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+            subtitleText.text = "";
 
             RectTransform stick = MakePanel(canvas.transform, "Movement Joystick", new Vector2(0, 0), new Vector2(0, 0), new Vector2(175, 170), new Vector2(280, 280), new Color(0.04f, 0.06f, 0.07f, 0.42f));
             VirtualJoystick joystick = stick.gameObject.AddComponent<VirtualJoystick>();
@@ -131,6 +141,15 @@ namespace LastDays
                 cameraModeLabel.text = GameBootstrap.Instance.Player.IsIsometric ? "КАМЕРА: ИЗОМЕТРИЯ" : "КАМЕРА: 3D";
         }
 
+        public void SetSubtitle(string value, float duration = 4f)
+        {
+            if (subtitleText == null) return;
+            subtitleText.text = value ?? "";
+            CancelInvoke(nameof(ClearSubtitle));
+            if (duration > 0f) Invoke(nameof(ClearSubtitle), duration);
+        }
+        private void ClearSubtitle() { if (subtitleText != null) subtitleText.text = ""; }
+
         public void SetMessage(string value)
         {
             if (messageText != null) messageText.text = value;
@@ -162,8 +181,7 @@ namespace LastDays
             int previousDepth = GUI.depth;
             GUI.depth = -100;
 
-            GUI.color = new Color(0.012f, 0.020f, 0.025f, 0.97f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            DrawMenuBackground();
 
             float scale = Mathf.Clamp(Screen.height / 900f, 0.55f, 1.15f);
             float panelWidth = Mathf.Min(Screen.width * 0.90f, 760f * scale);
@@ -180,7 +198,9 @@ namespace LastDays
             title.fontStyle = FontStyle.Bold;
             title.fontSize = Mathf.Clamp(Mathf.RoundToInt(48f * scale), 24, 52);
             title.wordWrap = true;
-            title.normal.textColor = Color.white;
+            title.normal.textColor = new Color(0.96f, 0.97f, 0.93f);
+            title.font = GUI.skin.label.font;
+            title.clipping = TextClipping.Clip;
 
             GUIStyle subtitle = new GUIStyle(title);
             subtitle.fontSize = Mathf.Clamp(Mathf.RoundToInt(24f * scale), 15, 27);
@@ -190,6 +210,8 @@ namespace LastDays
             body.fontStyle = FontStyle.Normal;
             body.fontSize = Mathf.Clamp(Mathf.RoundToInt(21f * scale), 14, 24);
 
+            GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.16f + 3f,
+                panelWidth - 48f, 75f * scale), "ПОСЛЕДНИЕ ДНИ", ShadowStyle(title));
             GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.16f,
                 panelWidth - 48f, 75f * scale), "ПОСЛЕДНИЕ ДНИ", title);
             GUI.Label(new Rect(panel.x + 24f, panel.y + panelHeight * 0.32f,
@@ -325,7 +347,14 @@ namespace LastDays
                 ApplyGraphicsSettings();
             }
 
-            GUI.Label(new Rect(panel.x + 24f, (panel.y + 207f * scale), width - 48f, 28f), "Частота кадров: " + graphicsFps + " FPS", label);
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 207f * scale), width - 48f, 28f), "Разрешение рендера: " + Mathf.RoundToInt(RenderScales[renderScaleIndex] * 100f) + "%", label);
+            if (GUI.Button(new Rect(panel.x + 24f, (panel.y + 240f * scale), width - 48f, 38f * scale), "ИЗМЕНИТЬ 100 / 85 / 70%"))
+            {
+                renderScaleIndex = (renderScaleIndex + 1) % RenderScales.Length;
+                ApplyGraphicsSettings();
+            }
+
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 292f * scale), width - 48f, 28f), "Частота кадров: " + graphicsFps + " FPS", label);
             if (GUI.Button(new Rect(panel.x + 24f, (panel.y + 240f * scale), width - 48f, 38f * scale), "ИЗМЕНИТЬ 30 / 45 / 60"))
             {
                 graphicsFps = graphicsFps == 30 ? 45 : graphicsFps == 45 ? 60 : 30;
@@ -333,11 +362,11 @@ namespace LastDays
             }
 
             GUI.Label(new Rect(panel.x + 24f, (panel.y + 292f * scale), width - 48f, 28f), "Чувствительность камеры", label);
-            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 325f * scale), width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
+            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 360f * scale), width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
             if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
 
-            GUI.Label(new Rect(panel.x + 24f, (panel.y + 356f * scale), width - 48f, 28f), "Громкость", label);
-            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 389f * scale), width - 48f, 22f), AudioListener.volume, 0f, 1f);
+            GUI.Label(new Rect(panel.x + 24f, (panel.y + 391f * scale), width - 48f, 28f), "Громкость", label);
+            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, (panel.y + 425f * scale), width - 48f, 22f), AudioListener.volume, 0f, 1f);
             AudioListener.volume = volume;
             PlayerPrefs.SetFloat("LastDays.Volume", volume);
 
@@ -359,10 +388,49 @@ namespace LastDays
             QualitySettings.lodBias = graphicsPreset == 0 ? 0.65f : graphicsPreset == 1 ? 1f : 1.35f;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = graphicsFps;
+            float renderScale = RenderScales[Mathf.Clamp(renderScaleIndex, 0, RenderScales.Length - 1)];
+            ScalableBufferManager.ResizeBuffers(renderScale, renderScale);
+            Camera[] cameras = Camera.allCameras;
+            for (int i = 0; i < cameras.Length; i++) cameras[i].allowDynamicResolution = true;
+            PlayerPrefs.SetInt("LastDays.RenderScale", renderScaleIndex);
             PlayerPrefs.SetInt("LastDays.GraphicsPreset", graphicsPreset);
             PlayerPrefs.SetInt("LastDays.GraphicsFPS", graphicsFps);
             PlayerPrefs.SetInt("LastDays.GraphicsShadows", graphicsShadows ? 1 : 0);
             PlayerPrefs.Save();
+        }
+
+        private static GUIStyle ShadowStyle(GUIStyle source)
+        {
+            GUIStyle shadow = new GUIStyle(source);
+            shadow.normal.textColor = new Color(0f, 0f, 0f, 0.9f);
+            shadow.contentOffset = new Vector2(2f, 3f);
+            return shadow;
+        }
+
+        private void DrawMenuBackground()
+        {
+            GUI.color = new Color(0.018f, 0.028f, 0.035f, 1f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = new Color(0.12f, 0.17f, 0.17f, 0.55f);
+            GUI.DrawTexture(new Rect(0, Screen.height * 0.52f, Screen.width, Screen.height * 0.48f), Texture2D.whiteTexture);
+            GUI.color = new Color(0.48f, 0.19f, 0.10f, 0.22f);
+            GUI.DrawTexture(new Rect(0, Screen.height * 0.49f, Screen.width, 3f), Texture2D.whiteTexture);
+            GUI.color = new Color(0.76f, 0.34f, 0.18f, 0.22f);
+            GUI.DrawTexture(new Rect(Screen.width * 0.68f, Screen.height * 0.13f, Screen.height * 0.24f, Screen.height * 0.24f), Texture2D.whiteTexture);
+            GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f);
+            float ground = Screen.height * 0.76f;
+            for (int i = 0; i < 16; i++)
+            {
+                float w = Screen.width / 13f;
+                float x = i * w - w * 0.25f;
+                float h = Screen.height * (0.12f + ((i * 37) % 9) * 0.025f);
+                GUI.DrawTexture(new Rect(x, ground - h, w * 0.82f, h), Texture2D.whiteTexture);
+                GUI.color = new Color(0.68f, 0.43f, 0.25f, 0.18f);
+                for (int row = 0; row < 3; row++)
+                    GUI.DrawTexture(new Rect(x + 8f + row * 13f, ground - h + 18f, 4f, 7f), Texture2D.whiteTexture);
+                GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f);
+            }
+            GUI.color = Color.white;
         }
 
         private static Vector2 WorldToMap(Vector3 world, Rect map)
