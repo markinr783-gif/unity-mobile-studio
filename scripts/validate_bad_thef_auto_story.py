@@ -58,14 +58,16 @@ else:
             group_count += 1
             group_faces = 0
             group_float_count = 0
-            group_fields = raw.strip()[2:].split("|", 3)
-            if len(group_fields) != 4:
+            group_fields = raw.strip()[2:].split("|")
+            if len(group_fields) not in (4, 5):
                 errors.append(f"Malformed positioned OBJ group at line {line_number}.")
             else:
                 try:
-                    position = [float(value) for value in group_fields[1:]]
+                    position = [float(value) for value in group_fields[1:4]]
                     if not all(math.isfinite(value) for value in position):
                         errors.append(f"Non-finite OBJ group position at line {line_number}.")
+                    if len(group_fields) == 5 and not group_fields[4].isdigit():
+                        errors.append(f"Invalid OBJ group version at line {line_number}.")
                 except ValueError:
                     errors.append(f"Non-numeric OBJ group position at line {line_number}.")
         elif parts[0] == "v":
