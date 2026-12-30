@@ -10,6 +10,7 @@ namespace LastDays
     {
         public static Vector2 MoveInput { get; private set; }
         public static bool SprintHeld { get; private set; }
+        public static bool SneakHeld { get; private set; }
         public static float LookSensitivity { get; private set; } = 0.12f;
         private static Vector2 lookDelta;
         private static Font runtimeUiFont;
@@ -19,6 +20,7 @@ namespace LastDays
         private Text messageText;
         private Text subtitleText;
         private Text sprintLabel;
+        private Text stealthLabel;
         private Text foodLabel;
         private Text waterLabel;
         private Text medkitLabel;
@@ -56,6 +58,7 @@ namespace LastDays
 
         public static void SetMove(Vector2 value) { MoveInput = Vector2.ClampMagnitude(value, 1f); }
         public static void SetSprint(bool value) { SprintHeld = value; }
+        public static void SetSneak(bool value) { SneakHeld = value; if (value) SprintHeld = false; }
         public static void AddLook(Vector2 value) { lookDelta += value; }
         public static void ResetLookInput() { lookDelta = Vector2.zero; }
 
@@ -63,6 +66,7 @@ namespace LastDays
         {
             MoveInput = Vector2.zero;
             SprintHeld = false;
+            SneakHeld = false;
             lookDelta = Vector2.zero;
         }
 
@@ -74,6 +78,7 @@ namespace LastDays
             Debug.Log("[LastDays] Mobile HUD initializing; fallback main menu enabled.");
             MoveInput = Vector2.zero;
             SprintHeld = false;
+            SneakHeld = false;
             LookSensitivity = PlayerPrefs.GetFloat("LastDays.LookSensitivity", 0.12f);
             AudioListener.volume = PlayerPrefs.GetFloat("LastDays.Volume", 1f);
             graphicsPreset = PlayerPrefs.GetInt("LastDays.GraphicsPreset", 1);
@@ -130,6 +135,8 @@ namespace LastDays
             Button medkit = MakeButton(canvas.transform, "АПТЕЧКА 0", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-980, 150), new Vector2(155, 100), UseMedkit, new Color(0.27f, 0.30f, 0.27f, 0.92f), 17);
             medkitLabel = medkit.GetComponentInChildren<Text>();
             MakeLookPad(canvas.transform);
+            Button sneak = MakeButton(canvas.transform, "ТИХО", new Vector2(1, 0), new Vector2(1, 0), new Vector2(-420, 300), new Vector2(180, 105), ToggleSneak, new Color(0.16f, 0.25f, 0.18f, 0.92f), 22);
+            stealthLabel = sneak.GetComponentInChildren<Text>();
             Button cameraMode = MakeButton(canvas.transform, "ИЗОМЕТРИЯ", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-155, -265), new Vector2(245, 90), ToggleCameraMode, new Color(0.12f, 0.20f, 0.24f, 0.9f), 22);
             cameraModeLabel = cameraMode.GetComponentInChildren<Text>();
             SetMessage("РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
@@ -169,6 +176,7 @@ namespace LastDays
             }
             objectiveText.text = objective;
             if (sprintLabel != null) sprintLabel.text = SprintHeld ? "WALK" : "RUN";
+            if (stealthLabel != null) stealthLabel.text = SneakHeld ? "СКРЫТНО" : "ТИХО";
             if (foodLabel != null) foodLabel.text = $"ЕДА {s.FoodItems}";
             if (waterLabel != null) waterLabel.text = $"ВОДА {s.WaterBottles}";
             if (medkitLabel != null) medkitLabel.text = $"АПТЕЧКА {s.Medkits}";
@@ -195,9 +203,19 @@ namespace LastDays
         private void ToggleSprint()
         {
             SprintHeld = !SprintHeld;
+            if (SprintHeld) SneakHeld = false;
             SetMessage(SprintHeld
                 ? "БЕГ СОЗДАЁТ ШУМ — ЗАРАЖЁННЫЕ МОГУТ УСЛЫШАТЬ ТЕБЯ."
                 : "Ты сбавил темп и движешься тише.");
+        }
+
+        private void ToggleSneak()
+        {
+            SneakHeld = !SneakHeld;
+            if (SneakHeld) SprintHeld = false;
+            SetMessage(SneakHeld
+                ? "СКРЫТНОСТЬ: двигайся медленно — заражённым труднее тебя заметить."
+                : "Ты снова двигаешься обычным шагом.");
         }
 
         private void ToggleCameraMode()
