@@ -548,7 +548,7 @@ print(f"Isometric wall reveal validation passed: {len(wall_reveal_checks)} check
 # Character readability and mobile visibility polling are guarded against regressions.
 survivor_visual = method_segment(bootstrap, "private void BuildSurvivorVisual", "public void ApplyCharacterAppearance")
 infected_visual = method_segment(bootstrap, "private void BuildInfectedVisual", "private GameObject CreateCharacterPart")
-visibility_component = method_segment(bootstrap, "public sealed class IsometricRoofVisibility", "public sealed class")
+visibility_component = bootstrap[bootstrap.index("public sealed class IsometricRoofVisibility"): ]
 character_readability_checks = {
     "survivor has readable face details":
         "Survivor eye" in survivor_visual and "Survivor pupil" in survivor_visual and "Survivor mouth" in survivor_visual,
