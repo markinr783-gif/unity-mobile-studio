@@ -1353,7 +1353,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val blocked = actors.any { obstacle ->
                 obstacle !== target && obstacle !== drivingVehicle &&
                     when (obstacle.kind) {
-                        1, 6, 7, 8, 11, 12, 17, 19, 21, 22, 23, 24 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
+                        1, 6, 7, 8, 11, 12, 17, 19, 21, 22, 23, 24, 34 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
                         else -> false
                     }
             }
@@ -1563,7 +1563,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 wantedLevel = 0
                 health = 100
                 lastProloguePoliceShotNanos = 0L
-                playerX = 0f
+                // Spawn Trevor just outside the wreck so the new collision bounds cannot trap him.
+                playerX = -1.35f
                 playerZ = -10.3f
                 actors.removeAll { it.kind == 22 || it.kind == 3 || (it.kind == 27 && it.style == 6) }
                 actors.removeAll { it.kind == 33 || it.kind == 34 || it.kind == 35 }
@@ -1950,7 +1951,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing || driving) return "COVER IS UNAVAILABLE"
         if (covering) { covering = false; return "LEFT COVER" }
         val nearbyCover = actors.any { actor ->
-            val supportedCover = actor.kind in setOf(1, 6, 7, 8, 12, 17, 19, 22)
+            val supportedCover = actor.kind in setOf(1, 6, 7, 8, 12, 17, 19, 22, 34)
             if (!supportedCover) {
                 false
             } else {
@@ -2473,7 +2474,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.65f else 1.45f
             }
         }
-        19, 22, 24 -> {
+        19, 22, 24, 34 -> {
             val (meshWidth, meshDepth) = actor.collisionHalfExtents
             if (meshWidth > 0.001f && meshDepth > 0.001f) {
                 // Cross-street traffic is rendered quarter-turned; swap its bounds
