@@ -2297,7 +2297,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
                 actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 36),
+                    item.optInt("kind", 1).coerceIn(1, 37),
                     actorX.toFloat(),
                     actorZ.toFloat(),
                     mesh,
