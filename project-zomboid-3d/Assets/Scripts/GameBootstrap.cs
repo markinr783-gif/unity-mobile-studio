@@ -966,7 +966,7 @@ namespace LastDays
                 PlayerPrefs.GetInt("LastDays.SaveWater", 0),
                 PlayerPrefs.GetInt("LastDays.SaveMedkits", 0),
                 PlayerPrefs.GetInt("LastDays.SaveAmmo", 0));
-            kills = PlayerPrefs.GetInt("LastDays.SaveKills", 0);
+            kills = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveKills", 0), 0, 999999);
             hasFood = PlayerPrefs.GetInt("LastDays.SaveHasFood", 0) != 0;
             hasWater = PlayerPrefs.GetInt("LastDays.SaveHasWater", 0) != 0;
             radioReached = PlayerPrefs.GetInt("LastDays.SaveRadioReached", 0) != 0;
