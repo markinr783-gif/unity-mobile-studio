@@ -1130,8 +1130,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
         val snapshot = synchronized(this) { objects.map { it.copy() } }
-        customMeshBuffers.keys.removeAll { index ->
-            index >= snapshot.size || snapshot[index].mesh == null
+        synchronized(this) {
+            customMeshBuffers.keys.removeAll { index ->
+                index >= snapshot.size || snapshot[index].mesh == null
+            }
         }
         snapshot.forEachIndexed { index, item ->
             Matrix.setIdentityM(model, 0)
@@ -1147,9 +1149,13 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             val drawColor = if (index == selected) selectedObjectColor else objectPalette[item.material.coerceIn(0, objectPalette.lastIndex)]
             GLES20.glUniform4fv(colorHandle, 1, drawColor, 0)
             val mesh = item.mesh?.let { source ->
-                val cached = customMeshBuffers[index]
-                if (cached != null && cached.first === source) cached.second
-                else buffer(source).also { customMeshBuffers[index] = Pair(source, it) }
+                // Scene loading can invalidate the cache from the UI thread.
+                // Keep all cache map access under the same renderer lock.
+                synchronized(this) {
+                    val cached = customMeshBuffers[index]
+                    if (cached != null && cached.first === source) cached.second
+                    else buffer(source).also { customMeshBuffers[index] = Pair(source, it) }
+                }
             } ?: when (item.type) {
                 1 -> sphere
                 2 -> cylinder
