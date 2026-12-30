@@ -19,6 +19,7 @@ namespace LastDays
         public Vector3 PharmacyPosition { get; private set; }
         public Vector3 HospitalPosition { get; private set; }
         public bool HospitalAccessCardFound => hospitalAccessCardFound;
+        public bool UndergroundPowerRestored => undergroundPowerRestored;
         public bool UndergroundAccessUnlocked => undergroundMissionStarted && undergroundPowerRestored && undergroundAccessCardFound;
         public Vector3 UndergroundEntrancePosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
@@ -1143,6 +1144,19 @@ namespace LastDays
                     new Vector3(-55f, 4.02f, z), new Vector3(1.7f, 0.12f, 0.42f), lamp, worldRoot);
             }
 
+            // One short-range point light keeps the tunnel readable on mobile and activates after power is restored.
+            GameObject powerLightObject = new GameObject("Underground emergency power light");
+            powerLightObject.transform.SetParent(worldRoot, true);
+            powerLightObject.transform.position = new Vector3(-55f, 3.35f, -58.7f);
+            Light emergencyLight = powerLightObject.AddComponent<Light>();
+            emergencyLight.type = LightType.Point;
+            emergencyLight.range = 15f;
+            emergencyLight.intensity = 1.15f;
+            emergencyLight.color = new Color(1f, 0.78f, 0.48f);
+            emergencyLight.shadows = LightShadows.None;
+            emergencyLight.enabled = false;
+            powerLightObject.AddComponent<UndergroundPowerLight>().Initialize(emergencyLight);
+
             GameObject hinge = new GameObject("Underground access door hinge");
             hinge.transform.SetParent(worldRoot, true);
             hinge.transform.position = new Vector3(-62.25f, 0f, -62.2f);
@@ -1520,7 +1534,7 @@ namespace LastDays
             if (missionKey == "hospital_records") return redZoneSecured && hospitalAccessCardFound && !hospitalRecordsFound;
             if (missionKey == "lena_trace") return redZoneSecured && hospitalAccessCardFound && hospitalRecordsFound && !lenaTraceFound;
             if (missionKey == "underground_fuse") return hospitalMissionReturned && undergroundMissionStarted && !undergroundPowerRestored;
-            if (missionKey == "underground_access_card") return hospitalMissionReturned && undergroundMissionStarted && !undergroundAccessCardFound;
+            if (missionKey == "underground_access_card") return hospitalMissionReturned && undergroundMissionStarted && undergroundPowerRestored && !undergroundAccessCardFound;
             if (missionKey == "underground_lena_recording") return hospitalMissionReturned && undergroundMissionStarted &&
                 undergroundPowerRestored && undergroundAccessCardFound && !undergroundLenaRecordingFound;
             return false;
@@ -1774,6 +1788,32 @@ namespace LastDays
         {
             if (other.GetComponent<PlayerController>() != null)
                 GameBootstrap.Instance?.ReachUndergroundEntrance();
+        }
+    }
+
+    public sealed class UndergroundPowerLight : MonoBehaviour
+    {
+        private Light targetLight;
+        private bool lastPowerState;
+
+        public void Initialize(Light source)
+        {
+            targetLight = source;
+            ApplyPowerState();
+        }
+
+        private void Update()
+        {
+            if (targetLight == null || GameBootstrap.Instance == null) return;
+            bool powered = GameBootstrap.Instance.UndergroundPowerRestored;
+            if (powered != lastPowerState) ApplyPowerState();
+        }
+
+        private void ApplyPowerState()
+        {
+            if (targetLight == null) return;
+            lastPowerState = GameBootstrap.Instance != null && GameBootstrap.Instance.UndergroundPowerRestored;
+            targetLight.enabled = lastPowerState;
         }
     }
 
