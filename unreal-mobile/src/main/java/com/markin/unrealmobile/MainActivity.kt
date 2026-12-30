@@ -1290,6 +1290,29 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         lastPoliceImpactNanos = 0L
     }
 
+    // Bullets must stop at solid world geometry rather than hitting actors through walls or cars.
+    private fun hasClearShot(target: WorldActor): Boolean {
+        val dx = target.x - playerX
+        val dz = target.z - playerZ
+        val range = sqrt(dx * dx + dz * dz)
+        if (range <= 0.35f) return true
+        val steps = (range / 0.25f).toInt().coerceIn(2, 32)
+        for (stepIndex in 1 until steps) {
+            val fraction = stepIndex.toFloat() / steps
+            val sampleX = playerX + dx * fraction
+            val sampleZ = playerZ + dz * fraction
+            val blocked = actors.any { obstacle ->
+                obstacle !== target && obstacle !== drivingVehicle &&
+                    when (obstacle.kind) {
+                        1, 17, 19, 22, 24 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
+                        else -> false
+                    }
+            }
+            if (blocked) return false
+        }
+        return true
+    }
+
     @Synchronized
     fun fireWeapon(): String {
         if (!playing) return "PRESS PLAY FIRST"
@@ -1312,12 +1335,27 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 } else 1f
                 Triple(actor, range, alignment)
             }
-            .filter { it.second < 5.2f && (!hasAimDirection || it.third >= 0.25f) }
+            .filter {
+                it.second < 5.2f && (!hasAimDirection || it.third >= 0.25f) &&
+                    hasClearShot(it.first)
+            }
             .minByOrNull { it.second }?.first
         if (target == null) {
-            val nearbyEnemy = actors.any { it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 5.2f }
+            val nearbyEnemies = actors.filter {
+                it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 5.2f
+            }
+            val facingEnemy = nearbyEnemies.any { enemy ->
+                if (!hasAimDirection) true else {
+                    val dx = enemy.x - playerX
+                    val dz = enemy.z - playerZ
+                    val range = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
+                    (dx * lastPlayerDirectionX + dz * lastPlayerDirectionZ) /
+                        (range * aimLength) >= 0.25f
+                }
+            }
             return when {
-                nearbyEnemy -> "ПОВЕРНИСЬ К ПРОТИВНИКУ"
+                facingEnemy -> "ЦЕЛЬ ЗА ПРЕГРАДОЙ"
+                nearbyEnemies.isNotEmpty() -> "ПОВЕРНИСЬ К ПРОТИВНИКУ"
                 !prologueComplete && prologueStage in listOf(8, 14) -> "NO POLICE IN RANGE"
                 else -> "NO TARGET IN RANGE"
             }
