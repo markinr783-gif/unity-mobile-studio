@@ -3308,6 +3308,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else 25f
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 16)
             prologueComplete = root.optBoolean("prologueComplete", false)
+            if (cityWorld && prologueComplete && missionStage == 13 &&
+                actors.none { it.kind == 4 && it.style == 9 }) {
+                // Recover a missing motel evidence prop without respawning guards already defeated.
+                val evidenceMesh = mergeCityMeshes(
+                    bankBox(0f, -0.20f, 0f, 0.46f, 0.28f, 0.34f),
+                    bankBox(0f, 0.11f, 0f, 0.48f, 0.035f, 0.36f),
+                    bankBox(-0.20f, -0.18f, 0.36f, 0.035f, 0.24f, 0.025f),
+                    bankBox(0.20f, -0.18f, 0.36f, 0.035f, 0.24f, 0.025f)
+                )
+                actors.add(WorldActor(4, 0f, -24.5f, evidenceMesh, style = 9))
+            }
             if (cityWorld && prologueComplete && missionStage in 9..11 &&
                 actors.none { it.kind == 27 && it.style == 4 }) {
                 // Older saves could already be delivering when the terminal receiver was introduced.
