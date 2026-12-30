@@ -361,6 +361,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         const val MAX_MESH_FLOATS = 900_000
         const val MAX_TOTAL_MESH_FLOATS = 1_800_000
         const val MAX_OBJ_CHARS = 24_000_000
+        const val MAX_AI_SCRIPT_CHARS = 64_000
+        const val MAX_SAVED_SCENE_CHARS = 48_000_000
     }
 
     private val objects = mutableListOf<SceneObject>()
@@ -941,6 +943,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun load(data: String) {
         try {
+            require(data.length <= MAX_SAVED_SCENE_CHARS) { "Файл проекта превышает безопасный лимит размера" }
             val root = JSONObject(data)
             // Accept both the legacy local format and the exported app/scene format.
             val scene = root.optJSONObject("scene") ?: root
@@ -1079,6 +1082,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun executeCommands(script: String): String {
+        require(script.length <= MAX_AI_SCRIPT_CHARS) { "AI Bridge: слишком большой пакет команд" }
         val root = JSONObject(script)
         require(root.optInt("version", 1) == 1) { "Неизвестная версия команд" }
         val commands = root.getJSONArray("commands")
