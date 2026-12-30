@@ -24,6 +24,7 @@ namespace LastDays
         private float staggerUntil;
         private Vector3 knockbackVelocity;
         private readonly Collider[] nearbyInfected = new Collider[12];
+        private readonly RaycastHit[] obstacleHits = new RaycastHit[8];
         private Transform[] animatedArms;
         private Transform[] animatedLegs;
         private Transform infectedHead;
@@ -327,16 +328,13 @@ namespace LastDays
             Vector3 origin = transform.position + Vector3.up * 0.82f;
             const float probeDistance = 1.35f;
             const float probeRadius = 0.28f;
-            if (!Physics.SphereCast(origin, probeRadius, desiredDirection, out _,
-                probeDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (!TryGetObstacleHit(origin, desiredDirection, probeRadius, probeDistance, out _))
                 return desiredDirection;
 
             Vector3 left = Quaternion.Euler(0f, -55f, 0f) * desiredDirection;
             Vector3 right = Quaternion.Euler(0f, 55f, 0f) * desiredDirection;
-            bool leftBlocked = Physics.SphereCast(origin, probeRadius, left, out RaycastHit leftHit,
-                probeDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            bool rightBlocked = Physics.SphereCast(origin, probeRadius, right, out RaycastHit rightHit,
-                probeDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            bool leftBlocked = TryGetObstacleHit(origin, left, probeRadius, probeDistance, out RaycastHit leftHit);
+            bool rightBlocked = TryGetObstacleHit(origin, right, probeRadius, probeDistance, out RaycastHit rightHit);
 
             if (!leftBlocked && rightBlocked) return left;
             if (leftBlocked && !rightBlocked) return right;
@@ -347,6 +345,35 @@ namespace LastDays
             if (leftHit.distance > rightHit.distance + 0.05f) return left;
             if (rightHit.distance > leftHit.distance + 0.05f) return right;
             return desiredDirection;
+        }
+
+        // Non-allocating sphere casts avoid per-zombie garbage. Ignore colliders
+        // belonging to this infected so its own CharacterController or body parts
+        // cannot be mistaken for an obstacle and bias steering into a wall.
+        private bool TryGetObstacleHit(Vector3 origin, Vector3 direction, float radius,
+            float distance, out RaycastHit nearestHit)
+        {
+            nearestHit = default;
+            int count = Physics.SphereCastNonAlloc(origin, radius, direction, obstacleHits,
+                distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearestDistance = float.PositiveInfinity;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = obstacleHits[i];
+                Collider obstacle = hit.collider;
+                if (obstacle == null) continue;
+                Transform obstacleTransform = obstacle.transform;
+                if (obstacleTransform == transform || obstacleTransform.IsChildOf(transform))
+                    continue;
+                if (hit.distance < nearestDistance)
+                {
+                    nearestDistance = hit.distance;
+                    nearestHit = hit;
+                    found = true;
+                }
+            }
+            return found;
         }
 
         private void ChooseWanderTarget()
