@@ -362,8 +362,10 @@ survivor_save_checks = {
         all(f'{field} = Mathf.Clamp({source}, 0, 99);' in stats
             for field, source in (("FoodItems", "food"), ("WaterBottles", "water"),
                                   ("Medkits", "medkits"), ("AmmoBoxes", "ammo"))),
-    "restored survival meters are bounded":
-        all(f'{name} = Mathf.Clamp({name.lower()}, 0f, 100f);' in stats
+    "restored survival meters reject non-finite values and remain bounded":
+        "float.IsNaN(value) || float.IsInfinity(value)" in stats
+        and "return Mathf.Clamp(value, 0f, 100f);" in stats
+        and all(f'{name} = ClampFinite({name.lower()}, 100f);' in stats
             for name in ("Health", "Hunger", "Thirst", "Stamina")),
     "consuming food saves the updated inventory and hunger":
         "FoodItems--;" in stats and "GameBootstrap.Instance?.SaveGame();" in stats
