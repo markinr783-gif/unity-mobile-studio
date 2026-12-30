@@ -2394,6 +2394,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("medkits", medkitInventory)
             .put("sprinting", sprinting)
             .put("bright", bright)
+            .put("cameraAngleX", angleX.toDouble())
+            .put("cameraAngleY", angleY.toDouble())
             .put("missionStage", missionStage)
             .put("prologueStage", prologueStage.coerceIn(0, 15))
             .put("chargePlaced", chargePlaced)
@@ -2488,6 +2490,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
             sprinting = root.optBoolean("sprinting", false)
             bright = root.optBoolean("bright", true)
+            val savedCameraX = root.optDouble("cameraAngleX", -25.0)
+            val savedCameraY = root.optDouble("cameraAngleY", 25.0)
+            angleX = if (savedCameraX.isFinite() && kotlin.math.abs(savedCameraX) <= 360.0) {
+                savedCameraX.toFloat().coerceIn(-78f, 35f)
+            } else -25f
+            angleY = if (savedCameraY.isFinite() && kotlin.math.abs(savedCameraY) <= 36_000.0) {
+                savedCameraY.toFloat() % 360f
+            } else 25f
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 8)
             prologueComplete = root.optBoolean("prologueComplete", false)
             if (cityWorld && prologueComplete) {
