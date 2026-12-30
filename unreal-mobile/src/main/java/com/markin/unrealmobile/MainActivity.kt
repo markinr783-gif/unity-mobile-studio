@@ -599,6 +599,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         floatArrayOf(0.12f, 0.62f, 0.28f, 1f)
     )
     private var program = 0
+    @Volatile private var graphicsError: String? = null
     private var positionHandle = 0
     private var mvpHandle = 0
     private var colorHandle = 0
@@ -1993,7 +1994,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun statusText(): String {
-        return if (playing) {
+        val warning = graphicsError?.let { "GRAPHICS ERROR: $it\\n" } ?: ""
+        return warning + if (playing) {
             val mission = if (!cityWorld) "COINS $score/$coinTarget" else if (!prologueComplete) when (prologueStage) {
                 0 -> "PROLOGUE: CONTROL THE HOSTAGES"
                 1 -> if (chargePlaced && !trevorReturning) "PROLOGUE: MICHAEL — PHONE / DETONATE" else if (trevorReturning) "PROLOGUE: TREVOR RETURNS TO CREW" else "PROLOGUE: TREVOR PLANTS THE CHARGE"
@@ -2785,18 +2787,57 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.055f, 0.075f, 0.11f, 1f)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        graphicsError = null
+        program = 0
         val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); }"
         val fragment = "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
-        val vs = compile(GLES20.GL_VERTEX_SHADER, vertex)
-        val fs = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
-        program = GLES20.glCreateProgram().also {
-            GLES20.glAttachShader(it, vs)
-            GLES20.glAttachShader(it, fs)
-            GLES20.glLinkProgram(it)
+
+        val vs = try {
+            compile(GLES20.GL_VERTEX_SHADER, vertex)
+        } catch (error: Exception) {
+            graphicsError = "Vertex shader: " + (error.message ?: "compile failed")
+            return
         }
+        val fs = try {
+            compile(GLES20.GL_FRAGMENT_SHADER, fragment)
+        } catch (error: Exception) {
+            GLES20.glDeleteShader(vs)
+            graphicsError = "Fragment shader: " + (error.message ?: "compile failed")
+            return
+        }
+
+        val linkedProgram = GLES20.glCreateProgram()
+        if (linkedProgram == 0) {
+            GLES20.glDeleteShader(vs)
+            GLES20.glDeleteShader(fs)
+            graphicsError = "OpenGL could not create a shader program"
+            return
+        }
+        program = linkedProgram
+        GLES20.glAttachShader(program, vs)
+        GLES20.glAttachShader(program, fs)
+        GLES20.glLinkProgram(program)
+        val linkStatus = IntArray(1)
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linkStatus, 0)
+        val linkLog = GLES20.glGetProgramInfoLog(program)
+        GLES20.glDeleteShader(vs)
+        GLES20.glDeleteShader(fs)
+        if (linkStatus[0] != GLES20.GL_TRUE) {
+            GLES20.glDeleteProgram(program)
+            program = 0
+            graphicsError = "OpenGL program link failed: " + linkLog.ifBlank { "unknown driver error" }
+            return
+        }
+
         positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMVP")
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
+        if (positionHandle < 0 || mvpHandle < 0 || colorHandle < 0) {
+            GLES20.glDeleteProgram(program)
+            program = 0
+            graphicsError = "OpenGL did not expose required shader inputs"
+            return
+        }
         cube = buffer(cubeVertices())
         sphere = buffer(sphereVertices(12, 18))
         grid = buffer(gridVertices())
@@ -2814,6 +2855,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (bright) GLES20.glClearColor(0.055f, 0.075f, 0.11f, 1f)
         else GLES20.glClearColor(0.018f, 0.023f, 0.035f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        if (program == 0) return
         GLES20.glUseProgram(program)
         updateWorldAi()
         // Copy only the actor list, not every actor object, on each frame.
