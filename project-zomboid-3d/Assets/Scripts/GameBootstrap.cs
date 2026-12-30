@@ -282,6 +282,16 @@ namespace LastDays
                     CreatePrimitive(PrimitiveType.Cube, "Front window frame", p + new Vector3(wx, 2.55f, 4.07f), new Vector3(1.55f, 1.35f, 0.12f), roof, worldRoot);
                     CreatePrimitive(PrimitiveType.Cube, "Front window glass", p + new Vector3(wx, 2.55f, 4.15f), new Vector3(1.28f, 1.08f, 0.05f), glass, worldRoot);
                     CreatePrimitive(PrimitiveType.Cube, "Broken window divider", p + new Vector3(wx, 2.55f, 4.19f), new Vector3(0.06f, 1.08f, 0.04f), concrete, worldRoot);
+                    if (i >= 3 && ((i + w) % 2 == 0))
+                    {
+                        CreateDecoration(PrimitiveType.Cube, "Boarded window upper plank",
+                            p + new Vector3(wx, 2.86f, 4.23f), new Vector3(1.25f, 0.12f, 0.06f), Mat(new Color(0.25f, 0.17f, 0.11f)));
+                        CreateDecoration(PrimitiveType.Cube, "Boarded window lower plank",
+                            p + new Vector3(wx, 2.26f, 4.23f), new Vector3(1.25f, 0.12f, 0.06f), Mat(new Color(0.25f, 0.17f, 0.11f)));
+                        CreateDecoration(PrimitiveType.Cube, "Boarded window diagonal plank",
+                            p + new Vector3(wx, 2.55f, 4.25f), new Vector3(0.12f, 0.92f, 0.06f), Mat(new Color(0.31f, 0.21f, 0.13f))).transform.rotation =
+                            Quaternion.Euler(0f, 0f, 36f);
+                    }
                 }
                 if (i == 0 || i == 1)
                 {
@@ -334,6 +344,141 @@ namespace LastDays
                 }
                 CreatePrimitive(PrimitiveType.Cube, "Broken windshield", p + new Vector3(0f, 1.23f, -0.68f), new Vector3(1.45f, 0.035f, 0.62f), rust, worldRoot);
                 CreatePrimitive(PrimitiveType.Cube, "Missing door panel", p + new Vector3(0f, 0.72f, 0.87f), new Vector3(1.05f, 0.62f, 0.045f), rust, worldRoot);
+            }
+
+            // Add low-cost environmental storytelling after the core street geometry.
+            BuildTownAtmosphere();
+        }
+
+        private void BuildTownAtmosphere()
+        {
+            Material weatheredWood = Mat(new Color(0.25f, 0.18f, 0.12f));
+            Material utilityMetal = Mat(new Color(0.16f, 0.19f, 0.20f));
+            Material cableMaterial = Mat(new Color(0.055f, 0.065f, 0.07f));
+            Material warningPaint = Mat(new Color(0.72f, 0.39f, 0.12f));
+            Material stainedConcrete = Mat(new Color(0.29f, 0.30f, 0.28f));
+            Material fadedSign = Mat(new Color(0.57f, 0.54f, 0.44f));
+            Material grass = Mat(new Color(0.16f, 0.23f, 0.12f));
+
+            // Four utility poles and sagging cables frame the street without crossing the player route.
+            Vector3[] poleBases =
+            {
+                new Vector3(-8.1f, 0f, -7.8f),
+                new Vector3(8.1f, 0f, -7.8f),
+                new Vector3(-8.1f, 0f, 7.8f),
+                new Vector3(8.1f, 0f, 7.8f)
+            };
+            for (int i = 0; i < poleBases.Length; i++)
+            {
+                Vector3 basePosition = poleBases[i];
+                CreateDecoration(PrimitiveType.Cylinder, "Riverton utility pole " + i,
+                    basePosition + Vector3.up * 2.65f, new Vector3(0.16f, 2.65f, 0.16f), utilityMetal);
+                CreateDecoration(PrimitiveType.Cube, "Utility pole crossarm " + i,
+                    basePosition + new Vector3(0f, 5.15f, 0f), new Vector3(1.05f, 0.12f, 0.16f), weatheredWood);
+                for (int insulator = -1; insulator <= 1; insulator++)
+                {
+                    CreateDecoration(PrimitiveType.Sphere, "Utility pole insulator",
+                        basePosition + new Vector3(insulator * 0.38f, 5.28f, 0f),
+                        new Vector3(0.16f, 0.16f, 0.16f), stainedConcrete);
+                }
+            }
+
+            CreateUtilityCable(new Vector3(-8.1f, 5.28f, -7.8f), new Vector3(8.1f, 5.28f, -7.8f), cableMaterial);
+            CreateUtilityCable(new Vector3(-8.1f, 5.28f, 7.8f), new Vector3(8.1f, 5.28f, 7.8f), cableMaterial);
+
+            // A damaged district sign gives the central street a recognizable location.
+            CreateDecoration(PrimitiveType.Cube, "Riverton district sign post",
+                new Vector3(8.35f, 1.7f, 0f), new Vector3(0.16f, 3.4f, 0.16f), utilityMetal);
+            CreateDecoration(PrimitiveType.Cube, "Riverton district sign board",
+                new Vector3(8.25f, 2.95f, 0f), new Vector3(0.18f, 1.45f, 3.9f), fadedSign);
+            AddWorldLabel("Riverton district sign lettering", "РИВЕРТОН\nСЕВЕРНЫЙ РАЙОН",
+                new Vector3(8.14f, 2.95f, 0f), 0.075f, new Color(0.13f, 0.15f, 0.14f), new Vector3(0f, -90f, 0f));
+
+            // Roadside barricades and cones add believable cover but stay outside the main lane.
+            CreateDecoration(PrimitiveType.Cube, "Damaged roadside barricade west",
+                new Vector3(-7.9f, 0.48f, 10.1f), new Vector3(2.6f, 0.9f, 0.5f), stainedConcrete);
+            CreateDecoration(PrimitiveType.Cube, "Damaged roadside barricade east",
+                new Vector3(7.9f, 0.48f, -10.1f), new Vector3(2.6f, 0.9f, 0.5f), stainedConcrete);
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 conePosition = new Vector3(6.6f + (i % 2) * 0.55f, 0.42f, 8.1f + i * 0.75f);
+                CreateDecoration(PrimitiveType.Cylinder, "Abandoned road warning cone " + i,
+                    conePosition, new Vector3(0.22f, 0.42f, 0.22f), warningPaint);
+                CreateDecoration(PrimitiveType.Cylinder, "Cone reflective band " + i,
+                    conePosition + Vector3.up * 0.22f, new Vector3(0.225f, 0.07f, 0.225f), fadedSign);
+            }
+
+            // Pallets, refuse and grass break up the empty edges of the street.
+            CreateDecoration(PrimitiveType.Cube, "Collapsed wooden pallet base",
+                new Vector3(-9.1f, 0.13f, 2.1f), new Vector3(1.45f, 0.18f, 0.9f), weatheredWood);
+            for (int i = 0; i < 4; i++)
+            {
+                CreateDecoration(PrimitiveType.Cube, "Pallet slat " + i,
+                    new Vector3(-9.1f, 0.25f, 1.78f + i * 0.21f), new Vector3(1.35f, 0.07f, 0.08f), fadedSign);
+            }
+            CreateDecoration(PrimitiveType.Cylinder, "Overturned street refuse drum",
+                new Vector3(9.2f, 0.42f, -2.6f), new Vector3(0.52f, 0.42f, 0.52f), utilityMetal).transform.rotation =
+                Quaternion.Euler(90f, 0f, 22f);
+
+            for (int i = 0; i < 18; i++)
+            {
+                float x = Mathf.Sin(i * 2.17f) * 9.4f;
+                float z = Mathf.Cos(i * 1.61f) * 10.6f;
+                if (Mathf.Abs(x) < 6.8f && Mathf.Abs(z) < 5.6f) continue;
+                float height = 0.18f + (i % 3) * 0.08f;
+                GameObject tuft = CreateDecoration(PrimitiveType.Cube, "Cracked pavement grass " + i,
+                    new Vector3(x, height * 0.5f, z), new Vector3(0.10f, height, 0.10f), grass);
+                tuft.transform.rotation = Quaternion.Euler(0f, i * 37f, 18f);
+            }
+        }
+
+        private void CreateUtilityCable(Vector3 start, Vector3 end, Material material)
+        {
+            GameObject cableObject = new GameObject("Sagging overhead utility cable");
+            cableObject.transform.SetParent(worldRoot, true);
+            LineRenderer cable = cableObject.AddComponent<LineRenderer>();
+            cable.useWorldSpace = true;
+            cable.positionCount = 3;
+            cable.SetPosition(0, start);
+            cable.SetPosition(1, Vector3.Lerp(start, end, 0.5f) + Vector3.down * 0.42f);
+            cable.SetPosition(2, end);
+            cable.startWidth = 0.045f;
+            cable.endWidth = 0.045f;
+            cable.sharedMaterial = material;
+            cable.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            cable.receiveShadows = false;
+        }
+
+        private GameObject CreateDecoration(PrimitiveType type, string name, Vector3 position, Vector3 scale, Material material)
+        {
+            GameObject item = CreatePrimitive(type, name, position, scale, material, worldRoot);
+            Collider itemCollider = item.GetComponent<Collider>();
+            if (itemCollider != null) itemCollider.enabled = false;
+            return item;
+        }
+
+        private void AddWorldLabel(string objectName, string value, Vector3 position,
+            float characterSize, Color color, Vector3 rotation)
+        {
+            GameObject labelObject = new GameObject(objectName);
+            labelObject.transform.SetParent(worldRoot, true);
+            labelObject.transform.position = position;
+            labelObject.transform.rotation = Quaternion.Euler(rotation);
+
+            TextMesh label = labelObject.AddComponent<TextMesh>();
+            label.text = value;
+            label.fontSize = 64;
+            label.characterSize = characterSize;
+            label.anchor = TextAnchor.MiddleCenter;
+            label.alignment = TextAlignment.Center;
+            label.color = color;
+            label.richText = false;
+
+            MeshRenderer labelRenderer = labelObject.GetComponent<MeshRenderer>();
+            if (labelRenderer != null)
+            {
+                labelRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                labelRenderer.receiveShadows = false;
             }
         }
 
@@ -1148,6 +1293,8 @@ namespace LastDays
                 new Vector3(0.34f, 1.02f, 0.06f), cross, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign cross horizontal", p + new Vector3(0f, 3.15f, 6.18f),
                 new Vector3(1.02f, 0.34f, 0.06f), cross, worldRoot);
+            AddWorldLabel("Pharmacy sign lettering", "АПТЕКА", p + new Vector3(0f, 2.28f, 6.18f),
+                0.085f, new Color(0.38f, 0.09f, 0.08f), Vector3.zero);
 
             // Shelves leave a clear central aisle from the doorway to the back room.
             CreatePrimitive(PrimitiveType.Cube, "Pharmacy west medicine shelf", p + new Vector3(-4.9f, 1.05f, -1.6f),
@@ -1224,6 +1371,8 @@ namespace LastDays
                 new Vector3(0.38f, 1.05f, 0.06f), red, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Hospital sign cross horizontal", p + new Vector3(0f, 3.75f, 7.14f),
                 new Vector3(1.05f, 0.38f, 0.06f), red, worldRoot);
+            AddWorldLabel("Hospital sign lettering", "БОЛЬНИЦА", p + new Vector3(0f, 4.45f, 7.15f),
+                0.065f, new Color(0.15f, 0.18f, 0.18f), Vector3.zero);
 
             // Interior partitions create a corridor and two damaged treatment rooms.
             CreatePrimitive(PrimitiveType.Cube, "Hospital corridor west divider", p + new Vector3(-3.3f, 1.65f, -1.2f),
@@ -1389,6 +1538,8 @@ namespace LastDays
 
             CreatePrimitive(PrimitiveType.Cube, "Industrial depot sign",
                 p + new Vector3(0f, 3.55f, 7.68f), new Vector3(4.5f, 0.75f, 0.12f), sign, worldRoot);
+            AddWorldLabel("Industrial depot sign lettering", "ТОПЛИВНЫЙ СКЛАД",
+                p + new Vector3(0f, 3.55f, 7.76f), 0.095f, new Color(0.17f, 0.19f, 0.18f), Vector3.zero);
             CreatePrimitive(PrimitiveType.Cube, "Industrial depot hazard stripe",
                 p + new Vector3(-8.88f, 0.35f, 0f), new Vector3(0.06f, 0.14f, 9f), hazard, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Industrial generator housing",
@@ -1465,6 +1616,8 @@ namespace LastDays
                 p + new Vector3(-7.9f, 0.18f, 0f), new Vector3(0.08f, 0.08f, 12f), warning, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Bus station information sign",
                 p + new Vector3(-7.2f, 2.6f, 5.2f), new Vector3(1.8f, 2.2f, 0.15f), sign, worldRoot);
+            AddWorldLabel("Bus station sign lettering", "АВТО\nСТАНЦИЯ",
+                p + new Vector3(-7.2f, 2.6f, 5.29f), 0.075f, new Color(0.16f, 0.18f, 0.17f), Vector3.zero);
 
             GameObject zone = new GameObject("Old bus station mission trigger");
             zone.transform.SetParent(worldRoot, true);
@@ -1521,6 +1674,10 @@ namespace LastDays
                 p + new Vector3(-7.3f, 3.2f, 0f), new Vector3(0.12f, 0.22f, 11f), warning, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Relay observation window",
                 p + new Vector3(7.88f, 2.7f, 1.4f), new Vector3(0.06f, 1.25f, 2.8f), glass, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay station exterior sign plate",
+                p + new Vector3(8.16f, 2.8f, -3.2f), new Vector3(0.14f, 1.0f, 4.4f), warning, worldRoot);
+            AddWorldLabel("Relay station sign lettering", "РАДИОУЗЕЛ",
+                p + new Vector3(8.24f, 2.8f, -3.2f), 0.09f, new Color(0.14f, 0.17f, 0.17f), new Vector3(0f, -90f, 0f));
 
             GameObject relayLampObject = new GameObject("Relay station restored power light");
             relayLampObject.transform.SetParent(worldRoot, true);
@@ -1587,6 +1744,10 @@ namespace LastDays
 
             CreatePrimitive(PrimitiveType.Cube, "Checkpoint command shelter",
                 p + new Vector3(8.7f, 1.6f, 5.5f), new Vector3(8f, 3.2f, 7f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Checkpoint north sector sign board",
+                p + new Vector3(0f, 4.5f, 11.22f), new Vector3(6.5f, 1.0f, 0.16f), metal, worldRoot);
+            AddWorldLabel("Checkpoint sign lettering", "СЕВЕРНЫЙ КПП • ЭВАКУАЦИЯ",
+                p + new Vector3(0f, 4.5f, 11.32f), 0.085f, new Color(0.82f, 0.78f, 0.64f), new Vector3(0f, 180f, 0f));
             CreatePrimitive(PrimitiveType.Cube, "Checkpoint shelter window",
                 p + new Vector3(4.65f, 2.1f, 5.5f), new Vector3(0.08f, 1.1f, 2.2f), glass, worldRoot);
             GameObject gateArm = CreatePrimitive(PrimitiveType.Cube, "Checkpoint gate arm",
