@@ -972,11 +972,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         wantedLevel = 0
         medkitInventory = 0
         sprinting = false
+        covering = false
         magazineAmmo = 12
         reserveAmmo = 60
         lastWeaponFireNanos = 0L
         lastShotNanos = 0L
         lastPlayerMoveNanos = 0L
+        lastPlayerDirectionX = 0f
+        lastPlayerDirectionZ = 0f
         lastAiUpdateNanos = 0L
         lastPoliceImpactNanos = 0L
         lastEnemyContactNanos = 0L
