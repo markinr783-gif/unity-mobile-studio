@@ -31,6 +31,9 @@ namespace LastDays
         private Vector3 lastHeardNoisePosition;
         private float lastNoiseHeardAt = -1000f;
         private float nextVisionCheckAt;
+        private float nextProgressCheckAt;
+        private float stuckUntil;
+        private Vector3 lastProgressPosition;
         private bool canSeePlayer;
         private int spawnId = -1;
 
@@ -60,6 +63,8 @@ namespace LastDays
             }
 
             spawnPosition = transform.position;
+            lastProgressPosition = transform.position;
+            nextProgressCheckAt = Time.time + 0.8f;
             ChooseWanderTarget();
             CacheInfectedRig();
             Transform ring = transform.Find("Isometric Threat Ring");
@@ -126,6 +131,11 @@ namespace LastDays
             else if (chasing && distance > 1.3f)
             {
                 Vector3 direction = AvoidObstacles(ApplyCrowdSeparation(flat.normalized));
+                if (Time.time < stuckUntil)
+                {
+                    float turn = (GetInstanceID() & 1) == 0 ? 75f : -75f;
+                    direction = AvoidObstacles(Quaternion.Euler(0f, turn, 0f) * flat.normalized);
+                }
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation, Quaternion.LookRotation(direction), 5f * Time.deltaTime);
                 controller.SimpleMove(direction * moveSpeed);
@@ -137,6 +147,18 @@ namespace LastDays
             else
             {
                 controller.SimpleMove(Vector3.zero);
+            }
+
+            // Detect stalled movement and briefly force a lateral escape on the
+            // next pursuit update instead of letting the infected push forever.
+            if (Time.time >= nextProgressCheckAt)
+            {
+                Vector3 progress = transform.position - lastProgressPosition;
+                progress.y = 0f;
+                if (progress.sqrMagnitude < 0.025f && chasing && distance > 1.8f)
+                    stuckUntil = Time.time + 0.65f;
+                lastProgressPosition = transform.position;
+                nextProgressCheckAt = Time.time + 0.8f;
             }
 
             // Sound investigation may lead an infected around obstacles, but
