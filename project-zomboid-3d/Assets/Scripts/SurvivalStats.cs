@@ -101,7 +101,7 @@ namespace LastDays
 
         public void TakeDamage(float amount)
         {
-            if (Health <= 0f) return;
+            if (Health <= 0f || amount <= 0f || float.IsNaN(amount) || float.IsInfinity(amount)) return;
             Health = Mathf.Max(0f, Health - amount);
         }
 
