@@ -16,8 +16,9 @@ namespace LastDays.Editor
     {
         public static void PerformBuild()
         {
-            const string outputDirectory = "Build/Android";
-            const string outputPath = outputDirectory + "/LastDays-Android.apk";
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string outputDirectory = Path.Combine(projectRoot, "Build", "Android");
+            string outputPath = Path.Combine(outputDirectory, "LastDays-Android.apk");
 
             string[] scenes = EditorBuildSettings.scenes
                 .Where(scene => scene.enabled)
@@ -29,15 +30,18 @@ namespace LastDays.Editor
 
             foreach (string scene in scenes)
             {
-                if (!File.Exists(scene))
-                    throw new BuildFailedException("Configured build scene does not exist: " + scene);
+                string absoluteScenePath = Path.Combine(projectRoot, scene);
+                if (!File.Exists(absoluteScenePath))
+                    throw new BuildFailedException("Configured build scene does not exist: " + absoluteScenePath);
             }
 
             Directory.CreateDirectory(outputDirectory);
 
-            EditorUserBuildSettings.SwitchActiveBuildTarget(
+            bool switchedToAndroid = EditorUserBuildSettings.SwitchActiveBuildTarget(
                 BuildTargetGroup.Android,
                 BuildTarget.Android);
+            if (!switchedToAndroid || EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                throw new BuildFailedException("Unity could not switch the active build target to Android.");
 
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.androidBuildType = AndroidBuildType.Release;
