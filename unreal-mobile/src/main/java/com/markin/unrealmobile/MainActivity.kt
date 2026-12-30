@@ -132,16 +132,31 @@ class MainActivity : Activity() {
         }
         val toolScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            horizontalFadingEdgeLength = 22
+            contentDescription = "Панель действий. Проведите влево или вправо, чтобы увидеть остальные команды"
             addView(tools)
         }
         fun refresh(message: String? = null) {
             title.text = "BAD THEF AUTO\n" + (message ?: renderer.statusText())
         }
         fun tool(label: String, action: () -> Unit) {
-            tools.addView(Button(this).apply {
+            val button = Button(this).apply {
                 text = label
                 isAllCaps = false
+                textSize = 11f
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 38
+                setPadding(7, 0, 7, 0)
                 setOnClickListener { action() }
+            }
+            tools.addView(button, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = 2
+                marginEnd = 2
             })
         }
         val developerTools = LinearLayout(this).apply {
@@ -159,19 +174,6 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 setOnClickListener { action() }
             })
-        }
-        tool("DEV") {
-            developerScroll.visibility = if (developerScroll.visibility == android.view.View.VISIBLE)
-                android.view.View.GONE else android.view.View.VISIBLE
-        }
-        tool("Heroes") {
-            val choices = renderer.heroChoices()
-            val names = choices.map { it.first }.toTypedArray()
-            AlertDialog.Builder(this)
-                .setTitle("ВЫБРАТЬ ГЕРОЯ")
-                .setItems(names) { _, which -> refresh(renderer.selectHero(choices[which].second)) }
-                .setNegativeButton("Закрыть", null)
-                .show()
         }
         tool("Talk") { refresh(renderer.interactNearby()) }
         tool("Phone") {
@@ -213,11 +215,24 @@ class MainActivity : Activity() {
         tool("Run") { refresh(renderer.toggleSprint()) }
         tool("Cover") { refresh(renderer.toggleCover()) }
         tool("Heal") { refresh(renderer.useMedkit()) }
-        tool("Buy Medkit") { refresh(renderer.buyMedkit()) }
-        tool("Garage") { refresh(renderer.garageAction()) }
-        devTool("Day / Night") { refresh(renderer.toggleLighting()) }
         tool("Fire") { refresh(renderer.fireWeapon()) }
         tool("Reload") { refresh(renderer.reloadWeapon()) }
+        tool("Buy") { refresh(renderer.buyMedkit()) }
+        tool("Garage") { refresh(renderer.garageAction()) }
+        tool("Heroes") {
+            val choices = renderer.heroChoices()
+            val names = choices.map { it.first }.toTypedArray()
+            AlertDialog.Builder(this)
+                .setTitle("ВЫБРАТЬ ГЕРОЯ")
+                .setItems(names) { _, which -> refresh(renderer.selectHero(choices[which].second)) }
+                .setNegativeButton("Закрыть", null)
+                .show()
+        }
+        tool("DEV") {
+            developerScroll.visibility = if (developerScroll.visibility == android.view.View.VISIBLE)
+                android.view.View.GONE else android.view.View.VISIBLE
+        }
+        devTool("Day / Night") { refresh(renderer.toggleLighting()) }
         devTool("Import OBJ") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
