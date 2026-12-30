@@ -39,6 +39,29 @@ namespace LastDays
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            SanitizeMovementSettings();
+        }
+
+        // Inspector attributes constrain editor input only. Prefab overrides,
+        // scripted changes or damaged serialized data can still supply invalid
+        // values, so normalize movement and camera tuning before the first frame.
+        private void SanitizeMovementSettings()
+        {
+            walkSpeed = SafeClamp(walkSpeed, 0.1f, 8f, 3.4f);
+            runSpeed = SafeClamp(runSpeed, walkSpeed, 12f, Mathf.Max(5.2f, walkSpeed));
+            sneakSpeed = SafeClamp(sneakSpeed, 0.1f, walkSpeed, 1.65f);
+            turnSpeed = SafeClamp(turnSpeed, 0.1f, 40f, 14f);
+            isometricPitch = SafeClamp(isometricPitch, 25f, 65f, 52f);
+            isometricYaw = SafeClamp(isometricYaw, 0f, 360f, 45f);
+            isometricDistance = SafeClamp(isometricDistance, 6f, 20f, 17f);
+            isometricZoom = SafeClamp(isometricZoom, 7f, 16f, 11.5f);
+            cameraFollowSmoothTime = SafeClamp(cameraFollowSmoothTime, 0.02f, 0.3f, 0.09f);
+        }
+
+        private static float SafeClamp(float value, float min, float max, float fallback)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value)) return fallback;
+            return Mathf.Clamp(value, min, max);
         }
 
         private void OnApplicationPause(bool paused)
