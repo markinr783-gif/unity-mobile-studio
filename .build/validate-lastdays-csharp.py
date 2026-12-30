@@ -619,6 +619,47 @@ if failed_school_camp_checks:
     sys.exit(1)
 print(f"School camp visual validation passed: {len(school_camp_checks)} checks.")
 
+# Guard the graphics settings panel against overlapping controls and corrupt PlayerPrefs.
+mobile_hud_path = SOURCE_ROOT / "MobileHUD.cs"
+mobile_hud = mobile_hud_path.read_text(encoding="utf-8")
+settings_and_camp_checks = {
+    "camera sensitivity is sanitized on load":
+        "!float.IsNaN(savedLookSensitivity) && !float.IsInfinity(savedLookSensitivity)" in mobile_hud
+        and "Mathf.Clamp(savedLookSensitivity, 0.04f, 0.30f)" in mobile_hud,
+    "audio volume is sanitized on load":
+        "!float.IsNaN(savedVolume) && !float.IsInfinity(savedVolume)" in mobile_hud
+        and "Mathf.Clamp01(savedVolume)" in mobile_hud,
+    "saved frame rate is restricted to supported presets":
+        "graphicsFps != 30 && graphicsFps != 45 && graphicsFps != 60" in mobile_hud
+        and "graphicsFps = 45;" in mobile_hud,
+    "render scale index is bounded before indexing":
+        "renderScaleIndex = Mathf.Clamp(PlayerPrefs.GetInt(\"LastDays.RenderScale\", 0), 0, 2);" in mobile_hud
+        and "renderScaleIndex = Mathf.Clamp(renderScaleIndex, 0, RenderScales.Length - 1);" in mobile_hud,
+    "sensitivity and volume controls have separate vertical positions":
+        "panel.y + height * 0.675f" in mobile_hud
+        and "panel.y + height * 0.725f" in mobile_hud
+        and "panel.y + height * 0.775f" in mobile_hud
+        and "panel.y + height * 0.825f" in mobile_hud,
+    "camp survivors use detailed character rigs rather than placeholder capsules":
+        "BuildCampSurvivorVisual(survivor.transform" in school_camp
+        and "private void BuildCampSurvivorVisual(" in bootstrap,
+    "camp survivor models include face, outfit and backpack details":
+        all(part in bootstrap for part in ("Camp survivor head", "Camp survivor eye",
+            "Camp survivor jacket trim", "Camp survivor backpack", "Camp survivor boot")),
+    "campfire contains logs, stones and layered flame geometry":
+        all(part in school_camp for part in ("Campfire timber log A", "Campfire timber log B",
+            "Campfire stone ", "Campfire outer flame", "Campfire middle flame", "Campfire bright core")),
+    "campfire point light does not cast real-time shadows":
+        "Campfire warm light" in school_camp and "firePointLight.shadows = LightShadows.None;" in school_camp,
+}
+failed_settings_and_camp_checks = [name for name, passed in settings_and_camp_checks.items() if not passed]
+if failed_settings_and_camp_checks:
+    print("\nSETTINGS / CAMP REGRESSION CHECK FAILED:")
+    for name in failed_settings_and_camp_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Settings and camp validation passed: {len(settings_and_camp_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
