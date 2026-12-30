@@ -63,12 +63,14 @@ jobs:
           test -s artifacts/Unreal-Mobile-debug.apk
           test -s artifacts/Bad-Thef-Auto-release-unsigned.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/Unreal-Mobile-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Unreal-Mobile-debug.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='23' versionName='0.15.2'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Unreal-Mobile-debug.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='24' versionName='0.15.3'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Bad-Thef-Auto-release-unsigned.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='24' versionName='0.15.3'"
+          (cd artifacts && sha256sum *.apk > SHA256SUMS && ls -lh *.apk > APK-SIZES.txt)
       - name: Upload installable APKs
         uses: actions/upload-artifact@v4
         with:
           name: Blender-Unreal-Android-APKs
-          path: artifacts/*.apk
+          path: artifacts/*
           if-no-files-found: error
           retention-days: 30
       - name: Publish Bad Thef Auto APK to repository
