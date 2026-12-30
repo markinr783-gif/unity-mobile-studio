@@ -660,6 +660,39 @@ if failed_settings_and_camp_checks:
     sys.exit(1)
 print(f"Settings and camp validation passed: {len(settings_and_camp_checks)} checks.")
 
+# Guard the public stat-restoration boundary against NaN/Infinity and out-of-range values.
+survival_stats_path = SOURCE_ROOT / "SurvivalStats.cs"
+survival_stats = survival_stats_path.read_text(encoding="utf-8")
+restore_safety_checks = {
+    "restored stats reject NaN and infinity": 
+        "float.IsNaN(value) || float.IsInfinity(value)" in survival_stats,
+    "finite restored stats are clamped to the supported range":
+        "return Mathf.Clamp(value, 0f, 100f);" in survival_stats,
+    "health, hunger, thirst and stamina use safe fallback values":
+        all(part in survival_stats for part in (
+            "Health = ClampFinite(health, 100f);",
+            "Hunger = ClampFinite(hunger, 100f);",
+            "Thirst = ClampFinite(thirst, 100f);",
+            "Stamina = ClampFinite(stamina, 100f);",
+        )),
+    "restored inventory remains bounded":
+        all(part in survival_stats for part in (
+            "FoodItems = Mathf.Clamp(food, 0, 99);",
+            "WaterBottles = Mathf.Clamp(water, 0, 99);",
+            "Medkits = Mathf.Clamp(medkits, 0, 99);",
+            "AmmoBoxes = Mathf.Clamp(ammo, 0, 99);",
+        )),
+    "stamina recovery delay resets after restoration":
+        "staminaRecoveryAt = Time.time;" in survival_stats,
+}
+failed_restore_safety_checks = [name for name, passed in restore_safety_checks.items() if not passed]
+if failed_restore_safety_checks:
+    print("\\nSURVIVAL STAT RESTORE REGRESSION CHECK FAILED:")
+    for name in failed_restore_safety_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Survival stat restore validation passed: {len(restore_safety_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
