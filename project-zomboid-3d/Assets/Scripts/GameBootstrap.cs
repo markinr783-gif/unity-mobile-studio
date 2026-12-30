@@ -849,7 +849,6 @@ namespace LastDays
         {
             if (!sessionStarted || Player == null || PlayerStats == null || PlayerStats.Health <= 0f) return;
             Vector3 p = Player.transform.position;
-            PlayerPrefs.SetInt("LastDays.SaveVersion", 2);
             PlayerPrefs.SetFloat("LastDays.SaveX", p.x);
             PlayerPrefs.SetFloat("LastDays.SaveY", p.y);
             PlayerPrefs.SetFloat("LastDays.SaveZ", p.z);
@@ -906,6 +905,8 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveCampaignCompleted", campaignCompleted ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
+            // Write the version marker last so an interrupted save is not mistaken for a complete one.
+            PlayerPrefs.SetInt("LastDays.SaveVersion", 2);
             PlayerPrefs.Save();
         }
 
