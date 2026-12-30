@@ -1436,7 +1436,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 if (currentMesh.isEmpty()) return
                 require(currentMesh.size % 3 == 0 && currentMesh.size <= MAX_ACTOR_MESH_FLOATS)
                 totalFloats += currentMesh.size
-                require(totalFloats <= 240_000 && models.size < 48)
+                require(totalFloats <= 300_000 && models.size < 64)
                 models.add(CityExpansionModel(currentKind, currentX, currentZ, currentMesh.toFloatArray(), currentVersion))
                 currentMesh = ArrayList()
             }
@@ -1455,7 +1455,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         require(currentX.isFinite() && currentZ.isFinite() &&
                             kotlin.math.abs(currentX) <= 40f && kotlin.math.abs(currentZ) <= 40f)
                         require(currentKind in setOf(17, 18, 26))
-                        require(currentVersion in 1..2)
+                        require(currentVersion in 1..3)
                     }
                     line.startsWith("v ") -> {
                         require(vertices.size < 12_000)
