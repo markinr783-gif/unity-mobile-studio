@@ -936,7 +936,7 @@ namespace LastDays
             CreateSearchableContainer("Рюкзак Саши", new Vector3(0f, 0.55f, 68f), PickupType.Ammo, new Color(0.18f, 0.28f, 0.22f), "sasha_backpack");
             // Chapter three supplies and Lena's note inside the walk-in pharmacy.
             CreateSearchableContainer("Шкаф с медикаментами", new Vector3(-45f, 0.55f, 47.5f), PickupType.Medkit, new Color(0.56f, 0.68f, 0.57f), "pharmacy_supply");
-            CreateSearchableContainer("Записка Лены", new Vector3(-40f, 0.55f, 52f), PickupType.Ammo, new Color(0.36f, 0.34f, 0.25f), "lena_note");
+            CreateSearchableContainer("Записка Лены", new Vector3(-42f, 0.55f, 53f), PickupType.Ammo, new Color(0.36f, 0.34f, 0.25f), "lena_note");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1198,11 +1198,11 @@ namespace LastDays
 
         public bool CanSearchCampObjective(string missionKey)
         {
-            if (!schoolCampReached || campReturned || string.IsNullOrEmpty(missionKey)) return false;
-            if (missionKey == "camp_gate_part") return campGatePartsFound < 2;
-            if (missionKey == "sasha_backpack") return campGatePartsFound >= 2 && !sashaClueFound;
-            if (missionKey == "pharmacy_supply") return campReturned && !pharmacySupplyFound && !pharmacyReturned;
-            if (missionKey == "lena_note") return campReturned && pharmacySupplyFound && !lenaNoteFound && !pharmacyReturned;
+            if (!schoolCampReached || pharmacyReturned || string.IsNullOrEmpty(missionKey)) return false;
+            if (missionKey == "camp_gate_part") return !campReturned && campGatePartsFound < 2;
+            if (missionKey == "sasha_backpack") return !campReturned && campGatePartsFound >= 2 && !sashaClueFound;
+            if (missionKey == "pharmacy_supply") return campReturned && !pharmacySupplyFound;
+            if (missionKey == "lena_note") return campReturned && pharmacySupplyFound && !lenaNoteFound;
             return false;
         }
 
@@ -1249,7 +1249,7 @@ namespace LastDays
 
             if (!lenaNoteFound)
             {
-                target = new Vector3(-40f, 0.55f, 52f);
+                target = new Vector3(-42f, 0.55f, 53f);
                 label = "ЗАПИСКА ЛЕНЫ";
                 return true;
             }
