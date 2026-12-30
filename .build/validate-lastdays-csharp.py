@@ -254,6 +254,44 @@ if failed_world_checks:
     sys.exit(1)
 print(f"World persistence validation passed: {len(world_persistence_checks)} checks.")
 
+# Guard survivor inventory and statistics restoration against corrupt values.
+stats_path = SOURCE_ROOT / "SurvivalStats.cs"
+stats = stats_path.read_text(encoding="utf-8")
+survivor_save_checks = {
+    "survivor inventory is included in save data":
+        all(f'PlayerPrefs.SetInt("LastDays.Save{key}"' in bootstrap
+            for key in ("Food", "Water", "Medkits", "Ammo")),
+    "survivor inventory is restored from save data":
+        all(f'PlayerPrefs.GetInt("LastDays.Save{key}", 0)' in bootstrap
+            for key in ("Food", "Water", "Medkits", "Ammo")),
+    "restored inventory quantities are bounded":
+        all(f'{name} = Mathf.Clamp({name.lower()}, 0, 99);' in stats
+            for name in ("FoodItems", "WaterBottles", "Medkits", "AmmoBoxes")),
+    "restored survival meters are bounded":
+        all(f'{name} = Mathf.Clamp({name.lower()}, 0f, 100f);' in stats
+            for name in ("Health", "Hunger", "Thirst", "Stamina")),
+    "consuming food saves the updated inventory and hunger":
+        "FoodItems--;" in stats and "GameBootstrap.Instance?.SaveGame();" in stats
+        and "Hunger = Mathf.Min(100f, Hunger + 42f);" in stats,
+    "consuming water saves the updated inventory and thirst":
+        "WaterBottles--;" in stats and "Thirst = Mathf.Min(100f, Thirst + 48f);" in stats,
+    "using a medkit saves the updated inventory and health":
+        "Medkits--;" in stats and "Health = Mathf.Min(100f, Health + 48f);" in stats,
+    "restored kill statistic is bounded":
+        'kills = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveKills", 0), 0, 999999);' in bootstrap,
+    "new game resets all survivor inventory":
+        all(f'{name} = 0;' in stats[stats.index("public void ResetForNewGame()"):stats.index("public void Restore(")]
+            for name in ("FoodItems", "WaterBottles", "Medkits", "AmmoBoxes")),
+}
+failed_survivor_checks = [name for name, passed in survivor_save_checks.items() if not passed]
+if failed_survivor_checks:
+    print("\\nSURVIVOR SAVE REGRESSION CHECK FAILED:")
+    for name in failed_survivor_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Survivor save validation passed: {len(survivor_save_checks)} checks.")
+
+
 
 
 
