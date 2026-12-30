@@ -283,6 +283,26 @@ if failed_obstacle_checks:
     sys.exit(1)
 print(f"Infected steering validation passed: {len(obstacle_steering_checks)} checks.")
 
+# Damage must provoke an infected to investigate the survivor's last known position.
+provocation_checks = {
+    "infected pursuit includes the provoked state":
+        "Time.time < provokedUntil" in zombie,
+    "melee damage records the survivor position":
+        "lastHeardNoisePosition = GameBootstrap.Instance.Player.transform.position;" in zombie,
+    "melee damage starts a provocation window":
+        "provokedUntil = Time.time + 8f;" in zombie,
+    "damage provocation refreshes the last-known-position timestamp":
+        "lastNoiseHeardAt = Time.time;" in zombie,
+}
+failed_provocation_checks = [name for name, passed in provocation_checks.items() if not passed]
+if failed_provocation_checks:
+    print("\\nINFECTED PROVOCATION VALIDATION FAILED:")
+    for name in failed_provocation_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Infected provocation validation passed: {len(provocation_checks)} checks.")
+
+
 # Sound stimuli must reject corrupt values and remain bounded for mobile AI.
 noise_checks = {
     "sound stimuli reject non-finite position and radius values":
