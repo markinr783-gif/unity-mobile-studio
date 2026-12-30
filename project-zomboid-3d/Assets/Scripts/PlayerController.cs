@@ -23,6 +23,7 @@ namespace LastDays
         private float verticalVelocity;
         private float attackCooldown;
         private float attackAnimationTimer;
+        private float nextSprintNoiseAt;
         private int movementFingerId = int.MinValue;
         private Vector2 movementFingerOrigin;
         private Transform leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot;
@@ -117,6 +118,11 @@ namespace LastDays
             bool canSprint = stats != null && stats.CanSprint;
             bool wantsSprint = MobileHUD.SprintHeld && canSprint && input.sqrMagnitude > 0.05f;
             IsSprinting = wantsSprint;
+            if (wantsSprint && Time.time >= nextSprintNoiseAt)
+            {
+                nextSprintNoiseAt = Time.time + 0.9f;
+                GameBootstrap.Instance.EmitNoise(transform.position, 15f, 2.8f);
+            }
             float speed = wantsSprint ? runSpeed : walkSpeed;
 
             if (direction.sqrMagnitude > 0.01f)
@@ -319,6 +325,7 @@ namespace LastDays
             if (attackCooldown > 0f || GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
             attackCooldown = 0.55f;
             attackAnimationTimer = 0.28f;
+            GameBootstrap.Instance.EmitNoise(transform.position, 12f, 2.4f);
 
             // Isometric controls need a broader melee arc because the survivor
             // faces the last movement direction, not necessarily the target.
