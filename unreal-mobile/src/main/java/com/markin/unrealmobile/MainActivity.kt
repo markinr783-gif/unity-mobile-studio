@@ -771,6 +771,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private val impactFlashColor = floatArrayOf(1f, 0.72f, 0.18f, 1f)
     private val humanoidShoeColor = floatArrayOf(0.075f, 0.065f, 0.055f, 1f)
     private val humanoidBeltColor = floatArrayOf(0.105f, 0.095f, 0.085f, 1f)
+    private val actorMarkerBlueColor = floatArrayOf(0.16f, 0.48f, 0.82f, 1f)
+    private val collectibleGoldColor = floatArrayOf(1f, 0.78f, 0.12f, 1f)
+    private val prologueGuardAccessoryColor = floatArrayOf(0.035f, 0.065f, 0.14f, 1f)
+    private val humanoidBeltBuckleColor = floatArrayOf(0.62f, 0.49f, 0.22f, 1f)
+    private val playerWeaponColor = floatArrayOf(0.055f, 0.065f, 0.075f, 1f)
     @Volatile var playing = false
         private set
     @Volatile private var showGrid = true
@@ -3619,22 +3624,22 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 1 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, -0.30f, actor.z)
                     Matrix.scaleM(itemMatrix, 0, 0.72f, 0.72f, 0.72f)
-                    draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.16f, 0.48f, 0.82f, 1f), combine(itemMatrix))
+                    draw(cube, GLES20.GL_TRIANGLES, 36, actorMarkerBlueColor, combine(itemMatrix))
                 }
                 2 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, -0.40f, actor.z)
                     Matrix.rotateM(itemMatrix, 0, (System.nanoTime() / 12_000_000L % 360).toFloat(), 0f, 1f, 0f)
                     Matrix.scaleM(itemMatrix, 0, 0.25f, 0.25f, 0.25f)
-                    draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(1f, 0.78f, 0.12f, 1f), combine(itemMatrix))
+                    draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, collectibleGoldColor, combine(itemMatrix))
                 }
                 3 -> {
                     val phase = (frameNowNanos / 210_000_000.0 + actor.x * 2.0).toFloat()
                     if (!prologueComplete && prologueStage == 8) {
                         drawHumanoid(actor.x, actor.z, 11, phase, false)
                         drawCharacterPart(actor.x, actor.z, 0f, 0.49f, 0f,
-                            0.25f, 0.065f, 0.24f, floatArrayOf(0.035f, 0.065f, 0.14f, 1f))
+                            0.25f, 0.065f, 0.24f, prologueGuardAccessoryColor)
                         drawCharacterPart(actor.x, actor.z, 0f, 0.45f, 0.16f,
-                            0.28f, 0.025f, 0.12f, floatArrayOf(0.035f, 0.065f, 0.14f, 1f))
+                            0.28f, 0.025f, 0.12f, prologueGuardAccessoryColor)
                     } else {
                         drawHumanoid(actor.x, actor.z, actor.style.coerceIn(0, 5), phase, false)
                     }
@@ -3867,9 +3872,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         // Waist details give the torso a clearer silhouette.
         drawCharacterPart(x, z, 0f, -0.385f + stanceDrop, 0.012f, 0.30f, 0.055f, 0.245f, beltColor)
         drawCharacterPart(x, z, 0f, -0.385f + stanceDrop, 0.145f, 0.065f, 0.045f, 0.025f,
-            floatArrayOf(0.62f, 0.49f, 0.22f, 1f))
+            humanoidBeltBuckleColor)
         // Upper arms, elbows, forearms and hands are separate articulated-looking pieces.
-        for (side in listOf(-1f, 1f)) {
+        for (sideIndex in 0 until 2) {
+            val side = if (sideIndex == 0) -1f else 1f
             val armSwing = if (side < 0f) walk * 0.72f else -walk * 0.72f
             drawCharacterPart(x, z, side * 0.245f, -0.105f + stanceDrop, 0.005f,
                 0.115f, 0.245f, 0.135f, shirt, armSwing)
@@ -3881,7 +3887,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 0.075f, 0.085f, 0.075f, skin, round = true)
         }
         // Legs have visible knees and shoes, rather than two plain blocks.
-        for (side in listOf(-1f, 1f)) {
+        for (sideIndex in 0 until 2) {
+            val side = if (sideIndex == 0) -1f else 1f
             val legSwing = if (side < 0f) -walk * 0.85f else walk * 0.85f
             drawCharacterPart(x, z, side * 0.12f, -0.48f + stanceDrop, 0f,
                 0.14f, 0.25f, 0.15f, pants, legSwing)
@@ -3896,7 +3903,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (player && !driving) {
             val shotAge = (System.nanoTime() - lastShotNanos).coerceAtLeast(0L)
             val recoil = if (shotAge < 105_000_000L) -16f * (1f - shotAge / 105_000_000f) else 0f
-            val weaponColor = floatArrayOf(0.055f, 0.065f, 0.075f, 1f)
+            val weaponColor = playerWeaponColor
             drawCharacterPart(x, z, 0.34f, -0.19f + stanceDrop, 0.18f,
                 0.075f, 0.055f, 0.12f, weaponColor, recoil)
             drawCharacterPart(x, z, 0.35f, -0.16f + stanceDrop, 0.29f,
