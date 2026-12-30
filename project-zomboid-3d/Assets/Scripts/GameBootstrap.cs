@@ -1252,7 +1252,7 @@ namespace LastDays
             CreatePrimitive(PrimitiveType.Cube, "Industrial depot hazard stripe",
                 p + new Vector3(-8.88f, 0.35f, 0f), new Vector3(0.06f, 0.14f, 9f), hazard, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Industrial generator housing",
-                p + new Vector3(-5.4f, 0.72f, -4.8f), new Vector3(1.7f, 1.4f, 1.5f), metal, worldRoot);
+                p + new Vector3(6.1f, 0.72f, 4.5f), new Vector3(1.7f, 1.4f, 1.5f), metal, worldRoot);
             for (int i = 0; i < 3; i++)
                 CreatePrimitive(PrimitiveType.Cylinder, "Industrial fuel drum " + i,
                     p + new Vector3(-3.2f + i * 2.7f, 0.62f, -2.2f),
