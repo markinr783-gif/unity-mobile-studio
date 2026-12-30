@@ -307,7 +307,7 @@ namespace LastDays
 
         public void TakeDamage(float amount)
         {
-            if (health <= 0f) return;
+            if (health <= 0f || amount <= 0f || float.IsNaN(amount) || float.IsInfinity(amount)) return;
             health -= amount;
             alertUntil = Time.time + 8f;
             hurtUntil = Time.time + 0.14f;
