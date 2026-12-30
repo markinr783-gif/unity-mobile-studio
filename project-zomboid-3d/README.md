@@ -70,3 +70,11 @@ Chapter 10 has a playable finale, but fully authored cutscenes, branching dialog
 ## Story continuation
 
 The first campaign outline is in [`STORY_RU.md`](STORY_RU.md). A complete ten-chapter sequel, **«Последние дни II — Северный рубеж»**, with branching outcomes and carry-over choices, is documented in [`STORY_SEQUEL_RU.md`](STORY_SEQUEL_RU.md). These are narrative design documents; the sequel missions are not yet implemented in gameplay.
+
+## Android APK release build
+
+The Android release entry point is `Assets/Editor/AndroidBuild.cs`. It builds the enabled scenes as a standalone ARM64 APK using IL2CPP and writes:
+
+`Build/Android/LastDays-Android.apk`
+
+To run the GitHub Actions workflow, add a valid Unity license file as the repository Actions secret `UNITY_LICENSE`, then open **Actions → Last Days - Android APK → Run workflow**. The workflow caches Unity's Library folder and uploads the APK as a 30-day artifact. It does not claim that a device test has passed; install and test the artifact on a physical Android device before release.
