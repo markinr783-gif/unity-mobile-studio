@@ -170,25 +170,25 @@ print(f"Mission progression validation passed: {len(mission_requirements)} check
 # A transient invalid transform or stat value must not destroy the last valid save.
 save_write_checks = {
     "save writes reject non-finite player coordinates": all(
-        part in next for part in (
+        part in bootstrap for part in (
             "!IsFiniteSaveValue(p.x)", "!IsFiniteSaveValue(p.y)", "!IsFiniteSaveValue(p.z)",
             "!IsFiniteSaveValue(yaw)",
         )
     ),
     "save writes reject player coordinates outside the generated world": all(
-        part in next for part in ("Mathf.Abs(p.x) > 180f", "p.y < -2f || p.y > 20f", "Mathf.Abs(p.z) > 180f")
+        part in bootstrap for part in ("Mathf.Abs(p.x) > 180f", "p.y < -2f || p.y > 20f", "Mathf.Abs(p.z) > 180f")
     ),
     "save writes reject invalid survival stats before touching PlayerPrefs": all(
-        part in next for part in (
+        part in bootstrap for part in (
             "!IsFiniteSaveValue(PlayerStats.Health)", "!IsFiniteSaveValue(PlayerStats.Hunger)",
             "!IsFiniteSaveValue(PlayerStats.Thirst)", "!IsFiniteSaveValue(PlayerStats.Stamina)",
         )
     ),
     "invalid runtime save returns before changing the saved checkpoint": (
-        'Skipped an invalid runtime save; the previous checkpoint was preserved.' in next
-        and next.index("Skipped an invalid runtime save") < next.index('PlayerPrefs.SetFloat("LastDays.SaveX", p.x);')
+        'Skipped an invalid runtime save; the previous checkpoint was preserved.' in bootstrap
+        and bootstrap.index("Skipped an invalid runtime save") < bootstrap.index('PlayerPrefs.SetFloat("LastDays.SaveX", p.x);')
     ),
-    "validated yaw is the value persisted to the save": 'PlayerPrefs.SetFloat("LastDays.SaveYaw", yaw);' in next,
+    "validated yaw is the value persisted to the save": 'PlayerPrefs.SetFloat("LastDays.SaveYaw", yaw);' in bootstrap,
 }
 failed_save_write_checks = [name for name, passed in save_write_checks.items() if not passed]
 if failed_save_write_checks:
