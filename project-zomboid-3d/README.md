@@ -20,7 +20,7 @@ Open the `project-zomboid-3d` folder in Unity Hub. The prototype creates its tes
 
 ### Build in Unity Build Automation (cloud)
 
-The recommended phone-friendly build path is **Unity Build Automation**. It runs the Unity Editor on Unity's cloud machines, so you do not need Unity Hub or a local `.ulf` license file on your Android phone.
+There are two cloud build paths. **Unity Build Automation** is the phone-friendly option: it runs the Unity Editor on Unity's cloud machines, so you do not need Unity Hub or a local `.ulf` license file on your Android phone. Alternatively, the repository includes a manual GitHub Actions workflow for users who have a Unity license secret configured.
 
 One-time setup in [Unity Dashboard](https://dashboard.unity.com/):
 
@@ -40,7 +40,7 @@ The scene `Assets/Scenes/Bootstrap.unity` is already listed in `ProjectSettings/
 
 After the first successful cloud build, the APK will be available from the build result in Unity Dashboard. You can enable **Auto-build** later to build after future Git commits. Check **Manage organization → Usage allowance** before repeated builds; Unity DevOps has a shared free allowance, and additional build minutes or artifact storage may be billed.
 
-This cloud path replaces the old GitHub Actions/GameCI workflow because that workflow required a Unity Personal `.ulf` license secret, which is not practical to create from a phone.
+This Unity Dashboard route is independent of GitHub Actions. If you prefer GitHub Actions, configure the `UNITY_LICENSE` repository secret and run **Actions → Last Days - Android APK → Run workflow**. The workflow builds a Release ARM64/IL2CPP APK, removes any stale APK before building, checks the APK archive and required ARM64 libraries, then uploads the artifact for 30 days.
 
 ## Prototype controls
 - Main menu: press **НАЧАТЬ ИГРУ** to begin.
