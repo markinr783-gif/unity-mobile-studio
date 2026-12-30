@@ -1950,8 +1950,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing || driving) return "COVER IS UNAVAILABLE"
         if (covering) { covering = false; return "LEFT COVER" }
         val nearbyCover = actors.any { actor ->
-            (actor.kind == 1 || actor.kind == 17 || actor.kind == 19 || actor.kind == 22) &&
-                distance(playerX, playerZ, actor.x, actor.z) in 0.55f..2.35f
+            val supportedCover = actor.kind in setOf(1, 6, 7, 8, 12, 17, 19, 22)
+            if (!supportedCover) {
+                false
+            } else {
+                // Bank meshes may be stored as world-offset boxes around actor origin;
+                // measure to the nearest point on the actual box, not its origin.
+                val distanceToCover = if (actor.kind in setOf(6, 7, 8, 12)) {
+                    val bounds = actor.collisionBounds
+                    if (bounds != null) {
+                        val nearestX = playerX.coerceIn(actor.x + bounds[0], actor.x + bounds[1])
+                        val nearestZ = playerZ.coerceIn(actor.z + bounds[2], actor.z + bounds[3])
+                        distance(playerX, playerZ, nearestX, nearestZ)
+                    } else distance(playerX, playerZ, actor.x, actor.z)
+                } else {
+                    distance(playerX, playerZ, actor.x, actor.z)
+                }
+                distanceToCover in 0.55f..2.35f
+            }
         }
         if (!nearbyCover) return "MOVE CLOSE TO A WALL OR CAR"
         covering = true
