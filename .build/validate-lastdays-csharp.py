@@ -106,6 +106,14 @@ mission_requirements = {
         and "relayPowerRestored = false;" in bootstrap and "relayMissionCompleted = false;" in bootstrap,
     "persistent infected IDs include the relay station": "for (int i = 0; i < 43; i++)" in bootstrap
         and "CreateInfected(new Vector3(49f, 1f, -13f), 42);" in bootstrap,
+    "relay station infected avoid all searchable objective positions": all(
+        spawn not in bootstrap
+        for spawn in (
+            "CreateInfected(new Vector3(44f, 1f, -15f),",
+            "CreateInfected(new Vector3(54f, 1f, -11f),",
+            "CreateInfected(new Vector3(52f, 1f, -6f),",
+        )
+    ),
 }
 failed_requirements = [name for name, passed in mission_requirements.items() if not passed]
 if failed_requirements:
