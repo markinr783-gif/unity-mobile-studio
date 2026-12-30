@@ -1316,7 +1316,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val blocked = actors.any { obstacle ->
                 obstacle !== target && obstacle !== drivingVehicle &&
                     when (obstacle.kind) {
-                        1, 17, 19, 22, 24 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
+                        1, 17, 19, 21, 22, 23, 24 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
                         else -> false
                     }
             }
