@@ -2557,10 +2557,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             9 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
             10 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: УЙТИ ОТ ПАТРУЛЯ\n\nКоробка в фургоне. Полиция ищет машину после сообщения об угоне.\n\nЗАДАНИЕ: доберись до автобусного терминала на фургоне."
             11 -> "МИССИЯ 4 — ПЕРЕДАЧА ГРУЗА\n\nТы добрался до терминала. Получатель ждёт возле бокового входа.\n\nЗАДАНИЕ: выйди из машины и поговори с получателем."
-            12 -> "МИССИЯ 4 ЗАВЕРШЕНА — ПОГОВОРИ С ЛАМАРОМ\n\nДоставка прошла успешно. Ламар знает, кому принадлежит северный маршрут."
-            13 -> "МИССИЯ 14 — СЕМЕЙНЫЙ РАЗГОВОР\n\nПосле ночной доставки Франклин возвращается в жилой квартал, чтобы поговорить с родственницей и не втягивать семью в свои дела.\n\nЗАДАНИЕ: найди её у жилого дома."
-            14 -> "СЕМЕЙНЫЙ РАЗГОВОР — ВОЗВРАЩЕНИЕ\n\nРазговор дома состоялся. Вернись к Ламару и расскажи, что решил держать близких подальше от опасных дел.\n\nЗАДАНИЕ: поговори с Ламаром."
-            15 -> "СЕМЕЙНЫЙ РАЗГОВОР ЗАВЕРШЁН\n\nФранклин уладил семейный разговор и возвращается к городским делам."
+            12 -> "МИССИЯ 4 ЗАВЕРШЕНА — НОЧНАЯ ДОСТАВКА\n\nГруз передан получателю. Эта глава завершена; следующая сюжетная миссия пока не добавлена."
             else -> "СЛЕДУЮЩАЯ ГЛАВА КАМПАНИИ БУДЕТ ДОСТУПНА ПОСЛЕ РАСШИРЕНИЯ СЮЖЕТА."
         }
     }
@@ -2599,10 +2596,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 9 -> "NIGHT DELIVERY: PICK UP THE SEALED PACKAGE"
                 10 -> "NIGHT DELIVERY: DRIVE THE VAN TO THE BUS TERMINAL"
                 11 -> "NIGHT DELIVERY: EXIT THE VAN AND MEET THE RECEIVER"
-                12 -> "NIGHT DELIVERY COMPLETE / TALK TO LAMAR"
-                13 -> "FAMILY: VISIT THE APARTMENT AND TALK TO A RELATIVE"
-                14 -> "FAMILY: RETURN TO LAMAR"
-                15 -> "FAMILY CONVERSATION COMPLETE"
+                12 -> "NIGHT DELIVERY COMPLETE"
                 else -> "NEXT STORY CHAPTER PENDING"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
@@ -2895,32 +2889,6 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
-        if (missionStage == 13) {
-            if (driving) return "ВЫЙДИ ИЗ МАШИНЫ, ЧТОБЫ ПОГОВОРИТЬ ДОМА."
-            val familyMember = actors.firstOrNull { it.kind == 27 && it.style == 0 }
-            if (familyMember != null &&
-                distance(playerX, playerZ, familyMember.x, familyMember.z) < 2.8f) {
-                actors.remove(familyMember)
-                actors.removeAll { it.kind == 26 && it.style == 2 }
-                missionStage = 14
-                return "РОДСТВЕННИЦА: \"Ты опять поздно. Я не прошу тебя бросить друзей, Франклин. Просто не забывай, что дома тебя тоже ждут.\" / ФРЭНКЛИН: \"Я разберусь. Не хочу, чтобы мои дела втягивали семью.\" / ЗАДАНИЕ: ВЕРНИСЬ К ЛАМАРУ."
-            }
-            return "ДОБЕРИСЬ ДО ДОМА У ЖИЛОГО КВАРТАЛА И ПОГОВОРИ С РОДСТВЕННИЦЕЙ."
-        }
-        if (missionStage == 14) {
-            if (driving) return "ОСТАНОВИСЬ РЯДОМ С ЛАМАРОМ И ВЫЙДИ ИЗ МАШИНЫ."
-            val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
-            if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.25f) {
-                actors.removeAll { it.kind == 26 && it.style == 3 }
-                missionStage = 15
-                cash += 500
-                return "ЛАМАР: \"Понял тебя. Сначала разберись со своими делами, потом займёмся следующим заказом.\" / СЕМЕЙНЫЙ РАЗГОВОР ЗАВЕРШЁН / CASH +500"
-            }
-            return "ВЕРНИСЬ К ЛАМАРУ И РАССКАЖИ, КАК ПРОШЁЛ РАЗГОВОР ДОМА."
-        }
-        if (missionStage == 15) {
-            return "СЕМЕЙНЫЙ РАЗГОВОР ЗАВЕРШЁН. СЮЖЕТ ПРОДОЛЖИТСЯ СЛЕДУЮЩИМ ЗАДАНИЕМ."
-        }
         if (missionStage == 9) {
             if (driving) return "ВЫЙДИ ИЗ МАШИНЫ, ЧТОБЫ ЗАБРАТЬ КОРОБКУ."
             val cargo = actors.firstOrNull { it.kind == 4 && it.style == 10 }
@@ -3002,20 +2970,6 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4, style = 10))
                         actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
                         return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / МИССИЯ 4 — НОЧНАЯ ДОСТАВКА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
-                    }
-                    12 -> {
-                        missionStage = 13
-                        // Mission 14 in the approved campaign outline: Family Conversation.
-                        actors.removeAll { actor ->
-                            (actor.kind == 4 && actor.style == 9) ||
-                                (actor.kind == 3 && actor.style == 10 &&
-                                    distance(actor.x, actor.z, 0f, -23.2f) < 3.0f)
-                        }
-                        actors.add(WorldActor(27, -24.0f, -19.0f, style = 0))
-                        val markerMesh = bankBox(0f, -0.52f, 0f, 0.35f, 0.04f, 0.35f)
-                        actors.add(WorldActor(26, -24.0f, -19.0f, markerMesh, style = 2))
-                        actors.add(WorldActor(26, 1.55f, 5.05f, markerMesh.copyOf(), style = 3))
-                        return "ЛАМАР: \"Прежде чем браться за новую работу, разберись с делами дома. Сходи к родным и поговори с ними. Потом вернись — обсудим следующий шаг.\" / СЕМЕЙНЫЙ РАЗГОВОР / ЗАДАНИЕ: НАВЕСТИТЬ РОДНЫХ В ЖИЛОМ КВАРТАЛЕ."
                     }
                 }
             }
@@ -3187,7 +3141,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("trevorReturning", trevorReturning)
             .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
-.put("storyVersion", 10)
+.put("storyVersion", 11)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("magazineAmmo", magazineAmmo)
@@ -3300,37 +3254,25 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             angleY = if (savedCameraY.isFinite() && kotlin.math.abs(savedCameraY) <= 36_000.0) {
                 savedCameraY.toFloat() % 360f
             } else 25f
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 16)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)
             prologueComplete = root.optBoolean("prologueComplete", false)
             val savedStoryVersion = root.optInt("storyVersion", 0)
-            if (cityWorld && prologueComplete && savedStoryVersion < 10) {
-                // Active saves from the removed motel branch move to Family Conversation.
-                // A save that had already completed that branch stays marked as completed.
-                if (missionStage in 13..15) missionStage = 13
-                else if (missionStage == 16) missionStage = 15
+            if (cityWorld && prologueComplete && savedStoryVersion < 11) {
+                // Remove the rejected family branch but preserve the completed delivery.
+                if (missionStage > 12) missionStage = 12
                 actors.removeAll { actor ->
-                    (actor.kind == 4 && actor.style == 9 &&
-                        distance(actor.x, actor.z, 0f, -24.5f) < 2.0f) ||
+                    (actor.kind == 27 && actor.style == 0 &&
+                        distance(actor.x, actor.z, -24f, -19f) < 2.0f) ||
+                        (actor.kind == 26 && (actor.style == 2 || actor.style == 3) &&
+                            (distance(actor.x, actor.z, -24f, -19f) < 2.0f ||
+                                distance(actor.x, actor.z, 1.55f, 5.05f) < 2.0f)) ||
+                        (actor.kind == 4 && actor.style == 9 &&
+                            distance(actor.x, actor.z, 0f, -24.5f) < 2.0f) ||
                         (actor.kind == 3 && actor.style == 10 &&
                             distance(actor.x, actor.z, 0f, -23.2f) < 3.0f) ||
                         (actor.kind == 27 && actor.style == 4 &&
                             distance(actor.x, actor.z, 1.4f, 22.8f) < 2.0f)
                 }
-            }
-            if (cityWorld && prologueComplete && missionStage == 13) {
-                if (actors.none { it.kind == 27 && it.style == 0 &&
-                    distance(it.x, it.z, -24f, -19f) < 1.0f }) {
-                    actors.add(WorldActor(27, -24.0f, -19.0f, style = 0))
-                }
-                if (actors.none { it.kind == 26 && it.style == 2 }) {
-                    actors.add(WorldActor(26, -24.0f, -19.0f,
-                        bankBox(0f, -0.52f, 0f, 0.35f, 0.04f, 0.35f), style = 2))
-                }
-            }
-            if (cityWorld && prologueComplete && missionStage in 13..14 &&
-                actors.none { it.kind == 26 && it.style == 3 }) {
-                actors.add(WorldActor(26, 1.55f, 5.05f,
-                    bankBox(0f, -0.52f, 0f, 0.35f, 0.04f, 0.35f), style = 3))
             }
             if (cityWorld && prologueComplete && missionStage in 9..11 &&
                 actors.none { it.kind == 27 && it.style == 4 }) {
@@ -3856,8 +3798,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     // A pulsing beacon makes the active story destination visible from the street.
                     val activeStoryBeacon =
                         (actor.style == 1 && missionStage == 7) ||
-                            (actor.style == 2 && missionStage == 13) ||
-                            (actor.style == 3 && missionStage == 14)
+                            false
                     if (actor.kind == 26 && activeStoryBeacon) {
                         val pulse = (sin(frameNowNanos / 260_000_000.0).toFloat() + 1f) * 0.5f
                         Matrix.setIdentityM(itemMatrix, 0)
