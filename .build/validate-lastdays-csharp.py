@@ -16,6 +16,12 @@ if not files:
     sys.exit(1)
 
 failed = False
+
+def walk_nodes(node):
+    yield node
+    for child in node.children:
+        yield from walk_nodes(child)
+
 for path in files:
     source = path.read_bytes()
     tree = parser.parse(source)
@@ -124,3 +130,107 @@ if failed_requirements:
 
 print(f"Mission progression validation passed: {len(mission_requirements)} checks.")
 
+
+
+# Detect duplicate method signatures inside each declared type. The C# compiler
+# reports these as CS0111; checking the syntax tree here prevents a repeat of
+# the duplicate DrawMenuBackground regression that previously stopped Android builds.
+TYPE_DECLARATIONS = {
+    "class_declaration",
+    "struct_declaration",
+    "interface_declaration",
+    "record_declaration",
+    "record_struct_declaration",
+}
+BYREF_PARAMETER_MODIFIERS = {"ref_keyword", "out_keyword", "in_keyword"}
+
+
+def named_descendants_without_nested_types(node):
+    """Yield descendants while keeping each nested type in its own scope."""
+    for child in node.named_children:
+        if child.type in TYPE_DECLARATIONS:
+            continue
+        yield child
+        yield from named_descendants_without_nested_types(child)
+
+
+def method_signature(method, source):
+    name_node = method.child_by_field_name("name")
+    parameters_node = method.child_by_field_name("parameters")
+    if name_node is None or parameters_node is None:
+        return None
+
+    method_name = source[name_node.start_byte:name_node.end_byte].decode("utf-8")
+    type_parameters = method.child_by_field_name("type_parameters")
+    generic_arity = 0
+    if type_parameters is not None:
+        generic_arity = sum(
+            1 for child in type_parameters.named_children
+            if child.type == "type_parameter"
+        )
+
+    explicit_interface = method.child_by_field_name("explicit_interface_specifier")
+    interface_name = (
+        source[explicit_interface.start_byte:explicit_interface.end_byte].decode("utf-8")
+        if explicit_interface is not None else ""
+    )
+
+    parameter_types = []
+    for parameter in parameters_node.named_children:
+        if parameter.type != "parameter":
+            continue
+        type_node = parameter.child_by_field_name("type")
+        if type_node is None:
+            continue
+        parameter_type = source[type_node.start_byte:type_node.end_byte].decode("utf-8")
+        byref = any(child.type in BYREF_PARAMETER_MODIFIERS for child in parameter.children)
+        parameter_types.append(("byref" if byref else "value", "".join(parameter_type.split())))
+
+    return interface_name, method_name, generic_arity, tuple(parameter_types)
+
+
+duplicate_method_errors = []
+for source_path in files:
+    source = source_path.read_bytes()
+    tree = parser.parse(source)
+    for node in [n for n in walk_nodes(tree.root_node) if n.type in TYPE_DECLARATIONS]:
+        type_name_node = node.child_by_field_name("name")
+        type_name = (
+            source[type_name_node.start_byte:type_name_node.end_byte].decode("utf-8")
+            if type_name_node is not None else "<unnamed type>"
+        )
+        signatures = {}
+        for candidate in named_descendants_without_nested_types(node):
+            if candidate.type != "method_declaration":
+                continue
+            signature = method_signature(candidate, source)
+            if signature is None:
+                continue
+            signatures.setdefault(signature, []).append(candidate)
+
+        for signature, declarations in signatures.items():
+            if len(declarations) <= 1:
+                continue
+            # A partial method may have one defining declaration and one
+            # implementing declaration with the same signature.
+            partial_flags = [
+                b"partial" in source[item.start_byte:item.child_by_field_name("name").start_byte]
+                for item in declarations
+            ]
+            if len(declarations) == 2 and all(partial_flags):
+                continue
+            line_numbers = [item.start_point.row + 1 for item in declarations]
+            duplicate_method_errors.append(
+                (source_path.relative_to(ROOT), type_name, signature[1], line_numbers)
+            )
+
+if duplicate_method_errors:
+    print("\\nDUPLICATE METHOD SIGNATURES (CS0111 RISK):")
+    for path, type_name, method_name, line_numbers in duplicate_method_errors:
+        print(
+            f"  - {path}: {type_name}.{method_name} "
+            f"declared on lines {', '.join(map(str, line_numbers))}"
+        )
+    sys.exit(1)
+
+print("Duplicate method signature validation passed.")
