@@ -2522,7 +2522,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nВсе носители собраны. Вернись к Ламару, чтобы завершить дело.\n\nЗАДАНИЕ: нажми TALK."
             6 -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин и Ламар выяснили, что автомобиль был связан с чужой сделкой. За работу получена награда, но файлы указывают на автомастерскую.\n\nЗАДАНИЕ: поговори с Ламаром, чтобы узнать следующий адрес."
             7 -> "МИССИЯ 3 — СЛЕДЫ В МАСТЕРСКОЙ\n\nЛамар передал Франклину координаты мастерской. Над въездом горит жёлтый маяк — он отмечает нужный гараж.\n\nЗАДАНИЕ: подъедь к жёлтому маяку на машине и нажми GARAGE, чтобы проверить автомобиль."
-            else -> "МИССИЯ 3 ЗАВЕРШЕНА — НОВЫЙ СЛЕД\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Франклин получил оплату и новую зацепку."
+            8 -> "МИССИЯ 3 ЗАВЕРШЕНА — НОВЫЙ СЛЕД\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Ламар предлагает новую ночную работу.\n\nЗАДАНИЕ: поговори с Ламаром."
+            9 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
+            10 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: УЙТИ ОТ ПАТРУЛЯ\n\nКоробка в фургоне. Полиция ищет машину после сообщения об угоне.\n\nЗАДАНИЕ: доберись до автобусного терминала на фургоне."
+            11 -> "МИССИЯ 4 — ПЕРЕДАЧА ГРУЗА\n\nТы добрался до терминала. Получатель ждёт возле бокового входа.\n\nЗАДАНИЕ: выйди из машины и поговори с получателем."
+            else -> "МИССИЯ 4 ЗАВЕРШЕНА — НОВЫЙ МАРШРУТ\n\nДоставка прошла успешно. Ламар получил оплату, а Франклин узнал о ещё одном маршруте через город."
         }
     }
 
@@ -2556,7 +2560,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 5 -> "RETURN TO LAMAR"
                 6 -> "CHAPTER 1 COMPLETE"
                 7 -> "FOLLOW THE YELLOW BEACON / PRESS GARAGE"
-                else -> "MISSION 3 COMPLETE"
+                8 -> "MISSION 3 COMPLETE / TALK TO LAMAR"
+                9 -> "NIGHT DELIVERY: PICK UP THE SEALED PACKAGE"
+                10 -> "NIGHT DELIVERY: DRIVE THE VAN TO THE BUS TERMINAL"
+                11 -> "NIGHT DELIVERY: EXIT THE VAN AND MEET THE RECEIVER"
+                else -> "NIGHT DELIVERY COMPLETE"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "\nHP " + health +
@@ -2612,6 +2620,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (driving) {
             drivingVehicle?.x = playerX
             drivingVehicle?.z = playerZ
+        }
+        if (cityWorld && prologueComplete && missionStage == 10 && driving &&
+            distance(playerX, playerZ, 27.0f, -8.0f) < 3.2f) {
+            missionStage = 11
+            wantedLevel = 0
+            return true
         }
         if (cityWorld && !prologueComplete && prologueStage == 11 &&
             distance(playerX, playerZ, -13.0f, -15.0f) < 2.2f) {
@@ -2841,6 +2855,30 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
+        if (missionStage == 9) {
+            val cargo = actors.firstOrNull { it.kind == 4 && it.style == 10 }
+            if (cargo != null && distance(playerX, playerZ, cargo.x, cargo.z) < 1.8f) {
+                actors.remove(cargo)
+                missionStage = 10
+                wantedLevel = 2
+                return "ГРУЗ ЗАБРАН. ЛАМАР: \"Не тормози — доставь коробку на автобусный терминал. Патруль уже ищет фургон.\" / ЗАДАНИЕ: ДОБЕРИСЬ ДО ТЕРМИНАЛА НА МАШИНЕ."
+            }
+            return "НАЙДИ ЗАПЕЧАТАННУЮ КОРОБКУ У СКЛАДА."
+        }
+        if (missionStage == 10) {
+            return if (driving) "ДОСТАВЬ ГРУЗ НА АВТОБУСНЫЙ ТЕРМИНАЛ — НЕ ПОТЕРЯЙ ФУРГОН." else "СЯДЬ В ФУРГОН И ДОСТАВЬ КОРОБКУ НА АВТОБУСНЫЙ ТЕРМИНАЛ."
+        }
+        if (missionStage == 11) {
+            if (driving) return "ОСТАНОВИСЬ У ТЕРМИНАЛА И ВЫЙДИ ИЗ МАШИНЫ."
+            val receiver = actors.firstOrNull { it.kind == 27 && it.style == 4 }
+            if (receiver != null && distance(playerX, playerZ, receiver.x, receiver.z) < 2.6f) {
+                missionStage = 12
+                cash += 1_200
+                actors.remove(receiver)
+                return "ПОЛУЧАТЕЛЬ: \"Груз на месте. Передай Ламару, что северный маршрут снова работает.\" / ДОСТАВКА ЗАВЕРШЕНА / CASH +1200"
+            }
+            return "НАЙДИ ПОЛУЧАТЕЛЯ У ТЕРМИНАЛА И ПОГОВОРИ С НИМ."
+        }
         if (missionStage == 0) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.4f) {
@@ -2848,7 +2886,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 return "ЛАМАР: \"Йо, Фрэнк! Пошли за тачкой.\" / ФРАНКЛИН: \"Давай быстро и без шума.\""
             }
         }
-        if (missionStage == 3 || missionStage == 5 || missionStage == 6) {
+        if (missionStage == 3 || missionStage == 5 || missionStage == 6 || missionStage == 8) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.25f) {
                 when (missionStage) {
@@ -2870,6 +2908,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     6 -> {
                         missionStage = 7
                         return "ЛАМАР: \"Я проверил адреса. След ведёт в автомастерскую — подъедь туда и проверь машину.\" / НОВАЯ МИССИЯ"
+                    }
+                    8 -> {
+                        missionStage = 9
+                        val cargoMesh = mergeCityMeshes(
+                            bankBox(0f, -0.22f, 0f, 0.42f, 0.30f, 0.38f),
+                            bankBox(0f, 0.10f, 0f, 0.45f, 0.045f, 0.41f),
+                            bankBox(0f, 0.10f, 0.39f, 0.045f, 0.22f, 0.025f),
+                            bankBox(0f, -0.22f, -0.39f, 0.045f, 0.22f, 0.025f)
+                        )
+                        actors.add(WorldActor(4, -21.0f, 24.0f, cargoMesh, style = 10))
+                        val deliveryVan = mergeCityMeshes(
+                            bankBox(0f, -0.36f, 0f, 0.86f, 0.34f, 1.36f),
+                            bankBox(0f, 0.02f, -0.28f, 0.72f, 0.40f, 0.66f),
+                            bankBox(0f, -0.02f, 0.78f, 0.58f, 0.20f, 0.24f),
+                            bankBox(0f, 0.03f, -0.96f, 0.58f, 0.18f, 0.16f)
+                        )
+                        actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4))
+                        return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / МИССИЯ 4 — НОЧНАЯ ДОСТАВКА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
                     }
                 }
             }
@@ -3041,7 +3097,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("trevorReturning", trevorReturning)
             .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
-.put("storyVersion", 7)
+.put("storyVersion", 8)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("magazineAmmo", magazineAmmo)
@@ -3154,7 +3210,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             angleY = if (savedCameraY.isFinite() && kotlin.math.abs(savedCameraY) <= 36_000.0) {
                 savedCameraY.toFloat() % 360f
             } else 25f
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 8)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)
             prologueComplete = root.optBoolean("prologueComplete", false)
             if (cityWorld && prologueComplete) {
                 // Older city saves stored two traffic cars without route IDs. Give the
