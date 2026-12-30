@@ -1058,3 +1058,26 @@ if failed_android_workflow_checks:
         print(f"  - {name}")
     sys.exit(1)
 print(f"Android workflow validation passed: {len(android_workflow_checks)} checks.")
+
+
+# All shared mobile controls must clear when Android pauses or loses focus.
+mobile_lifecycle_checks = {
+    "HUD clears held controls when Android pauses":
+        "private void OnApplicationPause(bool paused)" in mobile_hud
+        and "if (paused) ResetTouchInput();" in mobile_hud,
+    "HUD clears held controls when Android loses focus":
+        "private void OnApplicationFocus(bool hasFocus)" in mobile_hud
+        and "if (!hasFocus) ResetTouchInput();" in mobile_hud,
+    "shared reset clears movement sprint sneak and look":
+        all(part in mobile_hud[mobile_hud.index("private static void ResetTouchInput"):mobile_hud.index("public void Build")]
+            for part in ("MoveInput = Vector2.zero;", "SprintHeld = false;", "SneakHeld = false;", "lookDelta = Vector2.zero;")),
+}
+failed_mobile_lifecycle_checks = [
+    name for name, passed in mobile_lifecycle_checks.items() if not passed
+]
+if failed_mobile_lifecycle_checks:
+    print("\\nMOBILE LIFECYCLE INPUT VALIDATION FAILED:")
+    for name in failed_mobile_lifecycle_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Mobile lifecycle input validation passed: {len(mobile_lifecycle_checks)} checks.")
