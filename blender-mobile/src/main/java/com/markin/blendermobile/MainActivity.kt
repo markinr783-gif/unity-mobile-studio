@@ -54,8 +54,16 @@ class MainActivity : Activity() {
         root.addView(title)
 
         renderer = BlenderRenderer()
-        getSharedPreferences("blendermobile", MODE_PRIVATE).getString("scene", null)?.let {
-            renderer.load(it)
+        getSharedPreferences("blendermobile", MODE_PRIVATE).getString("scene", null)?.let { savedScene ->
+            try {
+                renderer.load(savedScene)
+            } catch (error: Exception) {
+                Toast.makeText(
+                    this,
+                    error.message ?: "Не удалось открыть сохранённый проект",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
         viewport = GLSurfaceView(this).apply {
             setEGLContextClientVersion(2)
@@ -986,8 +994,12 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             selectedEdgeA = -1
             selectedEdgeB = -1
             customMeshBuffers.clear()
-        } catch (_: Exception) {
-            // Keep the previous scene intact when a project cannot be loaded.
+        } catch (error: Exception) {
+            // Preserve the live scene and report why the saved/imported data was rejected.
+            throw IllegalArgumentException(
+                "Не удалось загрузить проект: " + (error.message ?: "повреждённые данные"),
+                error
+            )
         }
     }
 
