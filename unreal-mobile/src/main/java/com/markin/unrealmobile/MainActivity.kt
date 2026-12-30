@@ -2709,11 +2709,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 actors.removeAll { (it.kind == 27 && it.style == 6) || it.kind == 3 }
                 actors.add(WorldActor(27, 0f, -2.0f, style = 6))
                 actors.add(WorldActor(3, 1.3f, -2.0f, style = 4))
-            } else if (cityWorld && prologueComplete && missionStage == 4 && score >= coinTarget) {
-                // Initial city pickups are optional bonuses. Mission 1 starts only
-                // when the player talks to Lamar, not when those pickups are collected.
-                missionStage = 5
             }
+            // City pickups after the prologue are optional cash bonuses only.
+            // They must never advance the campaign into the removed, non-canonical
+            // data-drive storyline. The next canonical story mission is Repossession.
         }
         val foundKits = actors.filter { it.kind == 25 && distance(playerX, playerZ, it.x, it.z) < 0.78f }
         if (foundKits.isNotEmpty()) {
@@ -2721,8 +2720,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             medkitInventory = (medkitInventory + foundKits.size).coerceAtMost(9)
         }
 
-        // Story chapter 1: meet Lamar, recover three data drives,
-        // then return to him before following the garage lead.
+        // Optional city pickups do not control canonical story progression.
         return true
     }
 
