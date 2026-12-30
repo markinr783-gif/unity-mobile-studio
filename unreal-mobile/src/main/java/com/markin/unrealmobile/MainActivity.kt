@@ -39,7 +39,7 @@ class MainActivity : Activity() {
     private val hudRefresh = object : Runnable {
         override fun run() {
             if (::title.isInitialized && ::renderer.isInitialized) {
-                title.text = "BAD THEF AUTO  /  " + renderer.statusText()
+                title.text = "BAD THEF AUTO\n" + renderer.statusText()
                 title.postDelayed(this, 500L)
             }
         }
@@ -55,8 +55,11 @@ class MainActivity : Activity() {
         }
         title = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 14f
-            setPadding(14, 11, 12, 11)
+            textSize = 11.5f
+            maxLines = 3
+            setLineSpacing(1f, 1.05f)
+            setPadding(12, 7, 12, 7)
+            setBackgroundColor(Color.rgb(18, 24, 34))
         }
         root.addView(title)
 
@@ -132,7 +135,7 @@ class MainActivity : Activity() {
             addView(tools)
         }
         fun refresh(message: String? = null) {
-            title.text = "BAD THEF AUTO  /  " + (message ?: renderer.statusText())
+            title.text = "BAD THEF AUTO\n" + (message ?: renderer.statusText())
         }
         fun tool(label: String, action: () -> Unit) {
             tools.addView(Button(this).apply {
@@ -287,6 +290,18 @@ class MainActivity : Activity() {
         moveButton("RIGHT", 0.35f, 0f)
         root.addView(pad)
         setContentView(root)
+        // Keep the HUD and touch controls clear of Android's status/navigation bars,
+        // including edge-to-edge layouts on newer Android versions.
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            view.setPadding(
+                insets.systemWindowInsetLeft,
+                insets.systemWindowInsetTop,
+                insets.systemWindowInsetRight,
+                insets.systemWindowInsetBottom
+            )
+            insets.consumeSystemWindowInsets()
+        }
+        root.requestApplyInsets()
         refresh()
         // New campaign opening: show the player why the crew is here before gameplay.
         // Returning players keep their saved progress and are not interrupted.
@@ -319,7 +334,7 @@ class MainActivity : Activity() {
             val message = renderer.executeCommands(script)
             getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                 .putString("level", renderer.save()).apply()
-            title.text = "BAD THEF AUTO  /  SHARED AI: $message"
+            title.text = "BAD THEF AUTO\nSHARED AI: $message"
             Toast.makeText(this, "AI Bridge: $message", Toast.LENGTH_LONG).show()
         } catch (error: Exception) {
             Toast.makeText(this, "AI Bridge: " + error.message, Toast.LENGTH_LONG).show()
@@ -364,7 +379,7 @@ class MainActivity : Activity() {
                     val message = renderer.executeCommands(editor.text.toString())
                     getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                         .putString("level", renderer.save()).apply()
-                    title.text = "BAD THEF AUTO  /  AI: $message"
+                    title.text = "BAD THEF AUTO\nAI: $message"
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                     dialog.dismiss()
                 } catch (error: Exception) {
@@ -385,7 +400,7 @@ class MainActivity : Activity() {
                     val source = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
                     val imported = renderer.importObj(source)
                     Toast.makeText(this, if (imported) "3D model imported into the level" else "Could not read this OBJ model", Toast.LENGTH_LONG).show()
-                    title.text = "BAD THEF AUTO  /  " + renderer.statusText()
+                    title.text = "BAD THEF AUTO\n" + renderer.statusText()
                 } catch (error: Exception) {
                     Toast.makeText(this, "Import failed: " + error.message, Toast.LENGTH_LONG).show()
                 }
