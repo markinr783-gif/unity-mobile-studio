@@ -25,6 +25,7 @@ namespace LastDays
         public Vector3 UndergroundEntrancePosition { get; private set; }
         public Vector3 IndustrialDepotEntrancePosition { get; private set; }
         public Vector3 BusStationPosition { get; private set; }
+        public Vector3 RelayStationPosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
 
         public void EmitNoise(Vector3 position, float radius, float duration)
@@ -78,6 +79,11 @@ namespace LastDays
         private int busEnginePartsFound;
         private bool busRouteMapFound;
         private bool busMissionCompleted;
+        private bool relayMissionStarted;
+        private bool relayPowerRestored;
+        private bool relaySignalRecovered;
+        private bool relayCoordinatesFound;
+        private bool relayMissionCompleted;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -135,6 +141,7 @@ namespace LastDays
                 BuildUndergroundTunnel();
                 BuildIndustrialDistrict();
                 BuildBusStation();
+                BuildRelayStation();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -277,7 +284,8 @@ namespace LastDays
                 float z = Mathf.Cos(i * 1.73f) * Random.Range(25f, 54f);
                 // Keep the planned industrial warehouse footprint clear of random tree colliders.
                 if ((Mathf.Abs(x - 49f) < 11f && Mathf.Abs(z + 50f) < 10f) ||
-                    (Mathf.Abs(x - 49f) < 14f && Mathf.Abs(z - 65f) < 12f)) continue;
+                    (Mathf.Abs(x - 49f) < 14f && Mathf.Abs(z - 65f) < 12f) ||
+                    (Mathf.Abs(x - 49f) < 13f && Mathf.Abs(z + 11f) < 11f)) continue;
                 CreatePrimitive(PrimitiveType.Cylinder, "Tree trunk", new Vector3(x, 1.2f, z), new Vector3(0.28f, 1.2f, 0.28f), treeTrunk, worldRoot);
                 CreatePrimitive(PrimitiveType.Sphere, "Tree canopy", new Vector3(x, 3.2f, z), new Vector3(2f, 2.2f, 2f), leaves, worldRoot);
             }
@@ -508,7 +516,7 @@ namespace LastDays
         {
             foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
             persistentWorldKeys.Clear();
-            for (int i = 0; i < 38; i++)
+            for (int i = 0; i < 43; i++)
                 PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
             PlayerPrefs.Save();
         }
@@ -577,6 +585,12 @@ namespace LastDays
             CreateInfected(new Vector3(41f, 1f, 73f), 35);
             CreateInfected(new Vector3(57f, 1f, 73f), 36);
             CreateInfected(new Vector3(49f, 1f, 78f), 37);
+            // Relay station infected guard the generator room and signal console.
+            CreateInfected(new Vector3(44f, 1f, -7f), 38);
+            CreateInfected(new Vector3(54f, 1f, -7f), 39);
+            CreateInfected(new Vector3(44f, 1f, -15f), 40);
+            CreateInfected(new Vector3(54f, 1f, -15f), 41);
+            CreateInfected(new Vector3(49f, 1f, -11f), 42);
         }
 
         private void CreateInfected(Vector3 position, int variant)
@@ -584,7 +598,7 @@ namespace LastDays
             if (PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             zombie.transform.SetParent(worldActorsRoot, false);
-            zombie.name = variant >= 33 ? "Bus station infected" : (variant >= 28 ? "Industrial infected" : (variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected")))));
+            zombie.name = variant >= 38 ? "Relay station infected" : (variant >= 33 ? "Bus station infected" : (variant >= 28 ? "Industrial infected" : (variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected"))))));
             zombie.transform.position = position;
             zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
             zombie.GetComponent<CapsuleCollider>().enabled = false;
@@ -769,6 +783,11 @@ namespace LastDays
             busEnginePartsFound = 0;
             busRouteMapFound = false;
             busMissionCompleted = false;
+            relayMissionStarted = false;
+            relayPowerRestored = false;
+            relaySignalRecovered = false;
+            relayCoordinatesFound = false;
+            relayMissionCompleted = false;
             recentNoisePosition = Vector3.zero;
             recentNoiseRadius = 0f;
             recentNoiseUntil = 0f;
@@ -856,6 +875,11 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveBusEnginePartsFound", busEnginePartsFound);
             PlayerPrefs.SetInt("LastDays.SaveBusRouteMapFound", busRouteMapFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveBusMissionCompleted", busMissionCompleted ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRelayMissionStarted", relayMissionStarted ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRelayPowerRestored", relayPowerRestored ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRelaySignalRecovered", relaySignalRecovered ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRelayCoordinatesFound", relayCoordinatesFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRelayMissionCompleted", relayMissionCompleted ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -910,6 +934,11 @@ namespace LastDays
             busEnginePartsFound = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveBusEnginePartsFound", 0), 0, 2);
             busRouteMapFound = PlayerPrefs.GetInt("LastDays.SaveBusRouteMapFound", 0) != 0;
             busMissionCompleted = PlayerPrefs.GetInt("LastDays.SaveBusMissionCompleted", 0) != 0;
+            relayMissionStarted = PlayerPrefs.GetInt("LastDays.SaveRelayMissionStarted", 0) != 0;
+            relayPowerRestored = PlayerPrefs.GetInt("LastDays.SaveRelayPowerRestored", 0) != 0;
+            relaySignalRecovered = PlayerPrefs.GetInt("LastDays.SaveRelaySignalRecovered", 0) != 0;
+            relayCoordinatesFound = PlayerPrefs.GetInt("LastDays.SaveRelayCoordinatesFound", 0) != 0;
+            relayMissionCompleted = PlayerPrefs.GetInt("LastDays.SaveRelayMissionCompleted", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -1368,6 +1397,74 @@ namespace LastDays
             zone.AddComponent<BusStationTrigger>();
         }
 
+        private void BuildRelayStation()
+        {
+            Vector3 p = new Vector3(49f, 0f, -11f);
+            RelayStationPosition = new Vector3(49f, 1.2f, -1.6f);
+
+            Material concrete = Mat(new Color(0.34f, 0.36f, 0.35f));
+            Material floor = Mat(new Color(0.20f, 0.23f, 0.23f));
+            Material roof = Mat(new Color(0.14f, 0.17f, 0.18f));
+            Material metal = Mat(new Color(0.23f, 0.28f, 0.29f));
+            Material panel = Mat(new Color(0.30f, 0.36f, 0.34f));
+            Material warning = Mat(new Color(0.72f, 0.39f, 0.10f));
+            Material glass = Mat(new Color(0.12f, 0.25f, 0.27f));
+
+            CreatePrimitive(PrimitiveType.Cube, "Northern relay station floor",
+                p + new Vector3(0f, 0.03f, 0f), new Vector3(16f, 0.16f, 15f), floor, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay station west wall",
+                p + new Vector3(-8f, 2.15f, 0f), new Vector3(0.22f, 4.3f, 15f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay station east wall",
+                p + new Vector3(8f, 2.15f, 0f), new Vector3(0.22f, 4.3f, 15f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay station rear wall",
+                p + new Vector3(0f, 2.15f, -7.5f), new Vector3(16f, 4.3f, 0.22f), concrete, worldRoot);
+            // The south-facing entrance stays open for reliable mobile navigation.
+            CreatePrimitive(PrimitiveType.Cube, "Relay station front west wall",
+                p + new Vector3(-5.3f, 2.15f, 7.5f), new Vector3(5.4f, 4.3f, 0.22f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay station front east wall",
+                p + new Vector3(5.3f, 2.15f, 7.5f), new Vector3(5.4f, 4.3f, 0.22f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay station entrance lintel",
+                p + new Vector3(0f, 4.0f, 7.5f), new Vector3(5.2f, 0.65f, 0.22f), concrete, worldRoot);
+
+            GameObject roofObject = CreatePrimitive(PrimitiveType.Cube, "Relay station roof",
+                p + new Vector3(0f, 4.45f, 0f), new Vector3(16.8f, 0.4f, 15.8f), roof, worldRoot);
+            roofObject.AddComponent<IsometricRoofVisibility>().Initialize(10.5f);
+
+            CreatePrimitive(PrimitiveType.Cube, "Relay station exterior antenna mast",
+                p + new Vector3(6.6f, 5.2f, -4.8f), new Vector3(0.16f, 10.4f, 0.16f), metal, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay station antenna crossbar",
+                p + new Vector3(6.6f, 8.6f, -4.8f), new Vector3(2.2f, 0.12f, 0.12f), warning, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay signal receiver console",
+                p + new Vector3(3.9f, 1.0f, -1.9f), new Vector3(2.0f, 1.8f, 0.9f), panel, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay wall cable tray",
+                p + new Vector3(-7.3f, 3.2f, 0f), new Vector3(0.12f, 0.22f, 11f), warning, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Relay observation window",
+                p + new Vector3(7.88f, 2.7f, 1.4f), new Vector3(0.06f, 1.25f, 2.8f), glass, worldRoot);
+
+            GameObject relayLampObject = new GameObject("Relay station restored power light");
+            relayLampObject.transform.SetParent(worldRoot, true);
+            relayLampObject.transform.position = p + new Vector3(0f, 3.2f, -1.4f);
+            Light relayLamp = relayLampObject.AddComponent<Light>();
+            relayLamp.type = LightType.Point;
+            relayLamp.range = 13f;
+            relayLamp.intensity = 0.9f;
+            relayLamp.color = new Color(0.48f, 0.76f, 0.82f);
+            relayLamp.shadows = LightShadows.None;
+            relayLamp.enabled = false;
+            relayLampObject.AddComponent<RelayPowerLight>().Initialize(relayLamp);
+
+            GameObject zone = new GameObject("Northern relay station entrance trigger");
+            zone.transform.SetParent(worldRoot, true);
+            zone.transform.position = RelayStationPosition;
+            SphereCollider trigger = zone.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 3.9f;
+            Rigidbody body = zone.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            zone.AddComponent<RelayStationTrigger>();
+        }
+
         private void BuildSearchableContainers()
         {
             EnsureRuntimeRoots();
@@ -1410,6 +1507,9 @@ namespace LastDays
             CreateSearchableContainer("Деталь двигателя • левая сторона", new Vector3(54f, 0.55f, 63f), PickupType.Ammo, new Color(0.35f, 0.36f, 0.32f), "bus_engine_part");
             CreateSearchableContainer("Деталь двигателя • задний отсек", new Vector3(54f, 0.55f, 70f), PickupType.Ammo, new Color(0.35f, 0.36f, 0.32f), "bus_engine_part");
             CreateSearchableContainer("Маршрутный лист эвакуации", new Vector3(44f, 0.55f, 71f), PickupType.Ammo, new Color(0.42f, 0.38f, 0.27f), "bus_route_map");
+            CreateSearchableContainer("Рубильник питания ретранслятора", new Vector3(44f, 0.55f, -15f), PickupType.Ammo, new Color(0.30f, 0.37f, 0.35f), "relay_power_switch");
+            CreateSearchableContainer("Буфер входящего сигнала", new Vector3(54f, 0.55f, -11f), PickupType.Ammo, new Color(0.22f, 0.35f, 0.39f), "relay_signal_buffer");
+            CreateSearchableContainer("Журнал частот и координат", new Vector3(52f, 0.55f, -6f), PickupType.Ammo, new Color(0.40f, 0.37f, 0.28f), "relay_frequency_log");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1644,6 +1744,19 @@ namespace LastDays
             SaveGame();
         }
 
+        public bool RelayPowerRestored => relayPowerRestored;
+
+        public void ReachRelayStation()
+        {
+            if (!busMissionCompleted || relayMissionStarted || relayMissionCompleted) return;
+            relayMissionStarted = true;
+            CurrentObjective = "ГЛАВА 9 • Восстановите питание радиорелейной станции.";
+            hud?.SetMessage("Старая релейная станция молчит. Внутри ещё может храниться последний сигнал Лены.");
+            hud?.SetSubtitle("ИРИНА: Автобус готов, но маршрут закрыт. Восстанови питание ретранслятора, выгрузи входящий сигнал и найди координаты в журнале частот.", 10f);
+            Debug.Log("[LastDays] Chapter 9 started: restore relay power and recover Lena's signal coordinates.");
+            SaveGame();
+        }
+
         public void ReachBusStation()
         {
             if (!industrialMissionCompleted || busMissionStarted || busMissionCompleted) return;
@@ -1750,10 +1863,22 @@ namespace LastDays
                 busEnginePartsFound >= 2 && busRouteMapFound && !busMissionCompleted)
             {
                 busMissionCompleted = true;
-                CurrentObjective = "ГЛАВА 9 • Подготовьте лагерь к эвакуации и проверьте радиосигнал Лены.";
+                CurrentObjective = "ГЛАВА 9 • Найдите старую радиорелейную станцию.";
                 hud?.SetMessage("Автобус снова на ходу. Марк готовит выживших к выезду.");
-                hud?.SetSubtitle("МАРК: Ты вернул нам транспорт. Ирина поймала сигнал Лены — теперь нам нужно выяснить, откуда он идёт.", 10f);
-                Debug.Log("[LastDays] Chapter 8 completed; final evacuation preparation unlocked.");
+                hud?.SetSubtitle("МАРК: Ирина поймала повторяющийся сигнал Лены. Найди старую релейную станцию к востоку от школы и выясни, откуда он идёт.", 10f);
+                Debug.Log("[LastDays] Chapter 8 completed; relay station route unlocked.");
+                SaveGame();
+                return;
+            }
+
+            if (busMissionCompleted && relayMissionStarted && relayPowerRestored &&
+                relaySignalRecovered && relayCoordinatesFound && !relayMissionCompleted)
+            {
+                relayMissionCompleted = true;
+                CurrentObjective = "ГЛАВА 10 • Вернитесь к северному КПП и подготовьте эвакуацию.";
+                hud?.SetMessage("Координаты Лены найдены. Марк отмечает северный КПП как точку сбора.");
+                hud?.SetSubtitle("ЛЕНА: Алекс, я на северном маршруте. Не запускайте автобус, пока не увидите сигнальную ракету.", 10f);
+                Debug.Log("[LastDays] Chapter 9 completed; final checkpoint route unlocked.");
                 SaveGame();
                 return;
             }
@@ -1762,7 +1887,7 @@ namespace LastDays
 
         public bool CanSearchCampObjective(string missionKey)
         {
-            if (!schoolCampReached || busMissionCompleted || string.IsNullOrEmpty(missionKey)) return false;
+            if (!schoolCampReached || relayMissionCompleted || string.IsNullOrEmpty(missionKey)) return false;
             if (missionKey == "camp_gate_part") return !campReturned && campGatePartsFound < 2;
             if (missionKey == "sasha_backpack") return !campReturned && campGatePartsFound >= 2 && !sashaClueFound;
             if (missionKey == "pharmacy_supply") return campReturned && !pharmacyReturned && !pharmacySupplyFound;
@@ -1785,6 +1910,11 @@ namespace LastDays
                 busBatteryFound && busEnginePartsFound < 2;
             if (missionKey == "bus_route_map") return industrialMissionCompleted && busMissionStarted &&
                 busBatteryFound && busEnginePartsFound >= 2 && !busRouteMapFound;
+            if (missionKey == "relay_power_switch") return busMissionCompleted && relayMissionStarted && !relayPowerRestored;
+            if (missionKey == "relay_signal_buffer") return busMissionCompleted && relayMissionStarted &&
+                relayPowerRestored && !relaySignalRecovered;
+            if (missionKey == "relay_frequency_log") return busMissionCompleted && relayMissionStarted &&
+                relayPowerRestored && relaySignalRecovered && !relayCoordinatesFound;
             return false;
         }
 
@@ -1792,7 +1922,7 @@ namespace LastDays
         {
             target = Vector3.zero;
             label = "";
-            if (!schoolCampReached || busMissionCompleted) return false;
+            if (!schoolCampReached || relayMissionCompleted) return false;
 
             if (!campReturned)
             {
@@ -1998,8 +2128,38 @@ namespace LastDays
                 label = "МАРШРУТНЫЙ ЛИСТ ЭВАКУАЦИИ";
                 return true;
             }
+            if (!busMissionCompleted)
+            {
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ К МАРКУ • АВТОБУС ГОТОВ";
+                return true;
+            }
+            if (!relayMissionStarted)
+            {
+                target = RelayStationPosition;
+                label = "СТАРАЯ РАДИОРЕЛЕЙНАЯ СТАНЦИЯ";
+                return true;
+            }
+            if (!relayPowerRestored)
+            {
+                target = new Vector3(44f, 0.55f, -15f);
+                label = "РУБИЛЬНИК ПИТАНИЯ РЕТРАНСЛЯТОРА";
+                return true;
+            }
+            if (!relaySignalRecovered)
+            {
+                target = new Vector3(54f, 0.55f, -11f);
+                label = "БУФЕР ВХОДЯЩЕГО СИГНАЛА";
+                return true;
+            }
+            if (!relayCoordinatesFound)
+            {
+                target = new Vector3(52f, 0.55f, -6f);
+                label = "ЖУРНАЛ ЧАСТОТ И КООРДИНАТ";
+                return true;
+            }
             target = SchoolCampPosition;
-            label = "ВЕРНИТЕСЬ К МАРКУ • АВТОБУС ГОТОВ";
+            label = "ВЕРНИТЕСЬ К МАРКУ С КООРДИНАТАМИ ЛЕНЫ";
             return true;
         }
 
@@ -2137,6 +2297,27 @@ namespace LastDays
                 hud?.SetMessage("Маршрутный лист найден. В нём отмечен путь к северному КПП.");
                 hud?.SetSubtitle("АЛЕКС: Автобус можно завести. Теперь нужно собрать людей и показать Марку маршрут.", 8f);
             }
+            else if (missionKey == "relay_power_switch")
+            {
+                relayPowerRestored = true;
+                CurrentObjective = "ГЛАВА 9 • Выгрузите входящий сигнал из буфера.";
+                hud?.SetMessage("Питание релейной станции восстановлено. Приёмник снова работает.");
+                hud?.SetSubtitle("АЛЕКС: Есть питание. Проверю очередь входящих сообщений.", 7f);
+            }
+            else if (missionKey == "relay_signal_buffer")
+            {
+                relaySignalRecovered = true;
+                CurrentObjective = "ГЛАВА 9 • Найдите журнал частот и координат.";
+                hud?.SetMessage("Сигнал Лены восстановлен, но координаты зашифрованы в журнале частот.");
+                hud?.SetSubtitle("ЛЕНА: ...северный маршрут... маяк у КПП... Алекс, не верь старым эвакуационным указателям.", 9f);
+            }
+            else if (missionKey == "relay_frequency_log")
+            {
+                relayCoordinatesFound = true;
+                CurrentObjective = "ГЛАВА 9 • Вернитесь в школьный лагерь с координатами Лены.";
+                hud?.SetMessage("Координаты сигнального маяка найдены.");
+                hud?.SetSubtitle("АЛЕКС: Теперь у нас есть точное направление. Нужно показать координаты Марку.", 8f);
+            }
             SaveGame();
         }
 
@@ -2170,6 +2351,47 @@ namespace LastDays
         {
             if (other.GetComponent<PlayerController>() != null)
                 GameBootstrap.Instance?.ReachUndergroundEntrance();
+        }
+    }
+
+    public sealed class RelayStationTrigger : MonoBehaviour
+    {
+        private void OnTriggerEnter(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachRelayStation();
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachRelayStation();
+        }
+    }
+
+    public sealed class RelayPowerLight : MonoBehaviour
+    {
+        private Light targetLight;
+        private bool lastPowerState;
+
+        public void Initialize(Light source)
+        {
+            targetLight = source;
+            ApplyPowerState();
+        }
+
+        private void Update()
+        {
+            if (targetLight == null || GameBootstrap.Instance == null) return;
+            bool powered = GameBootstrap.Instance.RelayPowerRestored;
+            if (powered != lastPowerState) ApplyPowerState();
+        }
+
+        private void ApplyPowerState()
+        {
+            if (targetLight == null) return;
+            lastPowerState = GameBootstrap.Instance != null && GameBootstrap.Instance.RelayPowerRestored;
+            targetLight.enabled = lastPowerState;
         }
     }
 
