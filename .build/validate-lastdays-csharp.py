@@ -860,7 +860,9 @@ street_detail_checks = {
         'for (int i = 0; i < 4; i++)' in bootstrap
         and '"Road pothole " + i' in bootstrap
         and '"Road crack branch A " + i' in bootstrap
-        and '"Road crack branch B " + i' in bootstrap\n        and "Quaternion.Euler(0f, 11f, 0f)" in bootstrap\n        and "Quaternion.Euler(0f, -24f, 0f)" in bootstrap,
+        and '"Road crack branch B " + i' in bootstrap
+        and "Quaternion.Euler(0f, 11f, 0f)" in bootstrap
+        and "Quaternion.Euler(0f, -24f, 0f)" in bootstrap,
     "storm drain includes a frame and five slots":
         '"Storm drain recessed frame"' in bootstrap
         and 'for (int slot = 0; slot < 5; slot++)' in bootstrap
