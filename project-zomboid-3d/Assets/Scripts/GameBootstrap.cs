@@ -17,6 +17,8 @@ namespace LastDays
         public Vector3 RadioStationPosition { get; private set; }
         public Vector3 SchoolCampPosition { get; private set; }
         public Vector3 PharmacyPosition { get; private set; }
+        public Vector3 HospitalPosition { get; private set; }
+        public bool HospitalAccessCardFound => hospitalAccessCardFound;
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
 
         public void EmitNoise(Vector3 position, float radius, float duration)
@@ -49,6 +51,12 @@ namespace LastDays
         private bool pharmacySupplyFound;
         private bool lenaNoteFound;
         private bool pharmacyReturned;
+        private int redZoneToolsFound;
+        private bool hospitalAccessCardFound;
+        private bool redZoneSecured;
+        private bool hospitalRecordsFound;
+        private bool lenaTraceFound;
+        private bool hospitalMissionReturned;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -102,6 +110,7 @@ namespace LastDays
                 BuildRadioStation();
                 BuildSchoolCamp();
                 BuildPharmacy();
+                BuildHospital();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -471,7 +480,7 @@ namespace LastDays
         {
             foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
             persistentWorldKeys.Clear();
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < 25; i++)
                 PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
             PlayerPrefs.Save();
         }
@@ -518,6 +527,12 @@ namespace LastDays
             CreateInfected(new Vector3(-32f, 1f, 45f), 17);
             CreateInfected(new Vector3(-51f, 1f, 60f), 18);
             CreateInfected(new Vector3(-35f, 1f, 60f), 19);
+            // The hospital red zone has five persistent infected patrol points.
+            CreateInfected(new Vector3(-65f, 1f, -36f), 20);
+            CreateInfected(new Vector3(-45f, 1f, -38f), 21);
+            CreateInfected(new Vector3(-55f, 1f, -45f), 22);
+            CreateInfected(new Vector3(-48f, 1f, -25f), 23);
+            CreateInfected(new Vector3(-57f, 1f, -33f), 24);
         }
 
         private void CreateInfected(Vector3 position, int variant)
@@ -689,6 +704,12 @@ namespace LastDays
             pharmacySupplyFound = false;
             lenaNoteFound = false;
             pharmacyReturned = false;
+            redZoneToolsFound = 0;
+            hospitalAccessCardFound = false;
+            redZoneSecured = false;
+            hospitalRecordsFound = false;
+            lenaTraceFound = false;
+            hospitalMissionReturned = false;
             recentNoisePosition = Vector3.zero;
             recentNoiseRadius = 0f;
             recentNoiseUntil = 0f;
@@ -754,6 +775,12 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SavePharmacySupplyFound", pharmacySupplyFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveLenaNoteFound", lenaNoteFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SavePharmacyReturned", pharmacyReturned ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRedZoneToolsFound", redZoneToolsFound);
+            PlayerPrefs.SetInt("LastDays.SaveHospitalAccessCardFound", hospitalAccessCardFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveRedZoneSecured", redZoneSecured ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveHospitalRecordsFound", hospitalRecordsFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveLenaTraceFound", lenaTraceFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveHospitalMissionReturned", hospitalMissionReturned ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -787,6 +814,12 @@ namespace LastDays
             pharmacySupplyFound = PlayerPrefs.GetInt("LastDays.SavePharmacySupplyFound", 0) != 0;
             lenaNoteFound = PlayerPrefs.GetInt("LastDays.SaveLenaNoteFound", 0) != 0;
             pharmacyReturned = PlayerPrefs.GetInt("LastDays.SavePharmacyReturned", 0) != 0;
+            redZoneToolsFound = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveRedZoneToolsFound", 0), 0, 2);
+            hospitalAccessCardFound = PlayerPrefs.GetInt("LastDays.SaveHospitalAccessCardFound", 0) != 0;
+            redZoneSecured = PlayerPrefs.GetInt("LastDays.SaveRedZoneSecured", 0) != 0;
+            hospitalRecordsFound = PlayerPrefs.GetInt("LastDays.SaveHospitalRecordsFound", 0) != 0;
+            lenaTraceFound = PlayerPrefs.GetInt("LastDays.SaveLenaTraceFound", 0) != 0;
+            hospitalMissionReturned = PlayerPrefs.GetInt("LastDays.SaveHospitalMissionReturned", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -941,6 +974,97 @@ namespace LastDays
                 new Vector3(0.45f, 0.75f, 0.32f), fuelCan, worldRoot);
         }
 
+        private void BuildHospital()
+        {
+            Vector3 p = new Vector3(-55f, 0f, -35f);
+            HospitalPosition = p + Vector3.up * 1.2f;
+
+            Material concrete = Mat(new Color(0.39f, 0.41f, 0.39f));
+            Material floor = Mat(new Color(0.25f, 0.27f, 0.26f));
+            Material roof = Mat(new Color(0.15f, 0.17f, 0.18f));
+            Material medical = Mat(new Color(0.70f, 0.72f, 0.66f));
+            Material metal = Mat(new Color(0.28f, 0.31f, 0.31f));
+            Material red = Mat(new Color(0.58f, 0.12f, 0.10f));
+            Material glass = Mat(new Color(0.12f, 0.23f, 0.26f));
+
+            CreatePrimitive(PrimitiveType.Cube, "Hospital floor", p + new Vector3(0f, 0.03f, 0f),
+                new Vector3(15.8f, 0.18f, 13.8f), floor, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital rear wall", p + new Vector3(0f, 2.45f, -6.9f),
+                new Vector3(16f, 4.9f, 0.2f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital west wall", p + new Vector3(-7.9f, 2.45f, 0f),
+                new Vector3(0.2f, 4.9f, 14f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital east wall", p + new Vector3(7.9f, 2.45f, 0f),
+                new Vector3(0.2f, 4.9f, 14f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital front west wall", p + new Vector3(-5.1f, 2.45f, 6.9f),
+                new Vector3(5.8f, 4.9f, 0.2f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital front east wall", p + new Vector3(5.1f, 2.45f, 6.9f),
+                new Vector3(5.8f, 4.9f, 0.2f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital entrance lintel", p + new Vector3(0f, 4.45f, 6.9f),
+                new Vector3(4.4f, 0.9f, 0.2f), concrete, worldRoot);
+
+            GameObject roofObject = CreatePrimitive(PrimitiveType.Cube, "Hospital roof", p + new Vector3(0f, 5f, 0f),
+                new Vector3(16.8f, 0.5f, 14.8f), roof, worldRoot);
+            IsometricRoofVisibility roofVisibility = roofObject.AddComponent<IsometricRoofVisibility>();
+            roofVisibility.Initialize(11f);
+
+            // The access door swings clear once the player finds the staff card.
+            GameObject hinge = new GameObject("Hospital staff entrance hinge");
+            hinge.transform.SetParent(worldRoot, true);
+            hinge.transform.position = p + new Vector3(-1.35f, 0f, 7.02f);
+            GameObject door = CreatePrimitive(PrimitiveType.Cube, "Locked hospital staff door", Vector3.zero,
+                new Vector3(1.35f, 2.45f, 0.16f), metal, hinge.transform);
+            door.transform.localPosition = new Vector3(0.675f, 1.225f, 0.05f);
+            HospitalAccessDoor accessDoor = hinge.AddComponent<HospitalAccessDoor>();
+            accessDoor.Initialize(door.transform);
+
+            // Visible emergency cross and glass panels help players identify the hospital.
+            CreatePrimitive(PrimitiveType.Cube, "Hospital sign board", p + new Vector3(0f, 3.75f, 7.04f),
+                new Vector3(3.2f, 1.5f, 0.12f), medical, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital sign cross vertical", p + new Vector3(0f, 3.75f, 7.13f),
+                new Vector3(0.38f, 1.05f, 0.06f), red, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital sign cross horizontal", p + new Vector3(0f, 3.75f, 7.14f),
+                new Vector3(1.05f, 0.38f, 0.06f), red, worldRoot);
+
+            // Interior partitions create a corridor and two damaged treatment rooms.
+            CreatePrimitive(PrimitiveType.Cube, "Hospital corridor west divider", p + new Vector3(-3.3f, 1.65f, -1.2f),
+                new Vector3(0.16f, 3.3f, 8.6f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital corridor east divider", p + new Vector3(3.3f, 1.65f, -1.2f),
+                new Vector3(0.16f, 3.3f, 8.6f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital reception counter", p + new Vector3(2.1f, 0.7f, 4.1f),
+                new Vector3(2.8f, 1.3f, 0.85f), metal, worldRoot);
+
+            for (int i = 0; i < 3; i++)
+            {
+                float z = 1.7f - i * 3.1f;
+                CreatePrimitive(PrimitiveType.Cube, "Hospital patient bed " + i, p + new Vector3(-5.6f, 0.42f, z),
+                    new Vector3(2.7f, 0.38f, 1.25f), medical, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Hospital bed pillow " + i, p + new Vector3(-6.3f, 0.72f, z),
+                    new Vector3(0.58f, 0.18f, 0.86f), glass, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Hospital bedside cabinet " + i, p + new Vector3(-4.2f, 0.62f, z),
+                    new Vector3(0.7f, 1.1f, 0.7f), metal, worldRoot);
+            }
+
+            CreatePrimitive(PrimitiveType.Cube, "Hospital records desk", p + new Vector3(5.6f, 0.62f, -4.7f),
+                new Vector3(2.8f, 1.1f, 1.1f), metal, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Hospital filing cabinets", p + new Vector3(5.7f, 1.2f, -6.1f),
+                new Vector3(2.6f, 2.2f, 0.75f), medical, worldRoot);
+
+            // An ambulance and concrete barriers frame the red-zone approach.
+            Material ambulanceWhite = Mat(new Color(0.65f, 0.66f, 0.61f));
+            Material ambulanceRed = Mat(new Color(0.54f, 0.12f, 0.10f));
+            Vector3 ambulance = p + new Vector3(10.5f, 0.75f, 5.2f);
+            CreatePrimitive(PrimitiveType.Cube, "Abandoned ambulance body", ambulance,
+                new Vector3(4.8f, 1.35f, 2.2f), ambulanceWhite, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Abandoned ambulance cabin", ambulance + new Vector3(1.25f, 0.88f, 0f),
+                new Vector3(2.0f, 0.75f, 2.05f), glass, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Ambulance red stripe", ambulance + new Vector3(-0.15f, 0.1f, 1.12f),
+                new Vector3(3.1f, 0.22f, 0.08f), ambulanceRed, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Red zone concrete barrier west", p + new Vector3(-10f, 0.62f, 10f),
+                new Vector3(5.5f, 1.24f, 0.6f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Red zone concrete barrier east", p + new Vector3(10f, 0.62f, -10f),
+                new Vector3(5.5f, 1.24f, 0.6f), concrete, worldRoot);
+        }
+
         private void BuildSearchableContainers()
         {
             EnsureRuntimeRoots();
@@ -963,6 +1087,13 @@ namespace LastDays
             // Chapter three supplies and Lena's note inside the walk-in pharmacy.
             CreateSearchableContainer("Шкаф с медикаментами", new Vector3(-45f, 0.55f, 47.5f), PickupType.Medkit, new Color(0.56f, 0.68f, 0.57f), "pharmacy_supply");
             CreateSearchableContainer("Записка Лены", new Vector3(-42f, 0.55f, 53f), PickupType.Ammo, new Color(0.36f, 0.34f, 0.25f), "lena_note");
+            // Chapter four red-zone salvage and a staff access card outside the hospital.
+            CreateSearchableContainer("Ящик с аварийным инструментом • запад", new Vector3(-65f, 0.55f, -44f), PickupType.Ammo, new Color(0.36f, 0.28f, 0.17f), "red_zone_tool");
+            CreateSearchableContainer("Ящик с аварийным инструментом • восток", new Vector3(-45f, 0.55f, -44f), PickupType.Ammo, new Color(0.36f, 0.28f, 0.17f), "red_zone_tool");
+            CreateSearchableContainer("Ключ-карта персонала", new Vector3(-49f, 0.55f, -26f), PickupType.Ammo, new Color(0.22f, 0.38f, 0.48f), "hospital_access_card");
+            // The records and Lena's trail are only searchable after the staff door opens.
+            CreateSearchableContainer("Журнал закрытого крыла", new Vector3(-55f, 0.55f, -37.5f), PickupType.Ammo, new Color(0.38f, 0.34f, 0.25f), "hospital_records");
+            CreateSearchableContainer("Следы Лены • рация", new Vector3(-60.5f, 0.55f, -33f), PickupType.Ammo, new Color(0.20f, 0.34f, 0.38f), "lena_trace");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1214,21 +1345,47 @@ namespace LastDays
             if (campReturned && pharmacySupplyFound && lenaNoteFound && !pharmacyReturned)
             {
                 pharmacyReturned = true;
-                CurrentObjective = "ГЛАВА 3 ЗАВЕРШЕНА • Подготовьтесь к походу в больницу.";
-                hud?.SetMessage("Лекарства доставлены. Марк готовит группу к следующему переходу.");
-                hud?.SetSubtitle("ИРИНА: Записка Лены подтверждает, что она была в больнице. Нам нужен вход в закрытое крыло.", 8f);
-                Debug.Log("[LastDays] Chapter 3 completed: pharmacy supplies and Lena's note returned to camp.");
+                CurrentObjective = "ГЛАВА 4 • Доберитесь до красной зоны и найдите инструменты.";
+                hud?.SetMessage("Лекарства доставлены. Марк отмечает опасный участок у больницы.");
+                hud?.SetSubtitle("МАРК: Дорога к больнице завалена. Найди аварийные инструменты и служебную карту. Не поднимай лишний шум.", 9f);
+                Debug.Log("[LastDays] Chapter 3 completed; chapter 4 red-zone mission unlocked.");
+                SaveGame();
+                return;
+            }
+
+            if (pharmacyReturned && !redZoneSecured && redZoneToolsFound >= 2 && hospitalAccessCardFound)
+            {
+                redZoneSecured = true;
+                CurrentObjective = "ГЛАВА 5 • Войдите в больницу и найдите журнал закрытого крыла.";
+                hud?.SetMessage("Красная зона пройдена. Ключ-карта открывает служебную дверь больницы.");
+                hud?.SetSubtitle("ИРИНА: Карта должна подойти к боковому входу. Внутри ищи журнал закрытого отделения.", 8f);
+                Debug.Log("[LastDays] Chapter 4 completed; hospital staff entrance unlocked.");
+                SaveGame();
+                return;
+            }
+
+            if (redZoneSecured && hospitalRecordsFound && lenaTraceFound && !hospitalMissionReturned)
+            {
+                hospitalMissionReturned = true;
+                CurrentObjective = "ГЛАВА 6 • Найдите вход в старый подземный тоннель.";
+                hud?.SetMessage("Данные больницы сохранены. Запись Лены указывает на подземный тоннель.");
+                hud?.SetSubtitle("МАРК: Это уже не просто эвакуация. Найдём тоннель и попробуем выйти на связь с Леной.", 8f);
+                Debug.Log("[LastDays] Chapter 5 completed; underground route discovered.");
                 SaveGame();
             }
         }
 
         public bool CanSearchCampObjective(string missionKey)
         {
-            if (!schoolCampReached || pharmacyReturned || string.IsNullOrEmpty(missionKey)) return false;
+            if (!schoolCampReached || hospitalMissionReturned || string.IsNullOrEmpty(missionKey)) return false;
             if (missionKey == "camp_gate_part") return !campReturned && campGatePartsFound < 2;
             if (missionKey == "sasha_backpack") return !campReturned && campGatePartsFound >= 2 && !sashaClueFound;
-            if (missionKey == "pharmacy_supply") return campReturned && !pharmacySupplyFound;
-            if (missionKey == "lena_note") return campReturned && pharmacySupplyFound && !lenaNoteFound;
+            if (missionKey == "pharmacy_supply") return campReturned && !pharmacyReturned && !pharmacySupplyFound;
+            if (missionKey == "lena_note") return campReturned && !pharmacyReturned && pharmacySupplyFound && !lenaNoteFound;
+            if (missionKey == "red_zone_tool") return pharmacyReturned && !redZoneSecured && redZoneToolsFound < 2;
+            if (missionKey == "hospital_access_card") return pharmacyReturned && !redZoneSecured && redZoneToolsFound >= 2 && !hospitalAccessCardFound;
+            if (missionKey == "hospital_records") return redZoneSecured && hospitalAccessCardFound && !hospitalRecordsFound;
+            if (missionKey == "lena_trace") return redZoneSecured && hospitalAccessCardFound && hospitalRecordsFound && !lenaTraceFound;
             return false;
         }
 
@@ -1236,7 +1393,7 @@ namespace LastDays
         {
             target = Vector3.zero;
             label = "";
-            if (!schoolCampReached || pharmacyReturned) return false;
+            if (!schoolCampReached || hospitalMissionReturned) return false;
 
             if (!campReturned)
             {
@@ -1253,33 +1410,74 @@ namespace LastDays
                     label = "МАТЕРИАЛЫ ДЛЯ ВОРОТ";
                     return true;
                 }
-
                 if (!sashaClueFound)
                 {
                     target = new Vector3(0f, 0.55f, 68f);
                     label = "РЮКЗАК САШИ";
                     return true;
                 }
-
                 target = SchoolCampPosition;
                 label = "ВЕРНИТЕСЬ К МАРКУ";
                 return true;
             }
 
-            if (!pharmacySupplyFound)
+            if (!pharmacyReturned)
             {
-                target = new Vector3(-45f, 0.55f, 47.5f);
-                label = "МЕДИКАМЕНТЫ В АПТЕКЕ";
+                if (!pharmacySupplyFound)
+                {
+                    target = new Vector3(-45f, 0.55f, 47.5f);
+                    label = "МЕДИКАМЕНТЫ В АПТЕКЕ";
+                    return true;
+                }
+                if (!lenaNoteFound)
+                {
+                    target = new Vector3(-42f, 0.55f, 53f);
+                    label = "ЗАПИСКА ЛЕНЫ";
+                    return true;
+                }
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
                 return true;
             }
 
-            if (!lenaNoteFound)
+            if (!redZoneSecured)
             {
-                target = new Vector3(-42f, 0.55f, 53f);
-                label = "ЗАПИСКА ЛЕНЫ";
+                if (redZoneToolsFound < 2)
+                {
+                    string westKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-65f) + "." + Mathf.RoundToInt(-44f);
+                    string eastKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-45f) + "." + Mathf.RoundToInt(-44f);
+                    if (PlayerPrefs.GetInt(westKey, 0) == 0)
+                        target = new Vector3(-65f, 0.55f, -44f);
+                    else if (PlayerPrefs.GetInt(eastKey, 0) == 0)
+                        target = new Vector3(-45f, 0.55f, -44f);
+                    else
+                        return false;
+                    label = "ИНСТРУМЕНТЫ В КРАСНОЙ ЗОНЕ";
+                    return true;
+                }
+                if (!hospitalAccessCardFound)
+                {
+                    target = new Vector3(-49f, 0.55f, -26f);
+                    label = "КЛЮЧ-КАРТА ПЕРСОНАЛА";
+                    return true;
+                }
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
                 return true;
             }
 
+            if (!hospitalRecordsFound)
+            {
+                target = new Vector3(-55f, 0.55f, -37.5f);
+                label = "ЖУРНАЛ ЗАКРЫТОГО КРЫЛА";
+                return true;
+            }
+            if (!lenaTraceFound)
+            {
+                target = new Vector3(-60.5f, 0.55f, -33f);
+                label = "СЛЕДЫ ЛЕНЫ";
+                return true;
+            }
             target = SchoolCampPosition;
             label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
             return true;
@@ -1325,6 +1523,37 @@ namespace LastDays
                 hud?.SetMessage("Записка Лены указывает на закрытое крыло больницы.");
                 hud?.SetSubtitle("ЛЕНА: Если кто-то найдёт это — ищите меня в закрытом крыле. Ветров скрывает правду.", 9f);
             }
+            else if (missionKey == "red_zone_tool")
+            {
+                redZoneToolsFound = Mathf.Clamp(redZoneToolsFound + 1, 0, 2);
+                CurrentObjective = redZoneToolsFound < 2
+                    ? "ГЛАВА 4 • Найдите второй ящик с аварийным инструментом (" + redZoneToolsFound + "/2)."
+                    : "ГЛАВА 4 • Найдите ключ-карту персонала у разбитой машины.";
+                hud?.SetMessage(redZoneToolsFound < 2
+                    ? "Инструменты найдены. Красная зона ещё не расчищена."
+                    : "Инструменты собраны. Теперь ищите пропуск в больницу.");
+            }
+            else if (missionKey == "hospital_access_card")
+            {
+                hospitalAccessCardFound = true;
+                CurrentObjective = "ГЛАВА 4 • Вернитесь в лагерь. Ключ-карта откроет служебную дверь больницы.";
+                hud?.SetMessage("Ключ-карта найдена. Служебная дверь больницы разблокирована.");
+                hud?.SetSubtitle("АЛЕКС: Пропуск ещё действует. Теперь можно попасть внутрь, но сначала нужно предупредить Марка.", 7f);
+            }
+            else if (missionKey == "hospital_records")
+            {
+                hospitalRecordsFound = true;
+                CurrentObjective = "ГЛАВА 5 • Проверьте рацию и следы Лены в закрытом крыле.";
+                hud?.SetMessage("В журнале есть записи о первых заражённых и подпись Ветрова.");
+                hud?.SetSubtitle("АЛЕКС: Они знали об инфекции заранее... Лена оставила здесь ещё что-то.", 8f);
+            }
+            else if (missionKey == "lena_trace")
+            {
+                lenaTraceFound = true;
+                CurrentObjective = "ГЛАВА 5 • Вернитесь в лагерь с доказательствами.";
+                hud?.SetMessage("В рации осталась запись Лены с координатами подземного перехода.");
+                hud?.SetSubtitle("ЛЕНА: Алекс, если ты это слышишь — я ушла через технический тоннель. Ищи вход под старым корпусом.", 9f);
+            }
             SaveGame();
         }
 
@@ -1346,6 +1575,33 @@ namespace LastDays
     /// inside that building, keeping the player and nearby infected readable
     /// from the isometric camera without removing roofs across the whole town.
     /// </summary>
+    public sealed class HospitalAccessDoor : MonoBehaviour
+    {
+        private Transform movingDoor;
+        private Quaternion closedRotation;
+        private Quaternion openRotation;
+        private bool initialized;
+
+        public void Initialize(Transform door)
+        {
+            movingDoor = door;
+            if (movingDoor == null) return;
+            closedRotation = movingDoor.localRotation;
+            openRotation = closedRotation * Quaternion.Euler(0f, 96f, 0f);
+            initialized = true;
+        }
+
+        private void Update()
+        {
+            if (!initialized || movingDoor == null) return;
+            GameBootstrap game = GameBootstrap.Instance;
+            bool unlocked = game != null && game.HospitalAccessCardFound;
+            Quaternion target = unlocked ? openRotation : closedRotation;
+            movingDoor.localRotation = Quaternion.Slerp(
+                movingDoor.localRotation, target, 1f - Mathf.Exp(-4f * Time.deltaTime));
+        }
+    }
+
     public sealed class IsometricRoofVisibility : MonoBehaviour
     {
         private Renderer roofRenderer;
