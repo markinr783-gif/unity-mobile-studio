@@ -317,6 +317,13 @@ obstacle_steering_checks = {
         and "if (leftBlocked && !rightBlocked) return right;" in zombie,
     "infected detect stalled pursuit":
         "progress.sqrMagnitude < 0.025f && chasing && distance > 1.8f" in zombie,
+    "infected vision checks are staggered after spawn":
+        "nextVisionCheckAt = Time.time + Random.Range(0f, 0.26f);" in zombie,
+    "infected progress checks are staggered after spawn":
+        "nextProgressCheckAt = Time.time + Random.Range(0.35f, 0.8f);" in zombie,
+    "infected steering refreshes are staggered after spawn":
+        "nextSteeringUpdateAt = Time.time + Random.Range(0f, 0.16f);" in zombie
+        and "cachedSteeringDirection = transform.forward;" in zombie,
     "stalled infected briefly use lateral recovery steering":
         "stuckUntil = Time.time + 0.65f;" in zombie
         and "Quaternion.Euler(0f, turn, 0f) * desiredDirection" in zombie,
