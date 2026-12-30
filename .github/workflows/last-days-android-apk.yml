@@ -1,0 +1,52 @@
+name: Last Days - Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    name: Build Last Days Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Restore Unity Library cache
+        uses: actions/cache@v4
+        with:
+          path: project-zomboid-3d/Library
+          key: unity-library-android-2022.3.62f3-${{ hashFiles('project-zomboid-3d/Packages/manifest.json', 'project-zomboid-3d/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            unity-library-android-2022.3.62f3-
+
+      - name: Build Android APK with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: project-zomboid-3d
+          unityVersion: 2022.3.62f3
+          targetPlatform: Android
+          buildMethod: LastDays.Editor.AndroidBuild.PerformBuild
+          androidAppBundle: false
+          allowDirtyBuild: true
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="project-zomboid-3d/Build/Android/LastDays-Android.apk"
+          test -s "$APK"
+          file "$APK"
+          ls -lh "$APK"
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LastDays-Android-ARM64-APK
+          path: project-zomboid-3d/Build/Android/LastDays-Android.apk
+          if-no-files-found: error
+          retention-days: 30
