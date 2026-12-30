@@ -18,6 +18,26 @@ namespace LastDays
         public Vector3 SchoolCampPosition { get; private set; }
         public Vector3 PharmacyPosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
+
+        public void EmitNoise(Vector3 position, float radius, float duration)
+        {
+            if (radius <= 0f || duration <= 0f || IsGameOver) return;
+            recentNoisePosition = position;
+            recentNoiseRadius = radius;
+            recentNoiseUntil = Time.time + duration;
+        }
+
+        public bool TryGetActiveNoise(out Vector3 position, out float radius)
+        {
+            position = recentNoisePosition;
+            radius = recentNoiseRadius;
+            if (Time.time >= recentNoiseUntil)
+            {
+                radius = 0f;
+                return false;
+            }
+            return recentNoiseRadius > 0f;
+        }
         private MobileHUD hud;
         private int supplies;
         private int kills;
@@ -35,6 +55,9 @@ namespace LastDays
         private bool appearanceRebuildPending;
         private bool sessionStarted;
         private float saveTimer;
+        private Vector3 recentNoisePosition;
+        private float recentNoiseRadius;
+        private float recentNoiseUntil;
         private Transform worldRoot;
         private Transform worldActorsRoot;
         private Transform worldLootRoot;
@@ -666,6 +689,9 @@ namespace LastDays
             pharmacySupplyFound = false;
             lenaNoteFound = false;
             pharmacyReturned = false;
+            recentNoisePosition = Vector3.zero;
+            recentNoiseRadius = 0f;
+            recentNoiseUntil = 0f;
             hasFood = false;
             hasWater = false;
             supplies = 0;
