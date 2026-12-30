@@ -1849,6 +1849,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         playerZ = nearest.z
         drivingVehicle = nearest
         driving = true
+        // Vehicle state must not inherit pedestrian cover or sprint modifiers.
+        covering = false
+        sprinting = false
         if (cityWorld && !prologueComplete && prologueStage == 5) {
             prologueStage = 6
             wantedLevel = wantedLevel.coerceAtLeast(2)
