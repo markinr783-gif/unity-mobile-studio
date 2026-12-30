@@ -581,6 +581,44 @@ if failed_character_readability_checks:
     sys.exit(1)
 print(f"Character and visibility validation passed: {len(character_readability_checks)} checks.")
 
+# The survivor school camp needs a readable, accessible interior in the isometric camera.
+school_camp = method_segment(bootstrap, "private void BuildSchoolCamp", "private void BuildCampCot")
+camp_cot = method_segment(bootstrap, "private void BuildCampCot", "private void BuildSurvivorTent")
+survivor_tent = method_segment(bootstrap, "private void BuildSurvivorTent", "private GameObject CreateIsometricOccluder")
+school_camp_checks = {
+    "school roof is an isometric occluder":
+        'CreateIsometricOccluder(PrimitiveType.Cube, "School roof"' in school_camp,
+    "six camp cots are generated in two rows of three":
+        "for (int row = 0; row < 3; row++)" in school_camp
+        and 'BuildCampCot(new Vector3(-5.25f' in school_camp
+        and 'BuildCampCot(new Vector3(5.25f' in school_camp,
+    "camp cots contain frame, mattress, blanket and pillow":
+        all(part in camp_cot for part in ('" frame"', '" mattress"', '" blanket"', '" pillow"')),
+    "camp cot supports remain decorative and non-blocking":
+        'CreateDecoration(PrimitiveType.Cylinder, label + " leg"' in camp_cot,
+    "school shelter includes lockers, a briefing table and ration crates":
+        all(part in school_camp for part in ("School shelter supply locker west",
+            "School shelter supply locker east", "School shelter briefing table", "School ration crate ")),
+    "school shelter includes a readable evacuation notice":
+        "School shelter evacuation notice board" in school_camp
+        and '"ПУНКТ СБОРА\\nЭВАКУАЦИЯ"' in school_camp,
+    "school shelter warm light is mobile-friendly":
+        "School shelter warm ceiling lamp" in school_camp
+        and "shelterLamp.shadows = LightShadows.None;" in school_camp,
+    "exterior survivor tents use angled canvas and open entrances":
+        all(part in survivor_tent for part in ("left sloping canvas", "right sloping canvas",
+            "front left entrance flap", "front right entrance flap", "ground mat")),
+    "both survivor tents use the detailed tent builder":
+        school_camp.count("BuildSurvivorTent(new Vector3(") == 2,
+}
+failed_school_camp_checks = [name for name, passed in school_camp_checks.items() if not passed]
+if failed_school_camp_checks:
+    print("\nSCHOOL CAMP VISUAL REGRESSION CHECK FAILED:")
+    for name in failed_school_camp_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"School camp visual validation passed: {len(school_camp_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
