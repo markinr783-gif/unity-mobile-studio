@@ -40,4 +40,43 @@ if failed:
     print("\nC# syntax validation failed.")
     sys.exit(1)
 
+
 print(f"C# syntax validation passed: {len(files)} source files parsed without errors.")
+
+# Guard the chapter hand-off and searchable-object progression against regressions.
+bootstrap_path = SOURCE_ROOT / "GameBootstrap.cs"
+bootstrap = bootstrap_path.read_text(encoding="utf-8")
+mission_requirements = {
+    "industrial district is created with the world": "BuildIndustrialDistrict();" in bootstrap,
+    "industrial entrance starts the mission": "ReachIndustrialDepot()" in bootstrap and "IndustrialDepotEntranceTrigger" in bootstrap,
+    "alarm emits noise while active": "game.EmitNoise(transform.position, 34f, 1.4f);" in bootstrap,
+    "alarm can be silenced": "industrialAlarmDisabled = true;" in bootstrap,
+    "three fuel containers exist": bootstrap.count('"industrial_fuel_canister"') == 3,
+    "dispatch log gates the return trip": '"industrial_dispatch_log"' in bootstrap and "industrialDispatchNoteFound = true;" in bootstrap,
+    "chapter seven progress is saved and loaded": all(
+        bootstrap.count(f'"LastDays.Save{key}"') >= 2
+        for key in (
+            "IndustrialMissionStarted",
+            "IndustrialAlarmDisabled",
+            "IndustrialFuelCanistersFound",
+            "IndustrialDispatchNoteFound",
+            "IndustrialMissionCompleted",
+        )
+    ),
+    "chapter seven progress resets on new game": "industrialMissionStarted = false;" in bootstrap
+        and "industrialFuelCanistersFound = 0;" in bootstrap
+        and "industrialMissionCompleted = false;" in bootstrap,
+    "chapter seven search is not blocked by the chapter six completion flag":
+        "if (!schoolCampReached || undergroundMissionReturned) return false;" not in bootstrap,
+    "mission tracker remains active until chapter seven is completed":
+        "if (!schoolCampReached || industrialMissionCompleted) return false;" in bootstrap,
+}
+failed_requirements = [name for name, passed in mission_requirements.items() if not passed]
+if failed_requirements:
+    print("\\nMISSION PROGRESSION CHECK FAILED:")
+    for name in failed_requirements:
+        print(f"  - {name}")
+    sys.exit(1)
+
+print(f"Mission progression validation passed: {len(mission_requirements)} checks.")
+
