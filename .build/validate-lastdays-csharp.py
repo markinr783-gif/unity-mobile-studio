@@ -105,7 +105,7 @@ mission_requirements = {
     "relay chapter state resets on new game": "relayMissionStarted = false;" in bootstrap
         and "relayPowerRestored = false;" in bootstrap and "relayMissionCompleted = false;" in bootstrap,
     "persistent infected IDs include the relay station": "for (int i = 0; i < 43; i++)" in bootstrap
-        and "CreateInfected(new Vector3(49f, 1f, -11f), 42);" in bootstrap,
+        and "CreateInfected(new Vector3(49f, 1f, -13f), 42);" in bootstrap,
 }
 failed_requirements = [name for name, passed in mission_requirements.items() if not passed]
 if failed_requirements:
