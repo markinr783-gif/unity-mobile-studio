@@ -3795,10 +3795,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         else -> actorTintColors.getOrNull(actor.kind) ?: actorDefaultTint
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
-                    // A pulsing beacon makes the active story destination visible from the street.
-                    val activeStoryBeacon =
-                        (actor.style == 1 && missionStage == 7) ||
-                            false
+                    // A pulsing beacon marks the active garage objective.
+                    val activeStoryBeacon = actor.style == 1 && missionStage == 7
                     if (actor.kind == 26 && activeStoryBeacon) {
                         val pulse = (sin(frameNowNanos / 260_000_000.0).toFloat() + 1f) * 0.5f
                         Matrix.setIdentityM(itemMatrix, 0)
