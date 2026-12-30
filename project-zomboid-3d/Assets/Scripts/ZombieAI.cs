@@ -77,7 +77,9 @@ namespace LastDays
             Vector3 toPlayer = target.position - transform.position;
             toPlayer.y = 0f;
             float playerDistance = toPlayer.magnitude;
-            bool seesPlayer = playerDistance < detectionRange;
+            float effectiveDetectionRange = game.Player != null && game.Player.IsSneaking
+                ? detectionRange * 0.55f : detectionRange;
+            bool seesPlayer = playerDistance < effectiveDetectionRange;
             if (seesPlayer)
             {
                 alertUntil = Time.time + 4f;
