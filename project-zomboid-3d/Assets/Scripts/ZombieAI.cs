@@ -125,7 +125,7 @@ namespace LastDays
             }
             else if (chasing && distance > 1.3f)
             {
-                Vector3 direction = ApplyCrowdSeparation(flat.normalized);
+                Vector3 direction = AvoidObstacles(ApplyCrowdSeparation(flat.normalized));
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation, Quaternion.LookRotation(direction), 5f * Time.deltaTime);
                 controller.SimpleMove(direction * moveSpeed);
@@ -231,7 +231,7 @@ namespace LastDays
             if (direction.sqrMagnitude > 0.1f)
             {
                 direction.Normalize();
-                direction = ApplyCrowdSeparation(direction);
+                direction = AvoidObstacles(ApplyCrowdSeparation(direction));
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation, Quaternion.LookRotation(direction), 2.5f * Time.deltaTime);
                 controller.SimpleMove(direction * 0.52f);
@@ -270,6 +270,37 @@ namespace LastDays
             Vector3 steered = desiredDirection + separation * 1.15f;
             steered.y = 0f;
             return steered.sqrMagnitude > 0.0001f ? steered.normalized : desiredDirection;
+        }
+
+        private Vector3 AvoidObstacles(Vector3 desiredDirection)
+        {
+            desiredDirection.y = 0f;
+            if (desiredDirection.sqrMagnitude < 0.0001f) return Vector3.zero;
+            desiredDirection.Normalize();
+
+            Vector3 origin = transform.position + Vector3.up * 0.82f;
+            const float probeDistance = 1.35f;
+            const float probeRadius = 0.28f;
+            if (!Physics.SphereCast(origin, probeRadius, desiredDirection, out _,
+                probeDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return desiredDirection;
+
+            Vector3 left = Quaternion.Euler(0f, -55f, 0f) * desiredDirection;
+            Vector3 right = Quaternion.Euler(0f, 55f, 0f) * desiredDirection;
+            bool leftBlocked = Physics.SphereCast(origin, probeRadius, left, out RaycastHit leftHit,
+                probeDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            bool rightBlocked = Physics.SphereCast(origin, probeRadius, right, out RaycastHit rightHit,
+                probeDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+            if (!leftBlocked && rightBlocked) return left;
+            if (leftBlocked && !rightBlocked) return right;
+            if (!leftBlocked && !rightBlocked)
+                return (GetInstanceID() & 1) == 0 ? left : right;
+
+            // Both shoulders are obstructed: favour the side with more clearance.
+            if (leftHit.distance > rightHit.distance + 0.05f) return left;
+            if (rightHit.distance > leftHit.distance + 0.05f) return right;
+            return desiredDirection;
         }
 
         private void ChooseWanderTarget()
