@@ -73,7 +73,9 @@ class MainActivity : Activity() {
         // Saves created by the old editor-first build have no campaign marker.
         // Do not reopen those editor sessions as if they were a finished game save.
         val campaignSave = savedLevel?.let {
-            runCatching { JSONObject(it).optInt("storyVersion", 0) >= 7 }.getOrDefault(false)
+            // load() supports campaign saves from version 4 onward; older editor saves
+            // have no compatible story state and must start the prologue instead.
+            runCatching { JSONObject(it).optInt("storyVersion", 0) >= 4 }.getOrDefault(false)
         } ?: false
         val startFreshCampaign = !savedCity || !campaignSave
         if (!startFreshCampaign) {
