@@ -516,6 +516,30 @@ namespace LastDays
             CreatePrimitive(PrimitiveType.Cube, "Bedroom mattress", p + new Vector3(-3.1f, 0.32f, 1.65f),
                 new Vector3(2.2f, 0.35f, 1.15f), fabric, worldRoot);
 
+            // Small layered props make the starter room read like a lived-in home from above.
+            Material rug = Mat(new Color(0.31f, 0.25f, 0.19f));
+            Material brass = Mat(new Color(0.48f, 0.39f, 0.23f));
+            Material plantPot = Mat(new Color(0.34f, 0.24f, 0.17f));
+            Material plantLeaves = Mat(new Color(0.18f, 0.29f, 0.16f));
+            CreateDecoration(PrimitiveType.Cube, "Starter house woven floor rug",
+                p + new Vector3(0.9f, 0.13f, 0.45f), new Vector3(3.0f, 0.06f, 2.1f), rug);
+            CreateDecoration(PrimitiveType.Cube, "Starter house rug border",
+                p + new Vector3(0.9f, 0.17f, 0.45f), new Vector3(2.7f, 0.025f, 1.8f), fabric);
+            CreateDecoration(PrimitiveType.Cube, "Starter house framed wall picture",
+                p + new Vector3(0.1f, 3.0f, -3.84f), new Vector3(1.65f, 1.05f, 0.06f), brass);
+            CreateDecoration(PrimitiveType.Cube, "Starter house faded picture canvas",
+                p + new Vector3(0.1f, 3.0f, -3.79f), new Vector3(1.42f, 0.82f, 0.025f), fabric);
+            CreateDecoration(PrimitiveType.Cylinder, "Starter house floor lamp base",
+                p + new Vector3(-4.0f, 0.12f, -2.6f), new Vector3(0.42f, 0.12f, 0.42f), brass);
+            CreateDecoration(PrimitiveType.Cylinder, "Starter house floor lamp stem",
+                p + new Vector3(-4.0f, 1.05f, -2.6f), new Vector3(0.075f, 0.95f, 0.075f), brass);
+            CreateDecoration(PrimitiveType.Cylinder, "Starter house floor lamp shade",
+                p + new Vector3(-4.0f, 1.95f, -2.6f), new Vector3(0.42f, 0.28f, 0.42f), fabric);
+            CreateDecoration(PrimitiveType.Cylinder, "Starter house plant pot",
+                p + new Vector3(4.0f, 0.34f, -2.4f), new Vector3(0.48f, 0.34f, 0.48f), plantPot);
+            CreateDecoration(PrimitiveType.Sphere, "Starter house potted plant",
+                p + new Vector3(4.0f, 0.95f, -2.4f), new Vector3(0.92f, 1.05f, 0.92f), plantLeaves);
+
             // A hinged door swings clear when the survivor approaches.
             GameObject hinge = new GameObject("Starter house hinged front door");
             hinge.transform.SetParent(worldRoot);
@@ -1312,6 +1336,30 @@ namespace LastDays
             CreatePrimitive(PrimitiveType.Cube, "Medicine boxes east shelf", p + new Vector3(4.4f, 2.2f, -1.8f),
                 new Vector3(0.35f, 0.28f, 2.4f), medicine, worldRoot);
 
+            // Individual medicine cartons and bottles add readable detail without narrowing the aisle.
+            Material cartonGreen = Mat(new Color(0.43f, 0.52f, 0.39f));
+            Material cartonCream = Mat(new Color(0.72f, 0.68f, 0.52f));
+            Material cartonRed = Mat(new Color(0.48f, 0.22f, 0.18f));
+            for (int i = 0; i < 4; i++)
+            {
+                float z = -2.95f + i * 0.82f;
+                CreateDecoration(PrimitiveType.Cube, "Pharmacy west shelf carton " + i,
+                    p + new Vector3(-4.35f, 2.42f, z), new Vector3(0.42f, 0.38f, 0.48f),
+                    i % 2 == 0 ? cartonGreen : cartonCream);
+                CreateDecoration(PrimitiveType.Cube, "Pharmacy east shelf carton " + i,
+                    p + new Vector3(4.35f, 2.42f, z), new Vector3(0.42f, 0.38f, 0.48f),
+                    i % 2 == 0 ? cartonRed : cartonCream);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                CreateDecoration(PrimitiveType.Cylinder, "Pharmacy rear medicine bottle " + i,
+                    p + new Vector3(-2.45f + i * 0.78f, 2.48f, -4.25f),
+                    new Vector3(0.22f, 0.28f, 0.22f), cartonGreen);
+                CreateDecoration(PrimitiveType.Cube, "Pharmacy checkout supply box " + i,
+                    p + new Vector3(1.85f + i * 0.62f, 1.32f, 3.35f),
+                    new Vector3(0.42f, 0.26f, 0.34f), i % 2 == 0 ? cartonCream : cartonRed);
+            }
+
             // A toppled generator and fuel can tell the story of the noise that drew the infected here.
             Material generatorBody = Mat(new Color(0.19f, 0.21f, 0.20f));
             Material fuelCan = Mat(new Color(0.48f, 0.28f, 0.12f));
@@ -1391,6 +1439,23 @@ namespace LastDays
                     new Vector3(0.58f, 0.18f, 0.86f), glass, worldRoot);
                 CreatePrimitive(PrimitiveType.Cube, "Hospital bedside cabinet " + i, p + new Vector3(-4.2f, 0.62f, z),
                     new Vector3(0.7f, 1.1f, 0.7f), metal, worldRoot);
+
+                // Privacy curtains frame each treatment bay like a real emergency ward.
+                Material curtainFabric = Mat(new Color(0.48f, 0.30f, 0.31f));
+                Material curtainShade = Mat(new Color(0.58f, 0.39f, 0.39f));
+                CreatePrivacyCurtain("Hospital bed bay " + i + " north curtain",
+                    p + new Vector3(-5.6f, 1.42f, z + 0.93f), 2.55f, 2.05f,
+                    curtainFabric, curtainShade, metal);
+                CreatePrivacyCurtain("Hospital bed bay " + i + " south curtain",
+                    p + new Vector3(-5.6f, 1.42f, z - 0.93f), 2.55f, 2.05f,
+                    curtainShade, curtainFabric, metal);
+
+                CreateDecoration(PrimitiveType.Cylinder, "Hospital IV stand pole " + i,
+                    p + new Vector3(-7.15f, 1.05f, z + 0.52f),
+                    new Vector3(0.045f, 0.95f, 0.045f), metal);
+                CreateDecoration(PrimitiveType.Cube, "Hospital IV fluid bag " + i,
+                    p + new Vector3(-7.15f, 1.9f, z + 0.52f),
+                    new Vector3(0.28f, 0.42f, 0.12f), glass);
             }
 
             CreatePrimitive(PrimitiveType.Cube, "Hospital records desk", p + new Vector3(5.6f, 0.62f, -4.7f),
@@ -1412,6 +1477,36 @@ namespace LastDays
                 new Vector3(5.5f, 1.24f, 0.6f), concrete, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Red zone concrete barrier east", p + new Vector3(10f, 0.62f, -12.5f),
                 new Vector3(5.5f, 1.24f, 0.6f), concrete, worldRoot);
+        }
+
+        private void CreatePrivacyCurtain(string label, Vector3 center, float width, float height,
+            Material fabric, Material alternateFabric, Material railMaterial)
+        {
+            // Decorative pieces deliberately have no colliders so curtains never obstruct mobile navigation.
+            float top = center.y + height * 0.5f;
+            float bottom = center.y - height * 0.5f;
+            CreateDecoration(PrimitiveType.Cube, label + " ceiling rail",
+                new Vector3(center.x, top + 0.12f, center.z),
+                new Vector3(width + 0.22f, 0.08f, 0.08f), railMaterial);
+            CreateDecoration(PrimitiveType.Cube, label + " top valance",
+                new Vector3(center.x, top - 0.08f, center.z),
+                new Vector3(width + 0.12f, 0.22f, 0.12f), alternateFabric);
+
+            const int folds = 7;
+            float foldWidth = width / folds;
+            for (int i = 0; i < folds; i++)
+            {
+                float x = center.x - width * 0.5f + foldWidth * (i + 0.5f);
+                float depth = (i % 2 == 0) ? -0.035f : 0.035f;
+                CreateDecoration(PrimitiveType.Cube, label + " fabric fold " + i,
+                    new Vector3(x, center.y - 0.03f, center.z + depth),
+                    new Vector3(foldWidth * 0.96f, height - 0.28f, 0.055f),
+                    i % 2 == 0 ? fabric : alternateFabric);
+            }
+
+            CreateDecoration(PrimitiveType.Cube, label + " lower hem",
+                new Vector3(center.x, bottom + 0.08f, center.z),
+                new Vector3(width, 0.12f, 0.07f), fabric);
         }
 
         private void BuildUndergroundTunnel()
