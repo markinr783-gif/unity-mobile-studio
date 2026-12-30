@@ -1293,7 +1293,7 @@ namespace LastDays
                 new Vector3(0.34f, 1.02f, 0.06f), cross, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign cross horizontal", p + new Vector3(0f, 3.15f, 6.18f),
                 new Vector3(1.02f, 0.34f, 0.06f), cross, worldRoot);
-            AddWorldLabel("Pharmacy sign lettering", "АПТЕКА", p + new Vector3(0f, 2.28f, 6.18f),
+            AddWorldLabel("Pharmacy sign lettering", "АПТЕКА", p + new Vector3(0f, 3.98f, 6.18f),
                 0.085f, new Color(0.38f, 0.09f, 0.08f), Vector3.zero);
 
             // Shelves leave a clear central aisle from the doorway to the back room.
