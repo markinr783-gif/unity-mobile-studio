@@ -1972,10 +1972,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 actors.removeAll { (it.kind == 27 && it.style == 6) || it.kind == 3 }
                 actors.add(WorldActor(27, 0f, -2.0f, style = 6))
                 actors.add(WorldActor(3, 1.3f, -2.0f, style = 4))
-            } else if (cityWorld && prologueComplete && missionStage == 0 && score >= coinTarget) {
-                missionStage = 1
-                cash += 400
-            } else if (cityWorld && missionStage == 4 && score >= coinTarget) {
+            } else if (cityWorld && prologueComplete && missionStage == 4 && score >= coinTarget) {
+                // Initial city pickups are optional bonuses. Mission 1 starts only
+                // when the player talks to Lamar, not when those pickups are collected.
                 missionStage = 5
             }
         }
@@ -1985,8 +1984,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             medkitInventory = (medkitInventory + foundKits.size).coerceAtMost(9)
         }
 
-        // Story chapter 1: meet Ivo at the south garage, recover three data drives,
-        // then return to the same safehouse to close the chapter.
+        // Story chapter 1: meet Lamar, recover three data drives,
+        // then return to him before following the garage lead.
         return true
     }
 
