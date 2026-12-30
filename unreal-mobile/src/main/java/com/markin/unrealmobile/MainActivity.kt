@@ -2769,6 +2769,34 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         require(root.optInt("version", 1) == 1) { "Неизвестная версия команд" }
         val commands = root.getJSONArray("commands")
         require(commands.length() in 1..100) { "Нужно от 1 до 100 команд" }
+
+        // Validate the entire batch before changing the scene. Otherwise a malformed
+        // later command could leave earlier additions or mode changes half-applied.
+        var plannedPlaying = playing
+        for (i in 0 until commands.length()) {
+            val command = commands.getJSONObject(i)
+            when (val operation = command.getString("op")) {
+                "add" -> require(command.optString("type", "wall") in setOf("wall", "coin", "enemy")) {
+                    "Тип объекта должен быть wall, coin или enemy"
+                }
+                "add_wall", "add_coin", "add_enemy", "add_ramp", "toggle_grid",
+                "toggle_lighting", "save" -> Unit
+                "build_bank", "new_level" -> plannedPlaying = false
+                "play_toggle" -> plannedPlaying = !plannedPlaying
+                "start_play" -> plannedPlaying = true
+                "stop_play" -> plannedPlaying = false
+                "move_player" -> {
+                    require(plannedPlaying) { "Сначала запусти Play mode" }
+                    val dx = command.optDouble("dx", 0.0)
+                    val dz = command.optDouble("dz", 0.0)
+                    require(dx.isFinite() && dz.isFinite()) {
+                        "Координаты движения должны быть конечными числами"
+                    }
+                }
+                else -> throw IllegalArgumentException("Неизвестная команда: $operation")
+            }
+        }
+
         var done = 0
         for (i in 0 until commands.length()) {
             val command = commands.getJSONObject(i)
