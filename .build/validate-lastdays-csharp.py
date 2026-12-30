@@ -450,6 +450,35 @@ if failed_world_visual_checks:
     sys.exit(1)
 print(f"World visual validation passed: {len(world_visual_checks)} checks.")
 
+# Keep the reference-inspired camera as the default while preserving the third-person option.
+player_controller_path = SOURCE_ROOT / "PlayerController.cs"
+player_controller = player_controller_path.read_text(encoding="utf-8")
+isometric_camera_checks = {
+    "isometric camera is enabled by default":
+        "[SerializeField] private bool startInIsometricView = true;" in player_controller
+        and "IsIsometric = startInIsometricView;" in player_controller,
+    "angled camera uses an overhead three-quarter pitch":
+        "private float isometricPitch = 52f;" in player_controller
+        and "private float isometricYaw = 45f;" in player_controller,
+    "camera remains orthographic in isometric mode":
+        "playerCamera.orthographic = IsIsometric;" in player_controller
+        and "playerCamera.orthographicSize = isometricZoom;" in player_controller,
+    "third-person camera remains available as a toggle":
+        "IsIsometric = !IsIsometric;" in player_controller
+        and "playerCamera.fieldOfView = 65f;" in player_controller,
+    "isometric movement follows the visible screen axes":
+        "direction = screenRight * input.x + screenForward * input.y;" in player_controller,
+    "roofs hide only near the survivor in isometric view":
+        "player.IsIsometric" in bootstrap and "delta.sqrMagnitude <= hideRadius * hideRadius" in bootstrap,
+}
+failed_isometric_camera_checks = [name for name, passed in isometric_camera_checks.items() if not passed]
+if failed_isometric_camera_checks:
+    print("\nISOMETRIC CAMERA REGRESSION CHECK FAILED:")
+    for name in failed_isometric_camera_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Isometric camera validation passed: {len(isometric_camera_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
