@@ -53,19 +53,19 @@ This cloud path replaces the old GitHub Actions/GameCI workflow because that wor
 
 ## Current prototype content
 
-- Runtime-generated 3D town with walk-in interiors, school survivor camp, pharmacy, hospital, underground service tunnel, industrial fuel depot and old bus station.
+- Runtime-generated 3D town with walk-in interiors, school survivor camp, pharmacy, hospital, underground service tunnel, industrial fuel depot, old bus station and northern radio relay station.
 - Third-person and isometric survivor controls, virtual joystick, camera touch input and responsive mobile HUD.
 - Persistent infected AI with line-of-sight checks, sound investigation, crowd separation, melee damage and stealth.
 - Survival stats for health, hunger, thirst and stamina, with food, water, medicine and ammunition pickups.
 - Searchable mission objects, persistent loot state, saved player position and campaign progress.
-- Playable story chains for campaign prologue and chapters 1–8: first radio contact, survivor camp, pharmacy, red zone, hospital evidence, underground tunnel, industrial fuel recovery and bus repair/evacuation route.
+- Playable story chains for campaign prologue and chapters 1–9: first radio contact, survivor camp, pharmacy, red zone, hospital evidence, underground tunnel, industrial fuel recovery, bus repair and Lena's radio signal recovery.
 - Android-friendly runtime geometry and quality settings; optional imported character prefabs use primitive fallback models if missing.
 
 ## Current development status
 
-The first eight chapter chains are wired to world triggers, searchable objectives, HUD navigation and PlayerPrefs save/load. Chapter 7's alarm emits sound pulses until the panel is disabled. Chapter 8 restores the evacuation bus by finding its battery, two engine parts and a route sheet, then returning to Mark.
+The first nine chapter chains are wired to world triggers, searchable objectives, HUD navigation and PlayerPrefs save/load. Chapter 7's alarm emits sound pulses until the panel is disabled. Chapter 8 restores the evacuation bus by finding its battery, two engine parts and a route sheet. Chapter 9 powers the radio relay, recovers Lena's signal and obtains the beacon coordinates.
 
-Chapters 9–10, fully authored cutscenes, branching dialogue, long-term choice consequences and the four campaign endings are not yet fully implemented. The C# syntax and mission-progression checks run in GitHub Actions; they do not replace opening the project in Unity Editor and testing the build on a physical Android device.
+Chapter 10, fully authored cutscenes, branching dialogue, long-term choice consequences and the four campaign endings are not yet fully implemented. The C# syntax and mission-progression checks run in GitHub Actions; they do not replace opening the project in Unity Editor and testing the build on a physical Android device.
 
 ## Story continuation
 
