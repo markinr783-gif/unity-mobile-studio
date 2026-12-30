@@ -1934,6 +1934,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun toggleSprint(): String {
         if (!playing) return "START PLAY FIRST"
+        if (driving) {
+            sprinting = false
+            return "SPRINT IS UNAVAILABLE WHILE DRIVING"
+        }
         covering = false
         sprinting = !sprinting
         return if (sprinting) "SPRINT ON" else "SPRINT OFF"
