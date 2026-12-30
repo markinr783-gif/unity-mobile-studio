@@ -269,6 +269,11 @@ obstacle_steering_checks = {
     "infected choose an alternate side when one side is blocked":
         "if (!leftBlocked && rightBlocked) return left;" in zombie
         and "if (leftBlocked && !rightBlocked) return right;" in zombie,
+    "infected detect stalled pursuit":
+        "progress.sqrMagnitude < 0.025f && chasing && distance > 1.8f" in zombie,
+    "stalled infected briefly use lateral recovery steering":
+        "stuckUntil = Time.time + 0.65f;" in zombie
+        and "Quaternion.Euler(0f, turn, 0f) * flat.normalized" in zombie,
 }
 failed_obstacle_checks = [name for name, passed in obstacle_steering_checks.items() if not passed]
 if failed_obstacle_checks:
