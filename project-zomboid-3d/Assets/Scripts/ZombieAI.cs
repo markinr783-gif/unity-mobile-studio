@@ -30,6 +30,8 @@ namespace LastDays
         private float animationPhase;
         private Vector3 lastHeardNoisePosition;
         private float lastNoiseHeardAt = -1000f;
+        private float nextVisionCheckAt;
+        private bool canSeePlayer;
         private int spawnId = -1;
 
         public void SetSpawnId(int id)
@@ -79,7 +81,13 @@ namespace LastDays
             float playerDistance = toPlayer.magnitude;
             float effectiveDetectionRange = game.Player != null && game.Player.IsSneaking
                 ? detectionRange * 0.55f : detectionRange;
-            bool seesPlayer = playerDistance < effectiveDetectionRange;
+            if (Time.time >= nextVisionCheckAt)
+            {
+                // Stagger vision checks to keep the mobile physics workload bounded.
+                nextVisionCheckAt = Time.time + Random.Range(0.18f, 0.26f);
+                canSeePlayer = playerDistance < effectiveDetectionRange && HasLineOfSight(target);
+            }
+            bool seesPlayer = canSeePlayer;
             if (seesPlayer)
             {
                 alertUntil = Time.time + 4f;
@@ -145,6 +153,24 @@ namespace LastDays
                 RestoreOriginalColors();
                 hurtUntil = 0f;
             }
+        }
+
+        private bool HasLineOfSight(Transform candidate)
+        {
+            if (candidate == null) return false;
+            Vector3 origin = transform.position + Vector3.up * 1.12f;
+            Vector3 destination = candidate.position + Vector3.up * 0.9f;
+            Vector3 ray = destination - origin;
+            float distance = ray.magnitude;
+            if (distance <= 0.01f) return true;
+
+            if (Physics.Raycast(origin, ray / distance, out RaycastHit hit, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                Transform hitTransform = hit.transform;
+                return hitTransform == candidate || hitTransform.IsChildOf(candidate);
+            }
+            return true;
         }
 
         private void CacheInfectedRig()
