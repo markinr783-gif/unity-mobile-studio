@@ -1093,7 +1093,7 @@ namespace LastDays
             CreateSearchableContainer("Ключ-карта персонала", new Vector3(-49f, 0.55f, -26f), PickupType.Ammo, new Color(0.22f, 0.38f, 0.48f), "hospital_access_card");
             // The records and Lena's trail are only searchable after the staff door opens.
             CreateSearchableContainer("Журнал закрытого крыла", new Vector3(-55f, 0.55f, -37.5f), PickupType.Ammo, new Color(0.38f, 0.34f, 0.25f), "hospital_records");
-            CreateSearchableContainer("Следы Лены • рация", new Vector3(-55f, 0.55f, -30.8f), PickupType.Ammo, new Color(0.20f, 0.34f, 0.38f), "lena_trace");
+            CreateSearchableContainer("Следы Лены • рация", new Vector3(-57f, 0.55f, -30.8f), PickupType.Ammo, new Color(0.20f, 0.34f, 0.38f), "lena_trace");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1474,7 +1474,7 @@ namespace LastDays
             }
             if (!lenaTraceFound)
             {
-                target = new Vector3(-55f, 0.55f, -30.8f);
+                target = new Vector3(-57f, 0.55f, -30.8f);
                 label = "СЛЕДЫ ЛЕНЫ";
                 return true;
             }
