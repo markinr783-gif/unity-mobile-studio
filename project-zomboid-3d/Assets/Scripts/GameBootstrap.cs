@@ -491,18 +491,18 @@ namespace LastDays
             // First house is now a real walk-in shell rather than a solid block.
             CreatePrimitive(PrimitiveType.Cube, "Starter house floor", p + new Vector3(0f, 0.02f, 0f),
                 new Vector3(9.75f, 0.16f, 7.75f), floor, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Starter house rear wall", p + new Vector3(0f, 2.1f, -3.94f),
-                new Vector3(10f, 4.2f, 0.12f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Starter house left wall", p + new Vector3(-4.94f, 2.1f, 0f),
-                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Starter house right wall", p + new Vector3(4.94f, 2.1f, 0f),
-                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Starter house rear wall", p + new Vector3(0f, 2.1f, -3.94f),
+                new Vector3(10f, 4.2f, 0.12f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Starter house left wall", p + new Vector3(-4.94f, 2.1f, 0f),
+                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Starter house right wall", p + new Vector3(4.94f, 2.1f, 0f),
+                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot, 8.5f);
 
             // Leave a 1.55 m doorway in the front wall.
-            CreatePrimitive(PrimitiveType.Cube, "Starter house front left wall", p + new Vector3(-4f, 2.1f, 3.94f),
-                new Vector3(2f, 4.2f, 0.12f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Starter house front right wall", p + new Vector3(1.8f, 2.1f, 3.94f),
-                new Vector3(6.4f, 4.2f, 0.12f), wall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Starter house front left wall", p + new Vector3(-4f, 2.1f, 3.94f),
+                new Vector3(2f, 4.2f, 0.12f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Starter house front right wall", p + new Vector3(1.8f, 2.1f, 3.94f),
+                new Vector3(6.4f, 4.2f, 0.12f), wall, worldRoot, 8.5f);
 
             // Basic furniture gives the room readable scale and useful cover.
             CreatePrimitive(PrimitiveType.Cube, "Abandoned kitchen counter", p + new Vector3(2.7f, 0.62f, -2.65f),
@@ -569,16 +569,16 @@ namespace LastDays
             // Second accessible house: a compact living room and storage corner.
             CreatePrimitive(PrimitiveType.Cube, "Loot house floor", p + new Vector3(0f, 0.02f, 0f),
                 new Vector3(9.75f, 0.16f, 7.75f), floor, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Loot house rear wall", p + new Vector3(0f, 2.1f, -3.94f),
-                new Vector3(10f, 4.2f, 0.12f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Loot house left wall", p + new Vector3(-4.94f, 2.1f, 0f),
-                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Loot house right wall", p + new Vector3(4.94f, 2.1f, 0f),
-                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Loot house front left wall", p + new Vector3(-4f, 2.1f, 3.94f),
-                new Vector3(2f, 4.2f, 0.12f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Loot house front right wall", p + new Vector3(1.8f, 2.1f, 3.94f),
-                new Vector3(6.4f, 4.2f, 0.12f), wall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Loot house rear wall", p + new Vector3(0f, 2.1f, -3.94f),
+                new Vector3(10f, 4.2f, 0.12f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Loot house left wall", p + new Vector3(-4.94f, 2.1f, 0f),
+                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Loot house right wall", p + new Vector3(4.94f, 2.1f, 0f),
+                new Vector3(0.12f, 4.2f, 8f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Loot house front left wall", p + new Vector3(-4f, 2.1f, 3.94f),
+                new Vector3(2f, 4.2f, 0.12f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Loot house front right wall", p + new Vector3(1.8f, 2.1f, 3.94f),
+                new Vector3(6.4f, 4.2f, 0.12f), wall, worldRoot, 8.5f);
 
             CreatePrimitive(PrimitiveType.Cube, "Loot house storage shelf", p + new Vector3(3.55f, 1.0f, -2.7f),
                 new Vector3(1.8f, 1.9f, 0.55f), furniture, worldRoot);
@@ -591,13 +591,13 @@ namespace LastDays
 
             // Lightweight interior partitions create separate living, kitchen,
             // and bedroom spaces while leaving clear walk-through openings.
-            CreatePrimitive(PrimitiveType.Cube, "Interior partition kitchen side", p + new Vector3(1.25f, 2.0f, -2.35f),
-                new Vector3(0.12f, 4.0f, 2.9f), wall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Interior partition kitchen side", p + new Vector3(1.25f, 2.0f, -2.35f),
+                new Vector3(0.12f, 4.0f, 2.9f), wall, worldRoot, 8.5f);
             // Split the bedroom partition and leave a 1.5 m passage aligned with the front entrance.
-            CreatePrimitive(PrimitiveType.Cube, "Interior partition bedroom left", p + new Vector3(-3.25f, 2.0f, 1.15f),
-                new Vector3(1.5f, 4.0f, 0.12f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Interior partition bedroom right", p + new Vector3(-0.5f, 2.0f, 1.15f),
-                new Vector3(1.0f, 4.0f, 0.12f), wall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Interior partition bedroom left", p + new Vector3(-3.25f, 2.0f, 1.15f),
+                new Vector3(1.5f, 4.0f, 0.12f), wall, worldRoot, 8.5f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Interior partition bedroom right", p + new Vector3(-0.5f, 2.0f, 1.15f),
+                new Vector3(1.0f, 4.0f, 0.12f), wall, worldRoot, 8.5f);
             CreatePrimitive(PrimitiveType.Cube, "Bedroom bed frame", p + new Vector3(-3.35f, 0.34f, 2.65f),
                 new Vector3(2.25f, 0.42f, 1.25f), furniture, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Bedroom mattress", p + new Vector3(-3.35f, 0.62f, 2.65f),
@@ -1290,18 +1290,18 @@ namespace LastDays
 
             CreatePrimitive(PrimitiveType.Cube, "Pharmacy floor", p + new Vector3(0f, 0.02f, 0f),
                 new Vector3(13.8f, 0.16f, 11.8f), floor, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Pharmacy rear wall", p + new Vector3(0f, 2.1f, -5.9f),
-                new Vector3(14f, 4.2f, 0.18f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Pharmacy west wall", p + new Vector3(-6.9f, 2.1f, 0f),
-                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Pharmacy east wall", p + new Vector3(6.9f, 2.1f, 0f),
-                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Pharmacy rear wall", p + new Vector3(0f, 2.1f, -5.9f),
+                new Vector3(14f, 4.2f, 0.18f), wall, worldRoot, 10f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Pharmacy west wall", p + new Vector3(-6.9f, 2.1f, 0f),
+                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot, 10f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Pharmacy east wall", p + new Vector3(6.9f, 2.1f, 0f),
+                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot, 10f);
 
             // The front entrance is deliberately open so touch-controlled movement cannot get stuck on a door.
-            CreatePrimitive(PrimitiveType.Cube, "Pharmacy front west wall", p + new Vector3(-4.2f, 2.1f, 5.9f),
-                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Pharmacy front east wall", p + new Vector3(4.2f, 2.1f, 5.9f),
-                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Pharmacy front west wall", p + new Vector3(-4.2f, 2.1f, 5.9f),
+                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot, 10f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Pharmacy front east wall", p + new Vector3(4.2f, 2.1f, 5.9f),
+                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot, 10f);
             CreatePrimitive(PrimitiveType.Cube, "Pharmacy entrance lintel", p + new Vector3(0f, 3.9f, 5.9f),
                 new Vector3(2.8f, 0.6f, 0.18f), wall, worldRoot);
 
@@ -1384,16 +1384,16 @@ namespace LastDays
 
             CreatePrimitive(PrimitiveType.Cube, "Hospital floor", p + new Vector3(0f, 0.03f, 0f),
                 new Vector3(15.8f, 0.18f, 13.8f), floor, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Hospital rear wall", p + new Vector3(0f, 2.45f, -6.9f),
-                new Vector3(16f, 4.9f, 0.2f), concrete, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Hospital west wall", p + new Vector3(-7.9f, 2.45f, 0f),
-                new Vector3(0.2f, 4.9f, 14f), concrete, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Hospital east wall", p + new Vector3(7.9f, 2.45f, 0f),
-                new Vector3(0.2f, 4.9f, 14f), concrete, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Hospital front west wall", p + new Vector3(-5.1f, 2.45f, 6.9f),
-                new Vector3(5.8f, 4.9f, 0.2f), concrete, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Hospital front east wall", p + new Vector3(5.1f, 2.45f, 6.9f),
-                new Vector3(5.8f, 4.9f, 0.2f), concrete, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Hospital rear wall", p + new Vector3(0f, 2.45f, -6.9f),
+                new Vector3(16f, 4.9f, 0.2f), concrete, worldRoot, 11f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Hospital west wall", p + new Vector3(-7.9f, 2.45f, 0f),
+                new Vector3(0.2f, 4.9f, 14f), concrete, worldRoot, 11f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Hospital east wall", p + new Vector3(7.9f, 2.45f, 0f),
+                new Vector3(0.2f, 4.9f, 14f), concrete, worldRoot, 11f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Hospital front west wall", p + new Vector3(-5.1f, 2.45f, 6.9f),
+                new Vector3(5.8f, 4.9f, 0.2f), concrete, worldRoot, 11f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Hospital front east wall", p + new Vector3(5.1f, 2.45f, 6.9f),
+                new Vector3(5.8f, 4.9f, 0.2f), concrete, worldRoot, 11f);
             CreatePrimitive(PrimitiveType.Cube, "Hospital entrance lintel", p + new Vector3(0f, 4.45f, 6.9f),
                 new Vector3(4.4f, 0.9f, 0.2f), concrete, worldRoot);
 
@@ -1423,10 +1423,10 @@ namespace LastDays
                 0.065f, new Color(0.15f, 0.18f, 0.18f), Vector3.zero);
 
             // Interior partitions create a corridor and two damaged treatment rooms.
-            CreatePrimitive(PrimitiveType.Cube, "Hospital corridor west divider", p + new Vector3(-3.3f, 1.65f, -1.2f),
-                new Vector3(0.16f, 3.3f, 8.6f), concrete, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Hospital corridor east divider", p + new Vector3(3.3f, 1.65f, -1.2f),
-                new Vector3(0.16f, 3.3f, 8.6f), concrete, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Hospital corridor west divider", p + new Vector3(-3.3f, 1.65f, -1.2f),
+                new Vector3(0.16f, 3.3f, 8.6f), concrete, worldRoot, 11f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "Hospital corridor east divider", p + new Vector3(3.3f, 1.65f, -1.2f),
+                new Vector3(0.16f, 3.3f, 8.6f), concrete, worldRoot, 11f);
             CreatePrimitive(PrimitiveType.Cube, "Hospital reception counter", p + new Vector3(2.1f, 0.7f, 4.1f),
                 new Vector3(2.8f, 1.3f, 0.85f), metal, worldRoot);
 
@@ -1976,16 +1976,16 @@ namespace LastDays
             Vector3 school = new Vector3(0f, 0f, 59f);
             CreatePrimitive(PrimitiveType.Cube, "School camp floor", school + new Vector3(0f, 0.04f, 0f),
                 new Vector3(18f, 0.12f, 12f), Mat(new Color(0.30f, 0.30f, 0.27f)), worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "School rear wall", school + new Vector3(0f, 2.2f, 6f),
-                new Vector3(18f, 4.4f, 0.2f), schoolWall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "School left wall", school + new Vector3(-9f, 2.2f, 0f),
-                new Vector3(0.2f, 4.4f, 12f), schoolWall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "School right wall", school + new Vector3(9f, 2.2f, 0f),
-                new Vector3(0.2f, 4.4f, 12f), schoolWall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "School front left wall", school + new Vector3(-6f, 2.2f, -6f),
-                new Vector3(6f, 4.4f, 0.2f), schoolWall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "School front right wall", school + new Vector3(6f, 2.2f, -6f),
-                new Vector3(6f, 4.4f, 0.2f), schoolWall, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "School rear wall", school + new Vector3(0f, 2.2f, 6f),
+                new Vector3(18f, 4.4f, 0.2f), schoolWall, worldRoot, 10f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "School left wall", school + new Vector3(-9f, 2.2f, 0f),
+                new Vector3(0.2f, 4.4f, 12f), schoolWall, worldRoot, 10f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "School right wall", school + new Vector3(9f, 2.2f, 0f),
+                new Vector3(0.2f, 4.4f, 12f), schoolWall, worldRoot, 10f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "School front left wall", school + new Vector3(-6f, 2.2f, -6f),
+                new Vector3(6f, 4.4f, 0.2f), schoolWall, worldRoot, 10f);
+            CreateIsometricOccluder(PrimitiveType.Cube, "School front right wall", school + new Vector3(6f, 2.2f, -6f),
+                new Vector3(6f, 4.4f, 0.2f), schoolWall, worldRoot, 10f);
             CreatePrimitive(PrimitiveType.Cube, "School entrance lintel", school + new Vector3(0f, 4f, -6f),
                 new Vector3(6f, 0.8f, 0.2f), schoolWall, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "School roof", school + new Vector3(0f, 4.55f, 0f),
@@ -2029,6 +2029,16 @@ namespace LastDays
             body.isKinematic = true;
             body.useGravity = false;
             zone.AddComponent<SchoolCampTrigger>();
+        }
+
+        private GameObject CreateIsometricOccluder(PrimitiveType type, string name, Vector3 position,
+            Vector3 scale, Material material, Transform parent, float hideRadius)
+        {
+            GameObject item = CreatePrimitive(type, name, position, scale, material, parent);
+            // The same proximity rule used for roofs also reveals rooms by hiding nearby walls.
+            IsometricRoofVisibility visibility = item.AddComponent<IsometricRoofVisibility>();
+            visibility.Initialize(hideRadius);
+            return item;
         }
 
         private GameObject CreatePrimitive(PrimitiveType type, string name, Vector3 position, Vector3 scale, Material material, Transform parent)
