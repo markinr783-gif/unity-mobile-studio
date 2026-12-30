@@ -2558,7 +2558,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             10 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: УЙТИ ОТ ПАТРУЛЯ\n\nКоробка в фургоне. Полиция ищет машину после сообщения об угоне.\n\nЗАДАНИЕ: доберись до автобусного терминала на фургоне."
             11 -> "МИССИЯ 4 — ПЕРЕДАЧА ГРУЗА\n\nТы добрался до терминала. Получатель ждёт возле бокового входа.\n\nЗАДАНИЕ: выйди из машины и поговори с получателем."
             12 -> "МИССИЯ 4 ЗАВЕРШЕНА — ПОГОВОРИ С ЛАМАРОМ\n\nДоставка прошла успешно. Ламар знает, кому принадлежит северный маршрут."
-            13 -> "МИССИЯ 14 — СЕМЕЙНЫЙ РАЗГОВОР\n\nПосле ночной доставки Франклин возвращается в жилой квартал, чтобы поговорить с Дениз и не втягивать семью в свои дела.\n\nЗАДАНИЕ: найди Дениз у жилого дома."
+            13 -> "МИССИЯ 14 — СЕМЕЙНЫЙ РАЗГОВОР\n\nПосле ночной доставки Франклин возвращается в жилой квартал, чтобы поговорить с родственницей и не втягивать семью в свои дела.\n\nЗАДАНИЕ: найди её у жилого дома."
             14 -> "СЕМЕЙНЫЙ РАЗГОВОР — ВОЗВРАЩЕНИЕ\n\nРазговор дома состоялся. Вернись к Ламару и расскажи, что решил держать близких подальше от опасных дел.\n\nЗАДАНИЕ: поговори с Ламаром."
             15 -> "СЕМЕЙНЫЙ РАЗГОВОР ЗАВЕРШЁН\n\nФранклин уладил семейный разговор и возвращается к городским делам."
             else -> "СЛЕДУЮЩАЯ ГЛАВА КАМПАНИИ БУДЕТ ДОСТУПНА ПОСЛЕ РАСШИРЕНИЯ СЮЖЕТА."
@@ -2600,7 +2600,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 10 -> "NIGHT DELIVERY: DRIVE THE VAN TO THE BUS TERMINAL"
                 11 -> "NIGHT DELIVERY: EXIT THE VAN AND MEET THE RECEIVER"
                 12 -> "NIGHT DELIVERY COMPLETE / TALK TO LAMAR"
-                13 -> "FAMILY: VISIT THE APARTMENT AND TALK TO DENISE"
+                13 -> "FAMILY: VISIT THE APARTMENT AND TALK TO A RELATIVE"
                 14 -> "FAMILY: RETURN TO LAMAR"
                 15 -> "FAMILY CONVERSATION COMPLETE"
                 else -> "NEXT STORY CHAPTER PENDING"
@@ -2896,14 +2896,16 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
         }
         if (missionStage == 13) {
+            if (driving) return "ВЫЙДИ ИЗ МАШИНЫ, ЧТОБЫ ПОГОВОРИТЬ ДОМА."
             val familyMember = actors.firstOrNull { it.kind == 27 && it.style == 0 }
             if (familyMember != null &&
                 distance(playerX, playerZ, familyMember.x, familyMember.z) < 2.8f) {
                 actors.remove(familyMember)
+                actors.removeAll { it.kind == 26 && it.style == 2 }
                 missionStage = 14
-                return "ДЕНИЗ: \"Ты опять поздно. Я не прошу тебя бросить друзей, Франклин. Просто не забывай, что дома тебя тоже ждут.\" / ФРЭНКЛИН: \"Я разберусь. Не хочу, чтобы мои дела втягивали семью.\" / ЗАДАНИЕ: ВЕРНИСЬ К ЛАМАРУ."
+                return "РОДСТВЕННИЦА: \"Ты опять поздно. Я не прошу тебя бросить друзей, Франклин. Просто не забывай, что дома тебя тоже ждут.\" / ФРЭНКЛИН: \"Я разберусь. Не хочу, чтобы мои дела втягивали семью.\" / ЗАДАНИЕ: ВЕРНИСЬ К ЛАМАРУ."
             }
-            return "ДОБЕРИСЬ ДО ДОМА У ЖИЛОГО КВАРТАЛА И ПОГОВОРИ С ДЕНИЗ."
+            return "ДОБЕРИСЬ ДО ДОМА У ЖИЛОГО КВАРТАЛА И ПОГОВОРИ С РОДСТВЕННИЦЕЙ."
         }
         if (missionStage == 14) {
             if (driving) return "ОСТАНОВИСЬ РЯДОМ С ЛАМАРОМ И ВЫЙДИ ИЗ МАШИНЫ."
@@ -3325,7 +3327,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         bankBox(0f, -0.52f, 0f, 0.35f, 0.04f, 0.35f), style = 2))
                 }
             }
-            if (cityWorld && prologueComplete && missionStage == 14 &&
+            if (cityWorld && prologueComplete && missionStage in 13..14 &&
                 actors.none { it.kind == 26 && it.style == 3 }) {
                 actors.add(WorldActor(26, 1.55f, 5.05f,
                     bankBox(0f, -0.52f, 0f, 0.35f, 0.04f, 0.35f), style = 3))
