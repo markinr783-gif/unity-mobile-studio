@@ -79,7 +79,7 @@ mission_requirements = {
         "if (!schoolCampReached || undergroundMissionReturned) return false;" not in bootstrap,
     "mission tracker remains active after the bus chapter":
         "if (!schoolCampReached || busMissionCompleted) return false;" not in bootstrap
-        and "if (!schoolCampReached || relayMissionCompleted) return false;" in bootstrap,
+        and "if (!schoolCampReached || campaignCompleted) return false;" in bootstrap,
     "bus station is built with the world": "BuildBusStation();" in bootstrap and "private void BuildBusStation()" in bootstrap,
     "bus station trigger starts chapter eight": "ReachBusStation()" in bootstrap and "BusStationTrigger" in bootstrap,
     "battery and two engine parts are searchable": bootstrap.count('CreateSearchableContainer("Деталь двигателя') == 2
@@ -93,7 +93,7 @@ mission_requirements = {
     ),
     "bus chapter state resets on new game": "busMissionStarted = false;" in bootstrap
         and "busEnginePartsFound = 0;" in bootstrap and "busMissionCompleted = false;" in bootstrap,
-    "persistent infected IDs include the bus station": "for (int i = 0; i < 43; i++)" in bootstrap
+    "persistent infected IDs include the bus station": "for (int i = 0; i < 46; i++)" in bootstrap
         and "CreateInfected(new Vector3(49f, 1f, 78f), 37);" in bootstrap,
     "relay station is built with the world": "BuildRelayStation();" in bootstrap and "private void BuildRelayStation()" in bootstrap,
     "relay entrance trigger starts chapter nine": "ReachRelayStation()" in bootstrap and "RelayStationTrigger" in bootstrap,
@@ -110,8 +110,45 @@ mission_requirements = {
     ),
     "relay chapter state resets on new game": "relayMissionStarted = false;" in bootstrap
         and "relayPowerRestored = false;" in bootstrap and "relayMissionCompleted = false;" in bootstrap,
-    "persistent infected IDs include the relay station": "for (int i = 0; i < 43; i++)" in bootstrap
+    "persistent infected IDs include the relay station": "for (int i = 0; i < 46; i++)" in bootstrap
         and "CreateInfected(new Vector3(49f, 1f, -13f), 42);" in bootstrap,
+    "final checkpoint is built with the world": "BuildFinalCheckpoint();" in bootstrap
+        and "private void BuildFinalCheckpoint()" in bootstrap,
+    "final checkpoint trigger starts chapter ten": "ReachFinalCheckpoint()" in bootstrap
+        and "FinalCheckpointTrigger" in bootstrap,
+    "final checkpoint contains generator, flare and gate objectives": all(
+        key in bootstrap for key in (
+            '"final_generator_fuse"',
+            '"final_signal_flare"',
+            '"final_gate_control"',
+        )
+    ),
+    "chapter ten objectives are gated in sequence": all(
+        phrase in bootstrap for phrase in (
+            'if (missionKey == "final_generator_fuse") return !finalGeneratorRestored;',
+            'if (missionKey == "final_signal_flare") return finalGeneratorRestored && !finalSignalFired;',
+            'if (missionKey == "final_gate_control") return finalSignalFired && !finalGateOpened;',
+        )
+    ),
+    "final gate completes the campaign": "campaignCompleted = true;" in bootstrap
+        and '"КАМПАНИЯ ЗАВЕРШЕНА' in bootstrap,
+    "final beacon and gate react to campaign state": "FinalGeneratorRestored => finalGeneratorRestored;" in bootstrap
+        and "CampaignCompleted => campaignCompleted;" in bootstrap,
+    "chapter ten state is saved and loaded": all(
+        bootstrap.count(f'"LastDays.Save{key}"') >= 2
+        for key in (
+            "FinalCheckpointReached",
+            "FinalGeneratorRestored",
+            "FinalSignalFired",
+            "FinalGateOpened",
+            "CampaignCompleted",
+        )
+    ),
+    "chapter ten state resets on new game": "finalCheckpointReached = false;" in bootstrap
+        and "finalGeneratorRestored = false;" in bootstrap
+        and "campaignCompleted = false;" in bootstrap,
+    "persistent infected IDs include northern checkpoint": "for (int i = 0; i < 46; i++)" in bootstrap
+        and "CreateInfected(new Vector3(0f, 1f, 101f), 45);" in bootstrap,
     "relay station infected avoid all searchable objective positions": all(
         spawn not in bootstrap
         for spawn in (
