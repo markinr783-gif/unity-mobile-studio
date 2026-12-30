@@ -48,16 +48,22 @@ jobs:
           mkdir -p .build
           base64 --decode .build/badthefauto-dev.keystore.b64 > .build/badthefauto-dev.keystore
           test -s .build/badthefauto-dev.keystore
-      - name: Build both editors
-        run: gradle --no-daemon clean :blender-mobile:assembleDebug :unreal-mobile:assembleDebug --stacktrace
+      - name: Build debug APKs and optimized Bad Thef Auto release
+        run: gradle --no-daemon clean :blender-mobile:assembleDebug :unreal-mobile:assembleDebug :unreal-mobile:assembleRelease --stacktrace
       - name: Prepare APK files
         shell: bash
         run: |
           mkdir -p artifacts
           cp blender-mobile/build/outputs/apk/debug/blender-mobile-debug.apk artifacts/Blender-Mobile-debug.apk 2>/dev/null || cp blender-mobile/build/outputs/apk/debug/*.apk artifacts/Blender-Mobile-debug.apk
           cp unreal-mobile/build/outputs/apk/debug/unreal-mobile-debug.apk artifacts/Unreal-Mobile-debug.apk 2>/dev/null || cp unreal-mobile/build/outputs/apk/debug/*.apk artifacts/Unreal-Mobile-debug.apk
+          RELEASE_APK="$(find unreal-mobile/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          test -n "$RELEASE_APK"
+          cp "$RELEASE_APK" artifacts/Bad-Thef-Auto-release-unsigned.apk
           test -s artifacts/Blender-Mobile-debug.apk
           test -s artifacts/Unreal-Mobile-debug.apk
+          test -s artifacts/Bad-Thef-Auto-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/Unreal-Mobile-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Unreal-Mobile-debug.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='23' versionName='0.15.2'"
       - name: Upload installable APKs
         uses: actions/upload-artifact@v4
         with:
