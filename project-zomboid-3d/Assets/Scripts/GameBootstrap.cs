@@ -557,12 +557,12 @@ namespace LastDays
             CreateInfected(new Vector3(-67f, 1f, -54f), 25);
             CreateInfected(new Vector3(-43f, 1f, -55f), 26);
             CreateInfected(new Vector3(-58f, 1f, -66f), 27);
-            // Industrial depot perimeter patrols; stable IDs preserve kills across saves.
-            CreateInfected(new Vector3(37f, 1f, -44f), 28);
-            CreateInfected(new Vector3(61f, 1f, -44f), 29);
-            CreateInfected(new Vector3(37f, 1f, -57f), 30);
-            CreateInfected(new Vector3(61f, 1f, -57f), 31);
-            CreateInfected(new Vector3(49f, 1f, -63f), 32);
+            // Warehouse infected stay inside the open floor plan so direct sound pursuit is not blocked by exterior walls.
+            CreateInfected(new Vector3(46f, 1f, -44.8f), 28);
+            CreateInfected(new Vector3(52f, 1f, -44.8f), 29);
+            CreateInfected(new Vector3(45f, 1f, -54.5f), 30);
+            CreateInfected(new Vector3(52f, 1f, -54.5f), 31);
+            CreateInfected(new Vector3(49f, 1f, -50.5f), 32);
         }
 
         private void CreateInfected(Vector3 position, int variant)
