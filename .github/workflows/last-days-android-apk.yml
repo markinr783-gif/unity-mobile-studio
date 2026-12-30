@@ -22,7 +22,17 @@ jobs:
           restore-keys: |
             unity-library-android-2022.3.62f3-
 
-      - name: Check Unity license secret\n        shell: bash\n        env:\n          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}\n        run: |\n          if [ -z "${UNITY_LICENSE:-}" ]; then\n            echo "::error::Add the UNITY_LICENSE repository secret before running this workflow."\n            exit 1\n          fi\n\n      - name: Build Android APK with Unity
+      - name: Check Unity license secret
+        shell: bash
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -z "${UNITY_LICENSE:-}" ]; then
+            echo "::error::Add the UNITY_LICENSE repository secret before running this workflow."
+            exit 1
+          fi
+
+      - name: Build Android APK with Unity
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
