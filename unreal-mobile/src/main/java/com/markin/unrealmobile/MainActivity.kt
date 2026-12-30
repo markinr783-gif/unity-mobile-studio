@@ -2,17 +2,23 @@ package com.markin.unrealmobile
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ContentValues
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.text.InputType
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.PixelCopy
 import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
@@ -36,6 +42,7 @@ private const val MAX_WORLD_ACTORS = 4_096
 private const val MAX_ACTOR_MESH_FLOATS = 300_000
 private const val MAX_TOTAL_MESH_FLOATS = 900_000
 private const val BANK_BOX_FLOATS = 108
+private const val GAME_PHOTO_RELATIVE_PATH = "Pictures/BadThefAuto/"
 
 class MainActivity : Activity() {
     private lateinit var title: TextView
@@ -214,6 +221,8 @@ class MainActivity : Activity() {
                 .setNegativeButton("ЗАКРЫТЬ", null)
                 .show()
         }
+        tool("Фото") { captureGamePhoto() }
+        tool("Галерея") { showGamePhotoGallery() }
         devTool("AI Bridge") { showAiBridge() }
         devTool("Add Wall") { renderer.addActor(1); refresh() }
         devTool("Add Coin") { renderer.addActor(2); refresh() }
@@ -458,6 +467,162 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+
+    @Volatile
+    private var photoCapturePending = false
+
+    // Copy only the live 3D surface: Android buttons and HUD are kept out of game photos.
+    private fun captureGamePhoto() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Toast.makeText(this, "Для альбома BadThefAuto требуется Android 10 или новее", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (photoCapturePending) {
+            Toast.makeText(this, "Снимок уже сохраняется", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!::viewport.isInitialized || viewport.width <= 0 || viewport.height <= 0) {
+            Toast.makeText(this, "Игровая сцена ещё не готова к снимку", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val bitmap = try {
+            Bitmap.createBitmap(viewport.width, viewport.height, Bitmap.Config.ARGB_8888)
+        } catch (error: Exception) {
+            Toast.makeText(this, "Не удалось подготовить снимок: " + (error.message ?: "ошибка памяти"), Toast.LENGTH_LONG).show()
+            return
+        }
+        photoCapturePending = true
+        try {
+            PixelCopy.request(viewport, bitmap, { result ->
+                if (result != PixelCopy.SUCCESS) {
+                    photoCapturePending = false
+                    bitmap.recycle()
+                    Toast.makeText(this, "Не удалось захватить кадр игры (код $result)", Toast.LENGTH_LONG).show()
+                } else {
+                    Thread({
+                        try {
+                            storeGamePhoto(bitmap)
+                            runOnUiThread {
+                                photoCapturePending = false
+                                Toast.makeText(
+                                    this,
+                                    "Фото сохранено: Pictures/BadThefAuto",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        } catch (error: Exception) {
+                            runOnUiThread {
+                                photoCapturePending = false
+                                Toast.makeText(
+                                    this,
+                                    "Ошибка сохранения фото: " + (error.message ?: "неизвестная ошибка"),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }, "BadThefAutoPhotoSave").start()
+                }
+            }, Handler(Looper.getMainLooper()))
+        } catch (error: Exception) {
+            photoCapturePending = false
+            bitmap.recycle()
+            Toast.makeText(this, "Камера недоступна: " + (error.message ?: "ошибка захвата"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // MediaStore creates the album automatically and makes saved images visible to Gallery apps.
+    private fun storeGamePhoto(bitmap: Bitmap): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "BadThefAuto_${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, GAME_PHOTO_RELATIVE_PATH)
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Android не создал запись для фотографии")
+        try {
+            val stream = contentResolver.openOutputStream(uri, "w")
+                ?: throw IllegalStateException("Не удалось открыть файл фотографии")
+            stream.use {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 94, it)) {
+                    throw IllegalStateException("Не удалось закодировать JPEG")
+                }
+            }
+            val ready = ContentValues().apply {
+                put(MediaStore.Images.Media.IS_PENDING, 0)
+            }
+            if (contentResolver.update(uri, ready, null, null) <= 0) {
+                throw IllegalStateException("Не удалось завершить сохранение фотографии")
+            }
+            return uri
+        } catch (error: Exception) {
+            contentResolver.delete(uri, null, null)
+            throw error
+        }
+    }
+
+    private fun showGamePhotoGallery() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Toast.makeText(this, "Альбом BadThefAuto доступен на Android 10 и новее", Toast.LENGTH_LONG).show()
+            return
+        }
+        val photos = mutableListOf<Pair<Uri, String>>()
+        try {
+            val projection = arrayOf(
+                MediaStore.Images.Media._ID,
+                MediaStore.Images.Media.DISPLAY_NAME
+            )
+            val selection = "${MediaStore.Images.Media.RELATIVE_PATH} = ?"
+            contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                arrayOf(GAME_PHOTO_RELATIVE_PATH),
+                "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+                    val name = cursor.getString(nameColumn) ?: "Фото BadThefAuto"
+                    val uri = Uri.withAppendedPath(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toString())
+                    photos.add(uri to name)
+                }
+            }
+        } catch (error: Exception) {
+            Toast.makeText(this, "Не удалось прочитать фото: " + (error.message ?: "ошибка галереи"), Toast.LENGTH_LONG).show()
+            return
+        }
+
+        if (photos.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("BAD THEF AUTO · ФОТО")
+                .setMessage("В альбоме пока нет снимков. Нажми «Фото», чтобы сохранить кадр игровой сцены.")
+                .setPositiveButton("ПОНЯТНО", null)
+                .show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("BAD THEF AUTO · ФОТО (${photos.size})")
+            .setItems(photos.map { it.second }.toTypedArray()) { _, index ->
+                val imageIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(photos[index].first, "image/jpeg")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    startActivity(Intent.createChooser(imageIntent, "Открыть фото"))
+                } catch (error: Exception) {
+                    Toast.makeText(this, "На устройстве нет приложения для просмотра фото", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("ЗАКРЫТЬ", null)
+            .show()
     }
 
     override fun onPause() {
