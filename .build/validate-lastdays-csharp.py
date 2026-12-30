@@ -980,7 +980,7 @@ android_build = android_build_path.read_text(encoding="utf-8")
 android_build_checks = {
     "CI build uses the enabled Unity build scenes": "EditorBuildSettings.scenes" in android_build and "scene.enabled" in android_build,
     "CI build fails on missing scene assets": "Path.Combine(projectRoot, scene)" in android_build and "File.Exists(absoluteScenePath)" in android_build,
-    "Android output is a standalone APK": '"/LastDays-Android.apk"' in android_build and "buildAppBundle = false" in android_build,
+    "Android output is a standalone APK": '"LastDays-Android.apk"' in android_build and "buildAppBundle = false" in android_build,
     "Android scripting backend is IL2CPP": "ScriptingImplementation.IL2CPP" in android_build,
     "Android package targets ARM64": "AndroidArchitecture.ARM64" in android_build,
     "build paths are anchored to the Unity project": "Directory.GetParent(Application.dataPath).FullName" in android_build and "Path.Combine(projectRoot, \"Build\", \"Android\")" in android_build,
