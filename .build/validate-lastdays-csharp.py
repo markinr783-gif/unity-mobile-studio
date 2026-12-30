@@ -207,6 +207,54 @@ if failed_startup_checks:
     sys.exit(1)
 print(f"Startup and combat regression validation passed: {len(startup_checks)} checks.")
 
+# Guard persistent world state so pickups, searched containers and killed infected
+# remain absent after loading, while a fresh run restores the world.
+world_pickup_path = SOURCE_ROOT / "WorldPickup.cs"
+searchable_path = SOURCE_ROOT / "SearchableContainer.cs"
+zombie_path = SOURCE_ROOT / "ZombieAI.cs"
+world_pickup = world_pickup_path.read_text(encoding="utf-8")
+searchable = searchable_path.read_text(encoding="utf-8")
+zombie = zombie_path.read_text(encoding="utf-8")
+world_persistence_checks = {
+    "collected supplies are persisted before they are destroyed":
+        'PlayerPrefs.SetInt(pickup.persistenceKey, 1);' in world_pickup
+        and world_pickup.index('PlayerPrefs.SetInt(pickup.persistenceKey, 1);')
+        < world_pickup.index("Destroy(pickup.gameObject);"),
+    "collected supplies are omitted when the world is rebuilt":
+        '"LastDays.WorldPickup." + type' in bootstrap
+        and "persistentWorldKeys.Add(persistenceKey);" in bootstrap
+        and "if (PlayerPrefs.GetInt(persistenceKey, 0) != 0) return;" in bootstrap,
+    "searched containers are persisted before they are destroyed":
+        'PlayerPrefs.SetInt(container.persistenceKey, 1);' in searchable
+        and searchable.index('PlayerPrefs.SetInt(container.persistenceKey, 1);')
+        < searchable.index("Destroy(container.gameObject);"),
+    "searched containers are omitted when the world is rebuilt":
+        '"LastDays.WorldSearch."' in bootstrap
+        and "if (PlayerPrefs.GetInt(persistenceKey, 0) != 0) return;" in bootstrap,
+    "killed infected are recorded and skipped during world creation":
+        'PlayerPrefs.SetInt("LastDays.KilledZombie." + infectedId, 1);' in bootstrap
+        and 'PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;' in bootstrap,
+    "new game clears pickup and container flags tracked during world creation":
+        "foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);" in bootstrap
+        and "persistentWorldKeys.Clear();" in bootstrap
+        and "ClearPersistentWorldState();" in bootstrap,
+    "new game clears every supported killed-infected flag":
+        "for (int i = 0; i < 46; i++)" in bootstrap
+        and 'PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);' in bootstrap,
+    "world persistence is flushed to device storage":
+        world_pickup.count("PlayerPrefs.Save();") >= 1
+        and searchable.count("PlayerPrefs.Save();") >= 1
+        and "PlayerPrefs.Save();" in bootstrap,
+}
+failed_world_checks = [name for name, passed in world_persistence_checks.items() if not passed]
+if failed_world_checks:
+    print("\\nWORLD PERSISTENCE REGRESSION CHECK FAILED:")
+    for name in failed_world_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"World persistence validation passed: {len(world_persistence_checks)} checks.")
+
+
 
 
 
