@@ -1854,9 +1854,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 // vehicle centre. Reject it, otherwise the player exits inside the car
                 // and collision resolution can trap them there.
                 distance(candidate.first, candidate.second, vehicle.x, vehicle.z) >= 1.0f &&
+                    // Include the current vehicle in collision checks as well: the exit
+                    // point must be outside its mesh bounds, not merely away from its centre.
                     actors.none { actor ->
-                        actor !== vehicle &&
-                            actorBlocksPosition(candidate.first, candidate.second, actor, vehicleMode = false)
+                        actorBlocksPosition(candidate.first, candidate.second, actor, vehicleMode = false)
                     }
             } ?: return "NO ROOM TO EXIT"
             playerX = exitPoint.first
