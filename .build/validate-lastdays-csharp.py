@@ -993,3 +993,23 @@ if failed_android_build_checks:
         print(f"  - {name}")
     sys.exit(1)
 print(f"Android APK build configuration validation passed: {len(android_build_checks)} checks.")
+
+# The manual Android workflow must be valid YAML structure, not escaped newline text.
+workflow_path = ROOT / ".github" / "workflows" / "last-days-android-apk.yml"
+workflow_text = workflow_path.read_text(encoding="utf-8")
+android_workflow_checks = {
+    "Android workflow has a manual dispatch trigger": "workflow_dispatch:" in workflow_text,
+    "Unity license preflight is a separate valid step": "- name: Check Unity license secret\\n" not in workflow_text
+        and "- name: Check Unity license secret\n        shell: bash\n        env:" in workflow_text,
+    "Unity builder uses the pinned project editor version": "unityVersion: 2022.3.62f3" in workflow_text,
+    "Android workflow calls the project's build entry point": "LastDays.Editor.AndroidBuild.PerformBuild" in workflow_text,
+    "Android workflow verifies and uploads the generated APK": workflow_text.count("project-zomboid-3d/Build/Android/LastDays-Android.apk") >= 2
+        and "actions/upload-artifact@v4" in workflow_text,
+}
+failed_android_workflow_checks = [name for name, passed in android_workflow_checks.items() if not passed]
+if failed_android_workflow_checks:
+    print("\\nANDROID WORKFLOW VALIDATION FAILED:")
+    for name in failed_android_workflow_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Android workflow validation passed: {len(android_workflow_checks)} checks.")
