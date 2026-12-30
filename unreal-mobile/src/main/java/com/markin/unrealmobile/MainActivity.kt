@@ -3477,11 +3477,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else if (line.startsWith("f ")) {
                 val parts = line.split(Regex("\\s+"))
                 val indices = mutableListOf<Int>()
+                // OBJ faces must not be partially triangulated: silently skipping a
+                // bad index can connect unrelated vertices and create broken geometry.
+                if (parts.size < 4) return false
                 for (token in parts.drop(1)) {
-                    val rawIndex = token.substringBefore('/').toIntOrNull() ?: continue
+                    val indexText = token.substringBefore('/')
+                    val rawIndex = indexText.toIntOrNull() ?: return false
+                    if (rawIndex == 0) return false
                     val resolved = if (rawIndex > 0) rawIndex - 1 else vertices.size + rawIndex
-                    if (resolved in vertices.indices) indices.add(resolved)
+                    if (resolved !in vertices.indices) return false
+                    indices.add(resolved)
                 }
+                if (indices.size < 3) return false
                 if (indices.size >= 3) {
                     for (i in 1 until indices.size - 1) {
                         if (triangles.size >= 30_000) return false
