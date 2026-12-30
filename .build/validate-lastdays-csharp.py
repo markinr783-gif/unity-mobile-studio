@@ -514,6 +514,37 @@ if failed_interior_detail_checks:
     sys.exit(1)
 print(f"Interior detail validation passed: {len(interior_detail_checks)} checks.")
 
+# In isometric mode, nearby interior walls must yield the view into rooms and return afterward.
+def method_segment(source, start_marker, end_marker):
+    start = source.index(start_marker)
+    end = source.index(end_marker, start + len(start_marker))
+    return source[start:end]
+
+wall_reveal_checks = {
+    "starter house interior walls reveal the room":
+        "CreateIsometricOccluder(" in method_segment(bootstrap, "private void BuildStarterHouseInterior", "private void BuildLootHouseInterior"),
+    "loot house partitions reveal the rooms":
+        "CreateIsometricOccluder(" in method_segment(bootstrap, "private void BuildLootHouseInterior", "private void BuildStreetDetails"),
+    "pharmacy interior walls reveal the shop":
+        "CreateIsometricOccluder(" in method_segment(bootstrap, "private void BuildPharmacy", "private void BuildHospital"),
+    "hospital walls and corridor dividers reveal treatment rooms":
+        "CreateIsometricOccluder(" in method_segment(bootstrap, "private void BuildHospital", "private void BuildUndergroundTunnel"),
+    "school camp walls reveal the survivor shelter":
+        "CreateIsometricOccluder(" in method_segment(bootstrap, "private void BuildSchoolCamp", "private GameObject CreatePrimitive"),
+    "wall occluder uses the established proximity visibility component":
+        "private GameObject CreateIsometricOccluder(" in bootstrap
+        and "visibility.Initialize(hideRadius);" in bootstrap,
+    "walls only hide in isometric view and restore when the player leaves":
+        "player.IsIsometric" in bootstrap and "roofRenderer.enabled = !shouldHide;" in bootstrap,
+}
+failed_wall_reveal_checks = [name for name, passed in wall_reveal_checks.items() if not passed]
+if failed_wall_reveal_checks:
+    print("\nISOMETRIC WALL REVEAL REGRESSION CHECK FAILED:")
+    for name in failed_wall_reveal_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Isometric wall reveal validation passed: {len(wall_reveal_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
