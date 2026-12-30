@@ -283,6 +283,30 @@ if failed_obstacle_checks:
     sys.exit(1)
 print(f"Infected steering validation passed: {len(obstacle_steering_checks)} checks.")
 
+# Sound stimuli must reject corrupt values and remain bounded for mobile AI.
+noise_checks = {
+    "sound stimuli reject non-finite position and radius values":
+        "IsFiniteNoiseValue(position.x)" in bootstrap
+        and "IsFiniteNoiseValue(position.y)" in bootstrap
+        and "IsFiniteNoiseValue(position.z)" in bootstrap
+        and "IsFiniteNoiseValue(radius)" in bootstrap,
+    "sound stimuli reject non-finite durations":
+        "IsFiniteNoiseValue(duration)" in bootstrap,
+    "sound stimuli have bounded radius and lifetime":
+        "Mathf.Min(radius, 200f)" in bootstrap
+        and "Mathf.Min(duration, 30f)" in bootstrap,
+    "sound stimuli are ignored after game over or for non-positive values":
+        "if (IsGameOver ||" in bootstrap and "radius <= 0f || duration <= 0f) return;" in bootstrap,
+}
+failed_noise_checks = [name for name, passed in noise_checks.items() if not passed]
+if failed_noise_checks:
+    print("\\nSOUND STIMULUS VALIDATION FAILED:")
+    for name in failed_noise_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Sound stimulus validation passed: {len(noise_checks)} checks.")
+
+
 # Guard survivor inventory and statistics restoration against corrupt values.
 stats_path = SOURCE_ROOT / "SurvivalStats.cs"
 stats = stats_path.read_text(encoding="utf-8")
