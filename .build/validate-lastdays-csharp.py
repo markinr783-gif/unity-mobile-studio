@@ -290,6 +290,27 @@ print(f"World persistence validation passed: {len(world_persistence_checks)} che
 # Infected steering should probe obstacles for both pursuit and wandering.
 zombie_path = SOURCE_ROOT / "ZombieAI.cs"
 zombie = zombie_path.read_text(encoding="utf-8")
+infected_settings_checks = {
+    "infected settings are sanitized during Awake":
+        "SanitizeInfectedSettings();" in zombie[zombie.index("private void Awake"):zombie.index("private void SanitizeInfectedSettings")],
+    "infected health has finite bounded defaults":
+        "health = SafeFiniteClamp(health, 1f, 500f, 70f);" in zombie,
+    "infected movement speed has finite bounded defaults":
+        "moveSpeed = SafeFiniteClamp(moveSpeed, 0.1f, 5f, 1.35f);" in zombie,
+    "infected detection range has finite bounded defaults":
+        "detectionRange = SafeFiniteClamp(detectionRange, 1f, 60f, 19f);" in zombie,
+    "infected settings reject NaN and infinity":
+        "float.IsNaN(value) || float.IsInfinity(value)" in zombie
+        and "return Mathf.Clamp(value, min, max);" in zombie,
+}
+failed_infected_settings = [name for name, passed in infected_settings_checks.items() if not passed]
+if failed_infected_settings:
+    print("\\nINFECTED SETTINGS VALIDATION FAILED:")
+    for name in failed_infected_settings:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Infected settings validation passed: {len(infected_settings_checks)} checks.")
+
 steering_method = zombie[zombie.index("private Vector3 GetSteeredDirection"):zombie.index("private Vector3 ApplyCrowdSeparation")]
 zombie_update = zombie[zombie.index("private void Update()"):zombie.index("private bool HasLineOfSight")]
 obstacle_steering_checks = {
