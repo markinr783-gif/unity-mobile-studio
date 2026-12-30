@@ -258,11 +258,23 @@ print(f"World persistence validation passed: {len(world_persistence_checks)} che
 # Infected steering should probe obstacles for both pursuit and wandering.
 zombie_path = SOURCE_ROOT / "ZombieAI.cs"
 zombie = zombie_path.read_text(encoding="utf-8")
+steering_method = zombie[zombie.index("private Vector3 GetSteeredDirection"):zombie.index("private Vector3 ApplyCrowdSeparation")]
+zombie_update = zombie[zombie.index("private void Update()"):zombie.index("private bool HasLineOfSight")]
 obstacle_steering_checks = {
-    "infected pursuit uses obstacle-aware steering":
-        "AvoidObstacles(ApplyCrowdSeparation(flat.normalized))" in zombie,
-    "infected wandering uses obstacle-aware steering":
-        "AvoidObstacles(ApplyCrowdSeparation(direction))" in zombie,
+    "infected pursuit uses cached obstacle-aware steering":
+        "Vector3 direction = GetSteeredDirection(desiredDirection);" in zombie_update,
+    "infected wandering uses cached obstacle-aware steering":
+        "direction = GetSteeredDirection(direction);" in zombie,
+    "steering physics refresh is throttled to a mobile-friendly interval":
+        "Random.Range(0.10f, 0.16f)" in steering_method
+        and "Time.time >= nextSteeringUpdateAt" in steering_method,
+    "crowd separation and obstacle probes run only on a steering refresh":
+        "ApplyCrowdSeparation(desiredDirection.normalized)" in steering_method
+        and "AvoidObstacles(" in steering_method
+        and "ApplyCrowdSeparation(" not in zombie_update,
+    "cached steering returns a normalized direction":
+        "cachedSteeringDirection.Normalize();" in steering_method
+        and "return cachedSteeringDirection;" in steering_method,
     "obstacle probes use non-allocating physics query semantics":
         "Physics.SphereCast(origin, probeRadius, desiredDirection" in zombie
         and "QueryTriggerInteraction.Ignore" in zombie,
