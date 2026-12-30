@@ -1040,6 +1040,13 @@ android_workflow_checks = {
     "Android workflow calls the project's build entry point": "LastDays.Editor.AndroidBuild.PerformBuild" in workflow_text,
     "Android workflow verifies and uploads the generated APK": workflow_text.count("project-zomboid-3d/Build/Android/LastDays-Android.apk") >= 2
         and "actions/upload-artifact@v4" in workflow_text,
+    "Android workflow checks APK archive integrity":
+        "zipfile.ZipFile(apk)" in workflow_text and "archive.testzip()" in workflow_text,
+    "Android workflow requires the APK manifest":
+        '"AndroidManifest.xml" not in names' in workflow_text,
+    "Android workflow requires ARM64 IL2CPP libraries":
+        "lib/arm64-v8a/libil2cpp.so" in workflow_text
+        and "lib/arm64-v8a/libunity.so" in workflow_text,
 }
 failed_android_workflow_checks = [name for name, passed in android_workflow_checks.items() if not passed]
 if failed_android_workflow_checks:
