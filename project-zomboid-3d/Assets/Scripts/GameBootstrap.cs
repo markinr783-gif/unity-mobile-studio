@@ -585,12 +585,12 @@ namespace LastDays
             CreateInfected(new Vector3(41f, 1f, 73f), 35);
             CreateInfected(new Vector3(57f, 1f, 73f), 36);
             CreateInfected(new Vector3(49f, 1f, 78f), 37);
-            // Relay station infected guard the generator room and signal console.
-            CreateInfected(new Vector3(44f, 1f, -7f), 38);
-            CreateInfected(new Vector3(54f, 1f, -7f), 39);
-            CreateInfected(new Vector3(44f, 1f, -15f), 40);
-            CreateInfected(new Vector3(54f, 1f, -15f), 41);
-            CreateInfected(new Vector3(49f, 1f, -11f), 42);
+            // Keep relay station infected off the three searchable objective positions.
+            CreateInfected(new Vector3(42f, 1f, -8f), 38);
+            CreateInfected(new Vector3(56f, 1f, -8f), 39);
+            CreateInfected(new Vector3(42f, 1f, -17f), 40);
+            CreateInfected(new Vector3(56f, 1f, -17f), 41);
+            CreateInfected(new Vector3(49f, 1f, -13f), 42);
         }
 
         private void CreateInfected(Vector3 position, int variant)
