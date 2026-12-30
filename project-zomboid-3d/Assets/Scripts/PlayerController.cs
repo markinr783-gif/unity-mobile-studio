@@ -325,6 +325,24 @@ namespace LastDays
             }
         }
 
+        private bool HasMeleeLineOfSight(ZombieAI zombie)
+        {
+            if (zombie == null) return false;
+
+            Vector3 origin = transform.position + Vector3.up * 0.95f;
+            Vector3 targetPoint = zombie.transform.position + Vector3.up * 0.9f;
+            Vector3 ray = targetPoint - origin;
+            float distance = ray.magnitude;
+            if (distance <= 0.01f) return true;
+
+            if (!Physics.Raycast(origin, ray / distance, out RaycastHit hit, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return true;
+
+            Transform hitTransform = hit.transform;
+            return hitTransform == zombie.transform || hitTransform.IsChildOf(zombie.transform);
+        }
+
         public void Attack()
         {
             if (attackCooldown > 0f || GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
@@ -352,6 +370,7 @@ namespace LastDays
                 float distance = toZombie.sqrMagnitude;
                 if (distance > maxDistanceSqr ||
                     Vector3.Dot(transform.forward, toZombie.normalized) < minFacingDot) continue;
+                if (!HasMeleeLineOfSight(zombie)) continue;
                 if (distance < nearestDistance) { nearestDistance = distance; nearest = zombie; }
             }
             for (int i = 0; i < hitCount; i++) attackHits[i] = null;
