@@ -895,3 +895,25 @@ if failed_tree_collision_checks:
 print(f"Tree collision validation passed: {len(tree_collision_checks)} checks.")
 
 
+
+
+# Infected melee damage must recheck visibility immediately before striking.
+infected_melee_checks = {
+    "melee strike requires cached player visibility":
+        "if (seesPlayer && playerDistance <= 1.45f && Time.time >= attackTimer" in zombie,
+    "melee strike performs a fresh line-of-sight raycast":
+        "game.PlayerStats != null && HasLineOfSight(target))" in zombie,
+    "line-of-sight ray ignores trigger volumes":
+        "Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))" in zombie[
+            zombie.index("private bool HasLineOfSight"):zombie.index("private void CacheInfectedRig")
+        ],
+}
+failed_infected_melee_checks = [
+    name for name, passed in infected_melee_checks.items() if not passed
+]
+if failed_infected_melee_checks:
+    print("\\nINFECTED MELEE LINE-OF-SIGHT VALIDATION FAILED:")
+    for name in failed_infected_melee_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Infected melee line-of-sight validation passed: {len(infected_melee_checks)} checks.")
