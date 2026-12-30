@@ -2356,11 +2356,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             drivingVehicle = null
             return "EXITED VEHICLE"
         }
-        val nearest = actors.filter { it.kind == 19 }
-            .map { it to distance(playerX, playerZ, it.x, it.z) }
+        val deliveryVanOnly = cityWorld && prologueComplete && missionStage == 10
+        val nearest = actors.filter { actor ->
+            actor.kind == 19 && (!deliveryVanOnly || actor.style == 10)
+        }.map { it to distance(playerX, playerZ, it.x, it.z) }
             .filter { it.second < 2.0f && hasClearShot(it.first) }
             .minByOrNull { it.second }?.first
-        if (nearest == null) return "NO CAR NEARBY / CHECK CLEAR ACCESS"
+        if (nearest == null) {
+            return if (deliveryVanOnly) "НАЙДИ ФУРГОН ДЛЯ ДОСТАВКИ" else "NO CAR NEARBY / CHECK CLEAR ACCESS"
+        }
         playerX = nearest.x
         playerZ = nearest.z
         drivingVehicle = nearest
@@ -2627,6 +2631,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             drivingVehicle?.z = playerZ
         }
         if (cityWorld && prologueComplete && missionStage == 10 && driving &&
+            drivingVehicle?.style == 10 &&
             distance(playerX, playerZ, 27.0f, -8.0f) < 3.2f) {
             missionStage = 11
             wantedLevel = 0
@@ -2871,7 +2876,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             return "НАЙДИ ЗАПЕЧАТАННУЮ КОРОБКУ У СКЛАДА."
         }
         if (missionStage == 10) {
-            return if (driving) "ДОСТАВЬ ГРУЗ НА АВТОБУСНЫЙ ТЕРМИНАЛ — НЕ ПОТЕРЯЙ ФУРГОН." else "СЯДЬ В ФУРГОН И ДОСТАВЬ КОРОБКУ НА АВТОБУСНЫЙ ТЕРМИНАЛ."
+            return when {
+                driving && drivingVehicle?.style == 10 ->
+                    "ДОСТАВЬ ГРУЗ НА АВТОБУСНЫЙ ТЕРМИНАЛ — НЕ ПОТЕРЯЙ ФУРГОН."
+                driving ->
+                    "ЭТО НЕ ФУРГОН ДЛЯ ДОСТАВКИ. ВЫЙДИ И НАЙДИ НУЖНУЮ МАШИНУ."
+                else ->
+                    "СЯДЬ В ФУРГОН ДЛЯ ДОСТАВКИ И ОТВЕЗИ КОРОБКУ НА АВТОБУСНЫЙ ТЕРМИНАЛ."
+            }
         }
         if (missionStage == 11) {
             if (driving) return "ОСТАНОВИСЬ У ТЕРМИНАЛА И ВЫЙДИ ИЗ МАШИНЫ."
@@ -2929,7 +2941,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                             bankBox(0f, -0.02f, 0.78f, 0.58f, 0.20f, 0.24f),
                             bankBox(0f, 0.03f, -0.96f, 0.58f, 0.18f, 0.16f)
                         )
-                        actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4))
+                        // style=10 marks the mission vehicle; other cars cannot complete this delivery.
+                        actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4, style = 10))
                         return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / МИССИЯ 4 — НОЧНАЯ ДОСТАВКА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
                     }
                 }
@@ -3217,6 +3230,20 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else 25f
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)
             prologueComplete = root.optBoolean("prologueComplete", false)
+            if (cityWorld && prologueComplete && missionStage == 10 &&
+                actors.none { it.kind == 19 && it.style == 10 }) {
+                // Older saves stored all vehicles without a mission marker.
+                // Tag the vehicle nearest the saved player location to keep a delivery
+                // already in progress playable after this update.
+                val savedDriving = root.optBoolean("driving", false)
+                val paintedVans = actors.filter { it.kind == 19 && it.paint == 4 }
+                val candidates = when {
+                    savedDriving -> actors.filter { it.kind == 19 }
+                    paintedVans.isNotEmpty() -> paintedVans
+                    else -> actors.filter { it.kind == 19 }
+                }
+                candidates.minByOrNull { distance(playerX, playerZ, it.x, it.z) }?.style = 10
+            }
             if (cityWorld && prologueComplete) {
                 // Older city saves stored two traffic cars without route IDs. Give the
                 // second car its opposing route and add any missing cross-street streams.
@@ -3737,33 +3764,19 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                             3 -> -90f
                             else -> 0f
                         } else 0f
-                        fun drawVehicleDetail(
-                            px: Float, py: Float, pz: Float,
-                            sx: Float, sy: Float, sz: Float,
-                            color: FloatArray, round: Boolean
-                        ) {
-                            Matrix.setIdentityM(itemMatrix, 0)
-                            Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
-                            if (heading != 0f) Matrix.rotateM(itemMatrix, 0, heading, 0f, 1f, 0f)
-                            Matrix.translateM(itemMatrix, 0, px, py, pz)
-                            Matrix.scaleM(itemMatrix, 0, sx, sy, sz)
-                            val mesh = if (round) sphere else cube
-                            val count = if (round) sphere.capacity() / 3 else 36
-                            draw(mesh, GLES20.GL_TRIANGLES, count, color, combine(itemMatrix))
-                        }
                         for (wheelIndex in 0 until 4) {
                             val wheelX = if (wheelIndex < 2) -0.37f else 0.37f
                             val wheelZ = if (wheelIndex % 2 == 0) -0.76f else 0.76f
-                            drawVehicleDetail(wheelX, -0.36f, wheelZ,
+                            drawVehicleDetail(actor, heading, wheelX, -0.36f, wheelZ,
                                 0.14f, 0.14f, 0.11f, vehicleRubberColor, true)
                         }
                         // Front lamps and a broad windshield turn with horizontal traffic.
                         for (lampIndex in 0 until 2) {
                             val lampX = if (lampIndex == 0) -0.25f else 0.25f
-                            drawVehicleDetail(lampX, -0.20f, 1.245f,
+                            drawVehicleDetail(actor, heading, lampX, -0.20f, 1.245f,
                                 0.085f, 0.065f, 0.035f, vehicleLampColor, true)
                         }
-                        drawVehicleDetail(0f, 0.03f, 0.205f,
+                        drawVehicleDetail(actor, heading, 0f, 0.03f, 0.205f,
                             0.32f, 0.15f, 0.025f, vehicleGlassColor, false)
                     }
                     if (actor.kind == 22) {
@@ -3844,6 +3857,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val playerPhase = (frameNowNanos / (if (sprinting) 78_000_000L else 118_000_000L)).toFloat()
             drawHumanoid(snapshotPlayerX, snapshotPlayerZ, selectedHeroStyle(), playerPhase, playerMoving, true, covering)
         }
+    }
+
+    // A renderer method avoids allocating a captured local function for every car each frame.
+    private fun drawVehicleDetail(
+        actor: WorldActor, heading: Float,
+        px: Float, py: Float, pz: Float,
+        sx: Float, sy: Float, sz: Float,
+        color: FloatArray, round: Boolean
+    ) {
+        Matrix.setIdentityM(itemMatrix, 0)
+        Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
+        if (heading != 0f) Matrix.rotateM(itemMatrix, 0, heading, 0f, 1f, 0f)
+        Matrix.translateM(itemMatrix, 0, px, py, pz)
+        Matrix.scaleM(itemMatrix, 0, sx, sy, sz)
+        val mesh = if (round) sphere else cube
+        val count = if (round) sphere.capacity() / 3 else 36
+        draw(mesh, GLES20.GL_TRIANGLES, count, color, combine(itemMatrix))
     }
 
     private fun drawHumanoid(x: Float, z: Float, outfit: Int, phase: Float, moving: Boolean, player: Boolean = false, crouching: Boolean = false) {
