@@ -27,6 +27,8 @@ namespace LastDays
         public Vector3 BusStationPosition { get; private set; }
         public Vector3 RelayStationPosition { get; private set; }
         public Vector3 FinalCheckpointPosition { get; private set; }
+        public bool FinalGeneratorRestored => finalGeneratorRestored;
+        public bool CampaignCompleted => campaignCompleted;
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
 
         public void EmitNoise(Vector3 position, float radius, float duration)
@@ -1534,9 +1536,10 @@ namespace LastDays
                 p + new Vector3(8.7f, 1.6f, 5.5f), new Vector3(8f, 3.2f, 7f), concrete, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Checkpoint shelter window",
                 p + new Vector3(4.65f, 2.1f, 5.5f), new Vector3(0.08f, 1.1f, 2.2f), glass, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Checkpoint gate arm",
-                p + new Vector3(0f, 1.45f, -11.3f), new Vector3(7.5f, 0.18f, 0.18f), warning, worldRoot)
-                .GetComponent<Collider>().enabled = false;
+            GameObject gateArm = CreatePrimitive(PrimitiveType.Cube, "Checkpoint gate arm",
+                p + new Vector3(0f, 1.45f, -11.3f), new Vector3(7.5f, 0.18f, 0.18f), warning, worldRoot);
+            gateArm.GetComponent<Collider>().enabled = false;
+            gateArm.AddComponent<FinalCheckpointGate>().Initialize();
 
             GameObject beaconObject = new GameObject("Northern checkpoint beacon light");
             beaconObject.transform.SetParent(worldRoot, true);
