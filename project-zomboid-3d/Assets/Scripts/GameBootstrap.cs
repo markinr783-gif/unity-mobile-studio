@@ -34,10 +34,21 @@ namespace LastDays
 
         public void EmitNoise(Vector3 position, float radius, float duration)
         {
-            if (radius <= 0f || duration <= 0f || IsGameOver) return;
+            if (IsGameOver || !IsFiniteNoiseValue(position.x) ||
+                !IsFiniteNoiseValue(position.y) || !IsFiniteNoiseValue(position.z) ||
+                !IsFiniteNoiseValue(radius) || !IsFiniteNoiseValue(duration) ||
+                radius <= 0f || duration <= 0f) return;
+
+            // Keep malformed or extreme callers from creating effectively global,
+            // permanent sound events that overload infected perception.
             recentNoisePosition = position;
-            recentNoiseRadius = radius;
-            recentNoiseUntil = Time.time + duration;
+            recentNoiseRadius = Mathf.Min(radius, 200f);
+            recentNoiseUntil = Time.time + Mathf.Min(duration, 30f);
+        }
+
+        private static bool IsFiniteNoiseValue(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
         public bool TryGetActiveNoise(out Vector3 position, out float radius)
