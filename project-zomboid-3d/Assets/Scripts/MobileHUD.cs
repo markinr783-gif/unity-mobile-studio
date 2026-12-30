@@ -81,11 +81,17 @@ namespace LastDays
             MoveInput = Vector2.zero;
             SprintHeld = false;
             SneakHeld = false;
-            LookSensitivity = PlayerPrefs.GetFloat("LastDays.LookSensitivity", 0.12f);
-            AudioListener.volume = PlayerPrefs.GetFloat("LastDays.Volume", 1f);
-            graphicsPreset = PlayerPrefs.GetInt("LastDays.GraphicsPreset", 1);
+            float savedLookSensitivity = PlayerPrefs.GetFloat("LastDays.LookSensitivity", 0.12f);
+            LookSensitivity = !float.IsNaN(savedLookSensitivity) && !float.IsInfinity(savedLookSensitivity)
+                ? Mathf.Clamp(savedLookSensitivity, 0.04f, 0.30f) : 0.12f;
+            float savedVolume = PlayerPrefs.GetFloat("LastDays.Volume", 1f);
+            AudioListener.volume = !float.IsNaN(savedVolume) && !float.IsInfinity(savedVolume)
+                ? Mathf.Clamp01(savedVolume) : 1f;
+            graphicsPreset = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.GraphicsPreset", 1), 0, 2);
             graphicsShadows = PlayerPrefs.GetInt("LastDays.GraphicsShadows", 1) != 0;
             graphicsFps = PlayerPrefs.GetInt("LastDays.GraphicsFPS", 45);
+            if (graphicsFps != 30 && graphicsFps != 45 && graphicsFps != 60)
+                graphicsFps = 45;
             renderScaleIndex = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.RenderScale", 0), 0, 2);
             LoadCharacterProfile();
             menuBackground = Resources.Load<Texture2D>("LastDays/Menu/menu_background");
@@ -708,12 +714,12 @@ namespace LastDays
                 ApplyGraphicsSettings();
             }
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.705f, width - 48f, 26f), "Чувствительность камеры", label);
-            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.755f, width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
+            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.675f, width - 48f, 26f), "Чувствительность камеры", label);
+            float sensitivity = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.725f, width - 48f, 22f), LookSensitivity, 0.04f, 0.30f);
             if (!Mathf.Approximately(sensitivity, LookSensitivity)) { LookSensitivity = sensitivity; PlayerPrefs.SetFloat("LastDays.LookSensitivity", sensitivity); }
 
-            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.755f, width - 48f, 26f), "Громкость", label);
-            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.805f, width - 48f, 22f), AudioListener.volume, 0f, 1f);
+            GUI.Label(new Rect(panel.x + 24f, panel.y + height * 0.775f, width - 48f, 26f), "Громкость", label);
+            float volume = GUI.HorizontalSlider(new Rect(panel.x + 24f, panel.y + height * 0.825f, width - 48f, 22f), AudioListener.volume, 0f, 1f);
             AudioListener.volume = volume;
             PlayerPrefs.SetFloat("LastDays.Volume", volume);
 
@@ -727,6 +733,13 @@ namespace LastDays
         private void ApplyGraphicsSettings()
         {
             graphicsPreset = Mathf.Clamp(graphicsPreset, 0, 2);
+            if (graphicsFps != 30 && graphicsFps != 45 && graphicsFps != 60)
+                graphicsFps = 45;
+            renderScaleIndex = Mathf.Clamp(renderScaleIndex, 0, RenderScales.Length - 1);
+            LookSensitivity = !float.IsNaN(LookSensitivity) && !float.IsInfinity(LookSensitivity)
+                ? Mathf.Clamp(LookSensitivity, 0.04f, 0.30f) : 0.12f;
+            AudioListener.volume = !float.IsNaN(AudioListener.volume) && !float.IsInfinity(AudioListener.volume)
+                ? Mathf.Clamp01(AudioListener.volume) : 1f;
             QualitySettings.shadows = graphicsPreset == 0 || !graphicsShadows ? ShadowQuality.Disable : ShadowQuality.HardOnly;
             QualitySettings.shadowResolution = graphicsPreset == 2 ? ShadowResolution.High : ShadowResolution.Low;
             QualitySettings.shadowDistance = graphicsPreset == 2 ? 55f : graphicsPreset == 1 ? 32f : 0f;
