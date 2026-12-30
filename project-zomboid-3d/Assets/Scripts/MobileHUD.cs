@@ -192,7 +192,13 @@ namespace LastDays
             Invoke(nameof(ClearMessage), 4f);
         }
         private void ClearMessage() { if (messageText != null) messageText.text = ""; }
-        private void ToggleSprint() { SprintHeld = !SprintHeld; }
+        private void ToggleSprint()
+        {
+            SprintHeld = !SprintHeld;
+            SetMessage(SprintHeld
+                ? "БЕГ СОЗДАЁТ ШУМ — ЗАРАЖЁННЫЕ МОГУТ УСЛЫШАТЬ ТЕБЯ."
+                : "Ты сбавил темп и движешься тише.");
+        }
 
         private void ToggleCameraMode()
         {
