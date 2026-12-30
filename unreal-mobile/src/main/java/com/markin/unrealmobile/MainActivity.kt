@@ -1725,7 +1725,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
-    fun toggleVehicle(): Boolean = vehicleActionText() == "ENTERED VEHICLE"
+    fun toggleVehicle(): Boolean {
+        val wasDriving = driving
+        vehicleActionText()
+        // Mission-specific entry messages differ from the generic message, but
+        // entering or leaving a vehicle must still report a successful toggle.
+        return wasDriving != driving
+    }
 
     fun toggleGrid() {
         showGrid = !showGrid
