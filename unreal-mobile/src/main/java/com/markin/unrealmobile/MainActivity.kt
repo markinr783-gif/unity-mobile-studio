@@ -35,6 +35,7 @@ private const val MAX_AI_COMMAND_CHARS = 64_000
 private const val MAX_WORLD_ACTORS = 4_096
 private const val MAX_ACTOR_MESH_FLOATS = 300_000
 private const val MAX_TOTAL_MESH_FLOATS = 900_000
+private const val BANK_BOX_FLOATS = 108
 
 class MainActivity : Activity() {
     private lateinit var title: TextView
@@ -499,6 +500,23 @@ private data class WorldActor(
         }
         halfWidth to halfDepth
     }
+    // Compound bank pieces keep their own exact local bounds; a single merged AABB
+    // around several separated wall sections would incorrectly seal the whole lobby.
+    val collisionBounds: FloatArray? by lazy(LazyThreadSafetyMode.NONE) {
+        val vertices = mesh ?: return@lazy null
+        if (vertices.size < 3 || vertices.size % 3 != 0) return@lazy null
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minZ = Float.POSITIVE_INFINITY
+        var maxZ = Float.NEGATIVE_INFINITY
+        for (index in vertices.indices step 3) {
+            minX = minOf(minX, vertices[index])
+            maxX = maxOf(maxX, vertices[index])
+            minZ = minOf(minZ, vertices[index + 2])
+            maxZ = maxOf(maxZ, vertices[index + 2])
+        }
+        floatArrayOf(minX, maxX, minZ, maxZ)
+    }
 }
 
 private class WorldRenderer : GLSurfaceView.Renderer {
@@ -753,6 +771,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     private fun bankPart(kind: Int, vararg pieces: FloatArray) {
+        // Keep collision-critical bank geometry as individual boxes. Combining
+        // separated walls into one mesh would produce a solid rectangular AABB.
+        if (kind in setOf(6, 7, 8, 11, 12)) {
+            pieces.forEach { piece -> actors.add(WorldActor(kind, 0f, 0f, piece)) }
+            return
+        }
         val merged = ArrayList<Float>(pieces.sumOf { it.size })
         pieces.forEach { piece -> piece.forEach { merged.add(it) } }
         actors.add(WorldActor(kind, 0f, 0f, merged.toFloatArray()))
@@ -1329,7 +1353,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val blocked = actors.any { obstacle ->
                 obstacle !== target && obstacle !== drivingVehicle &&
                     when (obstacle.kind) {
-                        1, 17, 19, 21, 22, 23, 24 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
+                        1, 6, 7, 8, 11, 12, 17, 19, 21, 22, 23, 24 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
                         else -> false
                     }
             }
@@ -2405,6 +2429,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         vehicleMode: Boolean
     ): Boolean = when (actor.kind) {
         1 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.05f else 0.68f
+        6, 7, 8, 11, 12 -> {
+            val bounds = actor.collisionBounds
+            if (bounds != null) {
+                val clearance = if (vehicleMode) 0.52f else 0.30f
+                x > actor.x + bounds[0] - clearance &&
+                    x < actor.x + bounds[1] + clearance &&
+                    z > actor.z + bounds[2] - clearance &&
+                    z < actor.z + bounds[3] + clearance
+            } else {
+                distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.65f else 1.15f
+            }
+        }
         17 -> {
             val (halfWidth, halfDepth) = actor.collisionHalfExtents
             if (halfWidth > 0.001f && halfDepth > 0.001f) {
@@ -2526,14 +2562,29 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         component.toFloat()
                     }
                 }
-                actors.add(WorldActor(
-                    item.optInt("kind", 1).coerceIn(1, 37),
-                    actorX.toFloat(),
-                    actorZ.toFloat(),
-                    mesh,
-                    item.optInt("paint", 0).coerceIn(0, 4),
-                    item.optInt("style", 0).coerceIn(0, 10)
-                ))
+                val kind = item.optInt("kind", 1).coerceIn(1, 37)
+                val paint = item.optInt("paint", 0).coerceIn(0, 4)
+                val style = item.optInt("style", 0).coerceIn(0, 10)
+                // Older saves stored all bank wall/counter boxes in one mesh. Split
+                // those known box streams on load so their collision bounds stay exact.
+                val canSplitBankBoxes = mesh != null &&
+                    kind in setOf(6, 7, 8, 11, 12) &&
+                    mesh.size > BANK_BOX_FLOATS &&
+                    mesh.size % BANK_BOX_FLOATS == 0
+                val bankBoxCount = if (canSplitBankBoxes) mesh!!.size / BANK_BOX_FLOATS else 0
+                if (bankBoxCount > 0 && actors.size + bankBoxCount <= MAX_WORLD_ACTORS) {
+                    for (boxIndex in 0 until bankBoxCount) {
+                        val start = boxIndex * BANK_BOX_FLOATS
+                        actors.add(WorldActor(
+                            kind, actorX.toFloat(), actorZ.toFloat(),
+                            mesh!!.copyOfRange(start, start + BANK_BOX_FLOATS), paint, style
+                        ))
+                    }
+                } else {
+                    actors.add(WorldActor(
+                        kind, actorX.toFloat(), actorZ.toFloat(), mesh, paint, style
+                    ))
+                }
             }
             if (actors.isEmpty()) {
                 if (root.optString("worldMode", "custom") == "city") startCityGame()
