@@ -1851,9 +1851,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         }
         val nearest = actors.filter { it.kind == 19 }
             .map { it to distance(playerX, playerZ, it.x, it.z) }
-            .filter { it.second < 2.0f }
+            .filter { it.second < 2.0f && hasClearShot(it.first) }
             .minByOrNull { it.second }?.first
-        if (nearest == null) return "NO CAR NEARBY"
+        if (nearest == null) return "NO CAR NEARBY / CHECK CLEAR ACCESS"
         playerX = nearest.x
         playerZ = nearest.z
         drivingVehicle = nearest
