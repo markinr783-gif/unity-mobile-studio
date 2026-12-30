@@ -2928,7 +2928,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 return "ЛАМАР: \"Йо, Фрэнк! Пошли за тачкой.\" / ФРАНКЛИН: \"Давай быстро и без шума.\""
             }
         }
-        if (missionStage == 3 || missionStage == 5 || missionStage == 6 || missionStage == 8 || missionStage == 12) {
+        if (missionStage == 3 || missionStage == 5 || missionStage == 6 || missionStage == 8) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.25f) {
                 when (missionStage) {
