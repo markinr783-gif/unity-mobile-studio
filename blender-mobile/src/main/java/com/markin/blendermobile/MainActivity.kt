@@ -499,7 +499,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         require(x.isFinite() && y.isFinite() && z.isFinite()) { "Координаты должны быть конечными числами" }
         require(objects.isNotEmpty()) { "Нет объектов в сцене" }
         val item = objects[selected.coerceIn(0, objects.lastIndex)]
-        val vertices = meshVertices(item).copyOf()
+        val existingMesh = item.mesh
+        val sourceVertices = existingMesh ?: meshVertices(item)
+        if (existingMesh == null) ensureCustomMeshCapacity(sourceVertices.size)
+        val vertices = sourceVertices.copyOf()
         require(index in 0 until vertices.size / 3) { "Индекс вершины вне диапазона 0–${vertices.size / 3 - 1}" }
         val base = index * 3
         vertices[base] = x.coerceIn(-100f, 100f)
@@ -754,12 +757,25 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         else -> cubeVertices()
     }
 
+    // Keep runtime mesh duplication/editing within the same aggregate budget
+    // enforced when a project is loaded from disk.
+    private fun ensureCustomMeshCapacity(additionalFloats: Int) {
+        require(additionalFloats >= 0) { "Некорректный размер сетки" }
+        var usedFloats = 0
+        objects.forEach { item -> usedFloats += item.mesh?.size ?: 0 }
+        require(additionalFloats <= MAX_TOTAL_MESH_FLOATS - usedFloats) {
+            "Недостаточно памяти для сетки: достигнут лимит проекта"
+        }
+    }
+
     @Synchronized
     fun duplicateSelected() {
         if (objects.isEmpty()) return
         require(objects.size < MAX_SCENE_OBJECTS) { "Достигнут лимит объектов: $MAX_SCENE_OBJECTS" }
         val source = objects[selected.coerceIn(0, objects.lastIndex)]
-        objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f, mesh = source.mesh?.copyOf()))
+        val sourceMesh = source.mesh
+        if (sourceMesh != null) ensureCustomMeshCapacity(sourceMesh.size)
+        objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f, mesh = sourceMesh?.copyOf()))
         selected = objects.lastIndex
         selectedVertex = -1
         selectedFace = -1
@@ -792,6 +808,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         angleX = (angleX - 12f) % 360f
     }
 
+    @Synchronized
     @Synchronized
     fun touch(x: Float, y: Float, down: Boolean) {
         if (down || !dragging) {
@@ -848,7 +865,10 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                     val previous = screenToLocal(lastX, lastY, vertexDragDepth, vertexDragInverseMvp)
                     val current = screenToLocal(x, y, vertexDragDepth, vertexDragInverseMvp)
                     if (previous != null && current != null) {
-                        val vertices = meshVertices(item).copyOf()
+                        val existingMesh = item.mesh
+                        val sourceVertices = existingMesh ?: meshVertices(item)
+                        if (existingMesh == null) ensureCustomMeshCapacity(sourceVertices.size)
+                        val vertices = sourceVertices.copyOf()
                         val base = selectedVertex * 3
                         if (base + 2 < vertices.size) {
                             vertices[base] = (vertices[base] + current[0] - previous[0]).coerceIn(-100f, 100f)
