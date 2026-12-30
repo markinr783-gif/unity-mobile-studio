@@ -2478,7 +2478,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 36 -> "ramp"; 24 -> "traffic_car"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; 37 -> "traffic_signal"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 36 -> "ramp"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; 37 -> "traffic_signal"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -2725,7 +2725,6 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     if (actor.kind == 19 || actor.kind == 22 || actor.kind == 24) {
                         // Vehicle details use the same local heading as the body mesh.
                         // Reusing the shared item matrix avoids per-frame matrix allocation.
-                        val horizontalRoute = actor.kind == 24 && actor.style.coerceIn(0, 3) >= 2
                         val heading = if (actor.kind == 24) when (actor.style.coerceIn(0, 3)) {
                             1 -> 180f
                             2 -> 90f
