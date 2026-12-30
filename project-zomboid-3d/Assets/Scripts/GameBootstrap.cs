@@ -895,6 +895,32 @@ namespace LastDays
             }
             CreateCharacterPart(root, PrimitiveType.Cube, "Survivor backpack", new Vector3(0f, 0.12f, -0.29f), new Vector3(0.48f, 0.62f, 0.22f), pack);
 
+            // Readable clothing and face accents for the angled top-down camera.
+            Material jacketTrim = Mat(new Color(0.43f, 0.44f, 0.34f));
+            Material darkDetail = Mat(new Color(0.075f, 0.08f, 0.075f));
+            Material eyeWhite = Mat(new Color(0.78f, 0.73f, 0.62f));
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor jacket centre seam",
+                new Vector3(0f, 0.08f, 0.218f), new Vector3(0.035f, 0.62f, 0.035f), jacketTrim);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor jacket chest pocket left",
+                new Vector3(-0.22f, 0.02f, 0.22f), new Vector3(0.18f, 0.20f, 0.045f), pack);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor jacket chest pocket right",
+                new Vector3(0.22f, 0.02f, 0.22f), new Vector3(0.18f, 0.20f, 0.045f), pack);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor utility belt",
+                new Vector3(0f, -0.34f, 0.19f), new Vector3(0.55f, 0.075f, 0.045f), darkDetail);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor backpack shoulder strap left",
+                new Vector3(-0.25f, 0.23f, 0.19f), new Vector3(0.085f, 0.67f, 0.05f), jacketTrim);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor backpack shoulder strap right",
+                new Vector3(0.25f, 0.23f, 0.19f), new Vector3(0.085f, 0.67f, 0.05f), jacketTrim);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateCharacterPart(root, PrimitiveType.Sphere, "Survivor eye",
+                    new Vector3(side * 0.09f, 0.86f, 0.195f), new Vector3(0.055f, 0.045f, 0.035f), eyeWhite);
+                CreateCharacterPart(root, PrimitiveType.Sphere, "Survivor pupil",
+                    new Vector3(side * 0.09f, 0.86f, 0.222f), new Vector3(0.022f, 0.03f, 0.018f), darkDetail);
+            }
+            CreateCharacterPart(root, PrimitiveType.Cube, "Survivor mouth",
+                new Vector3(0f, 0.73f, 0.195f), new Vector3(0.09f, 0.025f, 0.025f), darkDetail);
+
             for (int side = -1; side <= 1; side += 2)
             {
                 bool left = side < 0;
@@ -1212,6 +1238,17 @@ namespace LastDays
             Material dark = Mat(new Color(0.08f, 0.09f, 0.08f));
             CreateCharacterPart(root, PrimitiveType.Capsule, "Infected torso", new Vector3(0f, 0.02f, 0f), new Vector3(0.76f, 0.88f, 0.40f), tornClothes);
             CreateCharacterPart(root, PrimitiveType.Sphere, "Infected head", new Vector3(0f, 0.83f, 0.02f), new Vector3(0.43f, 0.45f, 0.40f), skin);
+            Material infectedEye = Mat(new Color(0.36f, 0.055f, 0.045f));
+            Material wound = Mat(new Color(0.28f, 0.075f, 0.06f));
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateCharacterPart(root, PrimitiveType.Sphere, "Infected dark eye",
+                    new Vector3(side * 0.105f, 0.86f, 0.205f), new Vector3(0.065f, 0.05f, 0.035f), infectedEye);
+            }
+            CreateCharacterPart(root, PrimitiveType.Cube, "Infected facial wound",
+                new Vector3(0.13f, 0.70f, 0.205f), new Vector3(0.12f, 0.07f, 0.03f), wound);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Infected torn shirt patch",
+                new Vector3(-0.22f, 0.18f, 0.205f), new Vector3(0.17f, 0.24f, 0.035f), dark);
             for (int side = -1; side <= 1; side += 2)
             {
                 bool left = side < 0;
@@ -3016,17 +3053,25 @@ namespace LastDays
 
     public sealed class IsometricRoofVisibility : MonoBehaviour
     {
+        private const float VisibilityRefreshInterval = 0.10f;
         private Renderer roofRenderer;
         private float hideRadius = 8.5f;
+        private float nextVisibilityCheckAt;
 
         public void Initialize(float radius)
         {
             hideRadius = Mathf.Max(1f, radius);
             roofRenderer = GetComponent<Renderer>();
+            nextVisibilityCheckAt = 0f;
         }
 
         private void Update()
         {
+            // These checks run for many roof and wall pieces. A 10 Hz refresh is
+            // visually responsive while avoiding repeated lookups every frame.
+            if (Time.time < nextVisibilityCheckAt) return;
+            nextVisibilityCheckAt = Time.time + VisibilityRefreshInterval;
+
             if (roofRenderer == null) roofRenderer = GetComponent<Renderer>();
             if (roofRenderer == null) return;
 
@@ -3040,8 +3085,9 @@ namespace LastDays
                 shouldHide = delta.sqrMagnitude <= hideRadius * hideRadius;
             }
 
-            if (roofRenderer.enabled == shouldHide)
-                roofRenderer.enabled = !shouldHide;
+            bool shouldBeVisible = !shouldHide;
+            if (roofRenderer.enabled != shouldBeVisible)
+                roofRenderer.enabled = shouldBeVisible;
         }
     }
 }
