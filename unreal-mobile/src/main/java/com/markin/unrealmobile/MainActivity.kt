@@ -80,6 +80,13 @@ class MainActivity : Activity() {
         root.addView(title)
 
         renderer = WorldRenderer()
+        // Load bundled 3D city content before restoring a save or starting the campaign.
+        runCatching {
+            val cityPack = assets.open("city_expansion.obj").bufferedReader().use { it.readText() }
+            check(renderer.setCityExpansionPack(cityPack)) { "City expansion asset is invalid" }
+        }.onFailure { error ->
+            android.util.Log.e("BadThefAuto", "Optional city expansion pack could not be loaded", error)
+        }
         val savedLevel = getSharedPreferences("unrealmobile", MODE_PRIVATE).getString("level", null)
         val savedCity = savedLevel?.let {
             runCatching { JSONObject(it).optString("worldMode") == "city" }.getOrDefault(false)
@@ -646,6 +653,13 @@ class MainActivity : Activity() {
     }
 }
 
+private data class CityExpansionModel(
+    val kind: Int,
+    val x: Float,
+    val z: Float,
+    val mesh: FloatArray
+)
+
 private data class WorldActor(
     val kind: Int,
     @Volatile var x: Float,
@@ -686,6 +700,8 @@ private data class WorldActor(
 
 private class WorldRenderer : GLSurfaceView.Renderer {
     private val actors = mutableListOf<WorldActor>()
+    private var cityExpansionModels: List<CityExpansionModel> = emptyList()
+    private var cityExpansionVersion = 0
     // Reusable primitive-backed actor snapshot for traffic and pedestrian updates.
     // Capacity grows only when the world gains more actors; normal frames allocate nothing here.
     private var actorFrameActors = arrayOfNulls<WorldActor>(16)
@@ -1336,10 +1352,100 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     @Synchronized
+    fun setCityExpansionPack(source: String): Boolean {
+        if (source.isEmpty() || source.length > 1_500_000) return false
+        return runCatching {
+            val models = ArrayList<CityExpansionModel>()
+            val vertices = ArrayList<FloatArray>()
+            var currentKind = 17
+            var currentX = 0f
+            var currentZ = 0f
+            var currentMesh = ArrayList<Float>()
+            var totalFloats = 0
+            fun finishModel() {
+                if (currentMesh.isEmpty()) return
+                require(currentMesh.size % 3 == 0 && currentMesh.size <= MAX_ACTOR_MESH_FLOATS)
+                totalFloats += currentMesh.size
+                require(totalFloats <= 240_000 && models.size < 48)
+                models.add(CityExpansionModel(currentKind, currentX, currentZ, currentMesh.toFloatArray()))
+                currentMesh = ArrayList()
+            }
+            source.lineSequence().forEach { rawLine ->
+                val line = rawLine.trim()
+                when {
+                    line.startsWith("o ") -> {
+                        finishModel()
+                        vertices.clear()
+                        val fields = line.substring(2).split("|")
+                        require(fields.size == 4)
+                        currentX = fields[1].toFloat()
+                        currentZ = fields[2].toFloat()
+                        currentKind = fields[3].toInt()
+                        require(currentX.isFinite() && currentZ.isFinite() &&
+                            kotlin.math.abs(currentX) <= 40f && kotlin.math.abs(currentZ) <= 40f)
+                        require(currentKind in setOf(17, 18, 26))
+                    }
+                    line.startsWith("v ") -> {
+                        require(vertices.size < 12_000)
+                        val parts = line.split(Regex("\\s+"))
+                        require(parts.size >= 4)
+                        val x = parts[1].toFloat()
+                        val y = parts[2].toFloat()
+                        val z = parts[3].toFloat()
+                        require(x.isFinite() && y.isFinite() && z.isFinite() &&
+                            kotlin.math.abs(x) <= 8f && y in -2f..9f && kotlin.math.abs(z) <= 8f)
+                        vertices.add(floatArrayOf(x, y, z))
+                    }
+                    line.startsWith("f ") -> {
+                        val indices = line.split(Regex("\\s+")).drop(1).map { token ->
+                            val raw = token.substringBefore("/").toInt()
+                            val resolved = if (raw > 0) raw - 1 else vertices.size + raw
+                            require(resolved in vertices.indices)
+                            resolved
+                        }
+                        require(indices.size in 3..16)
+                        for (index in 1 until indices.size - 1) {
+                            for (vertexIndex in listOf(indices[0], indices[index], indices[index + 1])) {
+                                val vertex = vertices[vertexIndex]
+                                currentMesh.add(vertex[0])
+                                currentMesh.add(vertex[1])
+                                currentMesh.add(vertex[2])
+                            }
+                        }
+                    }
+                }
+            }
+            finishModel()
+            require(models.isNotEmpty())
+            cityExpansionModels = models
+            cityExpansionVersion = 0
+            true
+        }.getOrElse {
+            cityExpansionModels = emptyList()
+            false
+        }
+    }
+
+    private fun applyCityExpansionPack(): Boolean {
+        if (cityExpansionVersion >= 1) return true
+        if (cityExpansionModels.isEmpty()) return false
+        if (actors.size + cityExpansionModels.size > MAX_WORLD_ACTORS) return false
+        val existingFloats = actors.sumOf { it.mesh?.size ?: 0 }
+        val addedFloats = cityExpansionModels.sumOf { it.mesh.size }
+        if (existingFloats + addedFloats > MAX_TOTAL_MESH_FLOATS) return false
+        cityExpansionModels.forEach { model ->
+            actors.add(WorldActor(model.kind, model.x, model.z, model.mesh.copyOf()))
+        }
+        cityExpansionVersion = 1
+        return true
+    }
+
+    @Synchronized
     fun buildCityKit(forNewGame: Boolean = true) {
         cityWorld = true
         actors.clear()
         synchronized(meshBuffers) { meshBuffers.clear() }
+        cityExpansionVersion = 0
         drivingVehicle = null
         missionStage = 0
         if (forNewGame) {
@@ -1353,6 +1459,27 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             selectedHero = 1
         }
         bankPart(5, bankBox(0f, -0.66f, 0f, 36f, 0.08f, 36f))
+        // Perimeter avenues connect the original downtown blocks to the new districts.
+        bankPart(14,
+            bankBox(-18f, -0.575f, 0f, 2.15f, 0.035f, 28f),
+            bankBox(18f, -0.575f, 0f, 2.15f, 0.035f, 28f),
+            bankBox(0f, -0.575f, -18f, 28f, 0.035f, 2.15f),
+            bankBox(0f, -0.575f, 18f, 28f, 0.035f, 2.15f))
+        bankPart(15,
+            bankBox(-20.35f, -0.54f, 0f, 0.42f, 0.055f, 28f),
+            bankBox(20.35f, -0.54f, 0f, 0.42f, 0.055f, 28f),
+            bankBox(0f, -0.54f, -20.35f, 28f, 0.055f, 0.42f),
+            bankBox(0f, -0.54f, 20.35f, 28f, 0.055f, 0.42f))
+        val districtRoadMarks = ArrayList<FloatArray>()
+        for (z in -27..27 step 4) {
+            districtRoadMarks.add(bankBox(-18f, -0.525f, z.toFloat(), 0.045f, 0.012f, 0.72f))
+            districtRoadMarks.add(bankBox(18f, -0.525f, z.toFloat(), 0.045f, 0.012f, 0.72f))
+        }
+        for (x in -27..27 step 4) {
+            districtRoadMarks.add(bankBox(x.toFloat(), -0.525f, -18f, 0.72f, 0.012f, 0.045f))
+            districtRoadMarks.add(bankBox(x.toFloat(), -0.525f, 18f, 0.72f, 0.012f, 0.045f))
+        }
+        bankPart(16, *districtRoadMarks.toTypedArray())
         bankPart(14,
             bankBox(0f, -0.575f, 0f, 2.8f, 0.035f, 17f),
             bankBox(0f, -0.575f, 0f, 17f, 0.035f, 2.8f),
@@ -1493,6 +1620,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
             actors.add(WorldActor(27, -10.5f, -10.5f, style = 6))
             actors.add(WorldActor(27, 10.5f, 10.5f, style = 7))
+        }
+
+        if (applyCityExpansionPack()) {
+            // Eight optional cash pickups and two medical stations reward exploring the outskirts.
+            for ((pickupX, pickupZ) in listOf(
+                Pair(-27f, -24f), Pair(-21f, -28f), Pair(27f, -24f), Pair(21f, -28f),
+                Pair(-27f, 24f), Pair(-21f, 28f), Pair(27f, 24f), Pair(21f, 28f)
+            )) actors.add(WorldActor(2, pickupX, pickupZ))
+            addHealthPickup(-24f, 10.5f)
+            addHealthPickup(24f, -10.5f)
+            addCityCar(-14f, -22f)
+            addCityCar(14f, 22f)
         }
 
         playerX = 0.15f
@@ -2838,6 +2977,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("reserveAmmo", reserveAmmo)
             .put("playing", playing)
             .put("driving", driving && drivingVehicle != null)
+            .put("cityExpansionVersion", cityExpansionVersion)
             .put("worldMode", if (cityWorld) "city" else "custom")
             .toString()
     }
@@ -2921,6 +3061,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = savedPlayerZ.toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 }).coerceIn(0, 100_000)
             cityWorld = root.optString("worldMode", "custom") == "city"
+            cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 1)
             if (cityWorld) {
                 // Older saves did not distinguish the mission garage from shop awnings.
                 actors.filter {
@@ -3012,6 +3153,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         actors.add(WorldActor(27, position.first, position.second, style = style))
                     }
                 }
+            }
+            // Upgrade older Los Santos saves once; current saves already serialize these actors.
+            if (cityWorld && prologueComplete && cityExpansionVersion < 1 && applyCityExpansionPack()) {
+                for ((pickupX, pickupZ) in listOf(
+                    Pair(-27f, -24f), Pair(-21f, -28f), Pair(27f, -24f), Pair(21f, -28f),
+                    Pair(-27f, 24f), Pair(-21f, 28f), Pair(27f, 24f), Pair(21f, 28f)
+                )) actors.add(WorldActor(2, pickupX, pickupZ))
+                addHealthPickup(-24f, 10.5f)
+                addHealthPickup(24f, -10.5f)
+                addCityCar(-14f, -22f)
+                addCityCar(14f, 22f)
             }
             wantedEscapeStartNanos = 0L
             lastPlayerDirectionX = 0f
