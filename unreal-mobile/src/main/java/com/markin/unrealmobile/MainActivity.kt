@@ -648,12 +648,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         cash = 300
         magazineAmmo = 12
         reserveAmmo = 60
+        // A fresh level must not inherit transient combat state from the previous scene.
         lastWeaponFireNanos = 0L
         lastShotNanos = 0L
+        lastShotStartX = 0f
+        lastShotStartZ = 0f
+        lastShotX = 0f
+        lastShotZ = 0f
         lastPlayerMoveNanos = 0L
+        lastPlayerDirectionX = 0f
+        lastPlayerDirectionZ = 0f
         lastProloguePoliceShotNanos = 0L
         wantedEscapeStartNanos = 0L
         covering = false
+        // Restore a predictable editor view instead of carrying over the previous session.
+        showGrid = true
+        bright = true
+        angleX = -25f
+        angleY = 25f
         synchronized(meshBuffers) { meshBuffers.clear() }
         driving = false
         drivingVehicle = null
