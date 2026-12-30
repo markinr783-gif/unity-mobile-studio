@@ -1010,10 +1010,10 @@ namespace LastDays
             // The access door swings clear once the player finds the staff card.
             GameObject hinge = new GameObject("Hospital staff entrance hinge");
             hinge.transform.SetParent(worldRoot, true);
-            hinge.transform.position = p + new Vector3(-1.35f, 0f, 7.02f);
+            hinge.transform.position = p + new Vector3(-2.1f, 0f, 7.02f);
             GameObject door = CreatePrimitive(PrimitiveType.Cube, "Locked hospital staff door", Vector3.zero,
-                new Vector3(1.35f, 2.45f, 0.16f), metal, hinge.transform);
-            door.transform.localPosition = new Vector3(0.675f, 1.225f, 0.05f);
+                new Vector3(4.2f, 2.45f, 0.16f), metal, hinge.transform);
+            door.transform.localPosition = new Vector3(2.1f, 1.225f, 0.05f);
             HospitalAccessDoor accessDoor = hinge.AddComponent<HospitalAccessDoor>();
             accessDoor.Initialize(door.transform);
 
@@ -1061,7 +1061,7 @@ namespace LastDays
                 new Vector3(3.1f, 0.22f, 0.08f), ambulanceRed, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Red zone concrete barrier west", p + new Vector3(-10f, 0.62f, 10f),
                 new Vector3(5.5f, 1.24f, 0.6f), concrete, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Red zone concrete barrier east", p + new Vector3(10f, 0.62f, -10f),
+            CreatePrimitive(PrimitiveType.Cube, "Red zone concrete barrier east", p + new Vector3(10f, 0.62f, -12.5f),
                 new Vector3(5.5f, 1.24f, 0.6f), concrete, worldRoot);
         }
 
@@ -1089,11 +1089,11 @@ namespace LastDays
             CreateSearchableContainer("Записка Лены", new Vector3(-42f, 0.55f, 53f), PickupType.Ammo, new Color(0.36f, 0.34f, 0.25f), "lena_note");
             // Chapter four red-zone salvage and a staff access card outside the hospital.
             CreateSearchableContainer("Ящик с аварийным инструментом • запад", new Vector3(-65f, 0.55f, -44f), PickupType.Ammo, new Color(0.36f, 0.28f, 0.17f), "red_zone_tool");
-            CreateSearchableContainer("Ящик с аварийным инструментом • восток", new Vector3(-45f, 0.55f, -44f), PickupType.Ammo, new Color(0.36f, 0.28f, 0.17f), "red_zone_tool");
+            CreateSearchableContainer("Ящик с аварийным инструментом • восток", new Vector3(-44f, 0.55f, -40f), PickupType.Ammo, new Color(0.36f, 0.28f, 0.17f), "red_zone_tool");
             CreateSearchableContainer("Ключ-карта персонала", new Vector3(-49f, 0.55f, -26f), PickupType.Ammo, new Color(0.22f, 0.38f, 0.48f), "hospital_access_card");
             // The records and Lena's trail are only searchable after the staff door opens.
             CreateSearchableContainer("Журнал закрытого крыла", new Vector3(-55f, 0.55f, -37.5f), PickupType.Ammo, new Color(0.38f, 0.34f, 0.25f), "hospital_records");
-            CreateSearchableContainer("Следы Лены • рация", new Vector3(-60.5f, 0.55f, -33f), PickupType.Ammo, new Color(0.20f, 0.34f, 0.38f), "lena_trace");
+            CreateSearchableContainer("Следы Лены • рация", new Vector3(-55f, 0.55f, -30.8f), PickupType.Ammo, new Color(0.20f, 0.34f, 0.38f), "lena_trace");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1445,11 +1445,11 @@ namespace LastDays
                 if (redZoneToolsFound < 2)
                 {
                     string westKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-65f) + "." + Mathf.RoundToInt(-44f);
-                    string eastKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-45f) + "." + Mathf.RoundToInt(-44f);
+                    string eastKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-44f) + "." + Mathf.RoundToInt(-40f);
                     if (PlayerPrefs.GetInt(westKey, 0) == 0)
                         target = new Vector3(-65f, 0.55f, -44f);
                     else if (PlayerPrefs.GetInt(eastKey, 0) == 0)
-                        target = new Vector3(-45f, 0.55f, -44f);
+                        target = new Vector3(-44f, 0.55f, -40f);
                     else
                         return false;
                     label = "ИНСТРУМЕНТЫ В КРАСНОЙ ЗОНЕ";
@@ -1474,7 +1474,7 @@ namespace LastDays
             }
             if (!lenaTraceFound)
             {
-                target = new Vector3(-60.5f, 0.55f, -33f);
+                target = new Vector3(-55f, 0.55f, -30.8f);
                 label = "СЛЕДЫ ЛЕНЫ";
                 return true;
             }
