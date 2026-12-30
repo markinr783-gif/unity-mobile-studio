@@ -167,6 +167,36 @@ if failed_requirements:
 
 print(f"Mission progression validation passed: {len(mission_requirements)} checks.")
 
+# Guard the Android startup hand-off and melee collision rules against regressions.
+hud_path = SOURCE_ROOT / "MobileHUD.cs"
+player_path = SOURCE_ROOT / "PlayerController.cs"
+hud = hud_path.read_text(encoding="utf-8")
+player = player_path.read_text(encoding="utf-8")
+startup_checks = {
+    "new-game start is protected against repeated taps": "if (startInProgress) return;" in hud,
+    "character appearance rebuild is awaited before starting gameplay":
+        "while (bootstrap.AppearanceRebuildPending && waitFrames < 120)" in hud
+        and hud.index("while (bootstrap.AppearanceRebuildPending && waitFrames < 120)")
+        < hud.index("bootstrap.StartNewGame(freeRoam);"),
+    "startup validates the world before entering gameplay":
+        "if (GameBootstrap.Instance != bootstrap || !bootstrap.WorldReady)" in hud,
+    "failed startup keeps the menu available":
+        "characterEditorVisible = true;" in hud and "menuVisible = true;" in hud
+        and "Time.timeScale = 0f;" in hud,
+    "melee target selection checks line of sight": "if (!HasMeleeLineOfSight(zombie)) continue;" in player,
+    "melee line of sight ignores triggers and rejects intervening colliders":
+        "QueryTriggerInteraction.Ignore" in player
+        and "return hitTransform == zombie.transform || hitTransform.IsChildOf(zombie.transform);" in player,
+}
+failed_startup_checks = [name for name, passed in startup_checks.items() if not passed]
+if failed_startup_checks:
+    print("\\nSTARTUP / COMBAT REGRESSION CHECK FAILED:")
+    for name in failed_startup_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Startup and combat regression validation passed: {len(startup_checks)} checks.")
+
+
 
 
 # Detect duplicate method signatures inside each declared type. The C# compiler
