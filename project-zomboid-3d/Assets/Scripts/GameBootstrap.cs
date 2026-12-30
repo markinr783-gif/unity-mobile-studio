@@ -24,6 +24,7 @@ namespace LastDays
         public bool IndustrialAlarmActive => industrialMissionStarted && !industrialAlarmDisabled;
         public Vector3 UndergroundEntrancePosition { get; private set; }
         public Vector3 IndustrialDepotEntrancePosition { get; private set; }
+        public Vector3 BusStationPosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
 
         public void EmitNoise(Vector3 position, float radius, float duration)
@@ -72,6 +73,11 @@ namespace LastDays
         private int industrialFuelCanistersFound;
         private bool industrialDispatchNoteFound;
         private bool industrialMissionCompleted;
+        private bool busMissionStarted;
+        private bool busBatteryFound;
+        private int busEnginePartsFound;
+        private bool busRouteMapFound;
+        private bool busMissionCompleted;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -128,6 +134,7 @@ namespace LastDays
                 BuildHospital();
                 BuildUndergroundTunnel();
                 BuildIndustrialDistrict();
+                BuildBusStation();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -269,7 +276,8 @@ namespace LastDays
                 float x = Mathf.Sin(i * 2.31f) * Random.Range(25f, 54f);
                 float z = Mathf.Cos(i * 1.73f) * Random.Range(25f, 54f);
                 // Keep the planned industrial warehouse footprint clear of random tree colliders.
-                if (Mathf.Abs(x - 49f) < 11f && Mathf.Abs(z + 50f) < 10f) continue;
+                if ((Mathf.Abs(x - 49f) < 11f && Mathf.Abs(z + 50f) < 10f) ||
+                    (Mathf.Abs(x - 49f) < 14f && Mathf.Abs(z - 65f) < 12f)) continue;
                 CreatePrimitive(PrimitiveType.Cylinder, "Tree trunk", new Vector3(x, 1.2f, z), new Vector3(0.28f, 1.2f, 0.28f), treeTrunk, worldRoot);
                 CreatePrimitive(PrimitiveType.Sphere, "Tree canopy", new Vector3(x, 3.2f, z), new Vector3(2f, 2.2f, 2f), leaves, worldRoot);
             }
@@ -500,7 +508,7 @@ namespace LastDays
         {
             foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
             persistentWorldKeys.Clear();
-            for (int i = 0; i < 33; i++)
+            for (int i = 0; i < 38; i++)
                 PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
             PlayerPrefs.Save();
         }
@@ -563,6 +571,12 @@ namespace LastDays
             CreateInfected(new Vector3(45f, 1f, -54.5f), 30);
             CreateInfected(new Vector3(52f, 1f, -54.5f), 31);
             CreateInfected(new Vector3(49f, 1f, -50.5f), 32);
+            // Bus-station perimeter and parking-lot infected use stable save IDs.
+            CreateInfected(new Vector3(41f, 1f, 58f), 33);
+            CreateInfected(new Vector3(57f, 1f, 58f), 34);
+            CreateInfected(new Vector3(41f, 1f, 73f), 35);
+            CreateInfected(new Vector3(57f, 1f, 73f), 36);
+            CreateInfected(new Vector3(49f, 1f, 78f), 37);
         }
 
         private void CreateInfected(Vector3 position, int variant)
@@ -570,7 +584,7 @@ namespace LastDays
             if (PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             zombie.transform.SetParent(worldActorsRoot, false);
-            zombie.name = variant >= 28 ? "Industrial infected" : (variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected"))));
+            zombie.name = variant >= 33 ? "Bus station infected" : (variant >= 28 ? "Industrial infected" : (variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected")))));
             zombie.transform.position = position;
             zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
             zombie.GetComponent<CapsuleCollider>().enabled = false;
@@ -750,6 +764,11 @@ namespace LastDays
             industrialFuelCanistersFound = 0;
             industrialDispatchNoteFound = false;
             industrialMissionCompleted = false;
+            busMissionStarted = false;
+            busBatteryFound = false;
+            busEnginePartsFound = 0;
+            busRouteMapFound = false;
+            busMissionCompleted = false;
             recentNoisePosition = Vector3.zero;
             recentNoiseRadius = 0f;
             recentNoiseUntil = 0f;
@@ -832,6 +851,11 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveIndustrialFuelCanistersFound", industrialFuelCanistersFound);
             PlayerPrefs.SetInt("LastDays.SaveIndustrialDispatchNoteFound", industrialDispatchNoteFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveIndustrialMissionCompleted", industrialMissionCompleted ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveBusMissionStarted", busMissionStarted ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveBusBatteryFound", busBatteryFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveBusEnginePartsFound", busEnginePartsFound);
+            PlayerPrefs.SetInt("LastDays.SaveBusRouteMapFound", busRouteMapFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveBusMissionCompleted", busMissionCompleted ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -881,6 +905,11 @@ namespace LastDays
             industrialFuelCanistersFound = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveIndustrialFuelCanistersFound", 0), 0, 3);
             industrialDispatchNoteFound = PlayerPrefs.GetInt("LastDays.SaveIndustrialDispatchNoteFound", 0) != 0;
             industrialMissionCompleted = PlayerPrefs.GetInt("LastDays.SaveIndustrialMissionCompleted", 0) != 0;
+            busMissionStarted = PlayerPrefs.GetInt("LastDays.SaveBusMissionStarted", 0) != 0;
+            busBatteryFound = PlayerPrefs.GetInt("LastDays.SaveBusBatteryFound", 0) != 0;
+            busEnginePartsFound = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveBusEnginePartsFound", 0), 0, 2);
+            busRouteMapFound = PlayerPrefs.GetInt("LastDays.SaveBusRouteMapFound", 0) != 0;
+            busMissionCompleted = PlayerPrefs.GetInt("LastDays.SaveBusMissionCompleted", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -1275,6 +1304,70 @@ namespace LastDays
             zone.AddComponent<IndustrialDepotEntranceTrigger>();
         }
 
+        private void BuildBusStation()
+        {
+            Vector3 p = new Vector3(49f, 0f, 66f);
+            BusStationPosition = new Vector3(49f, 1.2f, 58.8f);
+
+            Material concrete = Mat(new Color(0.28f, 0.30f, 0.29f));
+            Material shelterMetal = Mat(new Color(0.19f, 0.22f, 0.23f));
+            Material busPaint = Mat(new Color(0.25f, 0.31f, 0.29f));
+            Material busGlass = Mat(new Color(0.12f, 0.22f, 0.25f));
+            Material rubber = Mat(new Color(0.055f, 0.06f, 0.06f));
+            Material warning = Mat(new Color(0.67f, 0.40f, 0.10f));
+            Material sign = Mat(new Color(0.76f, 0.68f, 0.48f));
+
+            CreatePrimitive(PrimitiveType.Cube, "Old bus station platform",
+                p + new Vector3(0f, 0.04f, 0f), new Vector3(17f, 0.12f, 15f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bus shelter roof",
+                p + new Vector3(-1.5f, 4.2f, 0f), new Vector3(12f, 0.28f, 11f), shelterMetal, worldRoot);
+            for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                    CreatePrimitive(PrimitiveType.Cube, "Bus shelter support",
+                        p + new Vector3(-1.5f + x * 5.2f, 2.05f, z * 4.6f),
+                        new Vector3(0.22f, 4.1f, 0.22f), shelterMetal, worldRoot);
+
+            Vector3 bus = p + new Vector3(2.5f, 0f, 0.35f);
+            CreatePrimitive(PrimitiveType.Cube, "Abandoned evacuation bus chassis",
+                bus + new Vector3(0f, 1.15f, 0f), new Vector3(3.35f, 1.35f, 7.8f), busPaint, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Abandoned evacuation bus roof",
+                bus + new Vector3(0f, 2.55f, 0f), new Vector3(3.25f, 0.22f, 7.4f), shelterMetal, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bus front windshield",
+                bus + new Vector3(0f, 2.0f, 4.0f), new Vector3(2.8f, 0.95f, 0.08f), busGlass, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bus rear window",
+                bus + new Vector3(0f, 2.0f, -4.0f), new Vector3(2.6f, 0.9f, 0.08f), busGlass, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bus side window strip west",
+                bus + new Vector3(-1.7f, 2.0f, 0f), new Vector3(0.06f, 0.82f, 5.4f), busGlass, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bus side window strip east",
+                bus + new Vector3(1.7f, 2.0f, 0f), new Vector3(0.06f, 0.82f, 5.4f), busGlass, worldRoot);
+            for (int axle = -1; axle <= 1; axle += 2)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 wheelPosition = bus + new Vector3(side * 1.72f, 0.55f, axle * 2.55f);
+                    GameObject wheel = CreatePrimitive(PrimitiveType.Cylinder, "Evacuation bus tyre",
+                        wheelPosition, new Vector3(0.78f, 0.26f, 0.78f), rubber, worldRoot);
+                    wheel.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
+                }
+            }
+
+            CreatePrimitive(PrimitiveType.Cube, "Bus station hazard stripe",
+                p + new Vector3(-7.9f, 0.18f, 0f), new Vector3(0.08f, 0.08f, 12f), warning, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Bus station information sign",
+                p + new Vector3(-7.2f, 2.6f, 5.2f), new Vector3(1.8f, 2.2f, 0.15f), sign, worldRoot);
+
+            GameObject zone = new GameObject("Old bus station mission trigger");
+            zone.transform.SetParent(worldRoot, true);
+            zone.transform.position = BusStationPosition;
+            SphereCollider trigger = zone.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 3.6f;
+            Rigidbody body = zone.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            zone.AddComponent<BusStationTrigger>();
+        }
+
         private void BuildSearchableContainers()
         {
             EnsureRuntimeRoots();
@@ -1313,6 +1406,10 @@ namespace LastDays
             CreateSearchableContainer("Канистра топлива • склад 2", new Vector3(50f, 0.55f, -48f), PickupType.Ammo, new Color(0.48f, 0.24f, 0.12f), "industrial_fuel_canister");
             CreateSearchableContainer("Канистра топлива • склад 3", new Vector3(54f, 0.55f, -52f), PickupType.Ammo, new Color(0.48f, 0.24f, 0.12f), "industrial_fuel_canister");
             CreateSearchableContainer("Журнал диспетчерской", new Vector3(55f, 0.55f, -56f), PickupType.Ammo, new Color(0.24f, 0.31f, 0.32f), "industrial_dispatch_log");
+            CreateSearchableContainer("Аккумулятор автобуса", new Vector3(44f, 0.55f, 65f), PickupType.Ammo, new Color(0.28f, 0.34f, 0.30f), "bus_battery");
+            CreateSearchableContainer("Деталь двигателя • левая сторона", new Vector3(54f, 0.55f, 63f), PickupType.Ammo, new Color(0.35f, 0.36f, 0.32f), "bus_engine_part");
+            CreateSearchableContainer("Деталь двигателя • задний отсек", new Vector3(54f, 0.55f, 70f), PickupType.Ammo, new Color(0.35f, 0.36f, 0.32f), "bus_engine_part");
+            CreateSearchableContainer("Маршрутный лист эвакуации", new Vector3(44f, 0.55f, 71f), PickupType.Ammo, new Color(0.42f, 0.38f, 0.27f), "bus_route_map");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1547,6 +1644,17 @@ namespace LastDays
             SaveGame();
         }
 
+        public void ReachBusStation()
+        {
+            if (!industrialMissionCompleted || busMissionStarted || busMissionCompleted) return;
+            busMissionStarted = true;
+            CurrentObjective = "ГЛАВА 8 • Найдите аккумулятор автобуса.";
+            hud?.SetMessage("Старый автобус Марка всё ещё на стоянке, но двигатель разобран.");
+            hud?.SetSubtitle("МАРК: Без аккумулятора и двух деталей мотор не запустить. Забери их вокруг автобуса, затем найди маршрутный лист — он покажет, где нас ждёт эвакуация.", 10f);
+            Debug.Log("[LastDays] Chapter 8 started: recover bus battery, engine parts and evacuation route.");
+            SaveGame();
+        }
+
         public void ReachIndustrialDepot()
         {
             if (!undergroundMissionReturned || industrialMissionStarted || industrialMissionCompleted) return;
@@ -1638,11 +1746,23 @@ namespace LastDays
                 return;
             }
 
+            if (industrialMissionCompleted && busMissionStarted && busBatteryFound &&
+                busEnginePartsFound >= 2 && busRouteMapFound && !busMissionCompleted)
+            {
+                busMissionCompleted = true;
+                CurrentObjective = "ГЛАВА 9 • Подготовьте лагерь к эвакуации и проверьте радиосигнал Лены.";
+                hud?.SetMessage("Автобус снова на ходу. Марк готовит выживших к выезду.");
+                hud?.SetSubtitle("МАРК: Ты вернул нам транспорт. Ирина поймала сигнал Лены — теперь нам нужно выяснить, откуда он идёт.", 10f);
+                Debug.Log("[LastDays] Chapter 8 completed; final evacuation preparation unlocked.");
+                SaveGame();
+                return;
+            }
+
         }
 
         public bool CanSearchCampObjective(string missionKey)
         {
-            if (!schoolCampReached || industrialMissionCompleted || string.IsNullOrEmpty(missionKey)) return false;
+            if (!schoolCampReached || busMissionCompleted || string.IsNullOrEmpty(missionKey)) return false;
             if (missionKey == "camp_gate_part") return !campReturned && campGatePartsFound < 2;
             if (missionKey == "sasha_backpack") return !campReturned && campGatePartsFound >= 2 && !sashaClueFound;
             if (missionKey == "pharmacy_supply") return campReturned && !pharmacyReturned && !pharmacySupplyFound;
@@ -1660,6 +1780,11 @@ namespace LastDays
                 industrialAlarmDisabled && industrialFuelCanistersFound < 3;
             if (missionKey == "industrial_dispatch_log") return undergroundMissionReturned && industrialMissionStarted &&
                 industrialAlarmDisabled && industrialFuelCanistersFound >= 3 && !industrialDispatchNoteFound;
+            if (missionKey == "bus_battery") return industrialMissionCompleted && busMissionStarted && !busBatteryFound;
+            if (missionKey == "bus_engine_part") return industrialMissionCompleted && busMissionStarted &&
+                busBatteryFound && busEnginePartsFound < 2;
+            if (missionKey == "bus_route_map") return industrialMissionCompleted && busMissionStarted &&
+                busBatteryFound && busEnginePartsFound >= 2 && !busRouteMapFound;
             return false;
         }
 
@@ -1667,7 +1792,7 @@ namespace LastDays
         {
             target = Vector3.zero;
             label = "";
-            if (!schoolCampReached || industrialMissionCompleted) return false;
+            if (!schoolCampReached || busMissionCompleted) return false;
 
             if (!campReturned)
             {
@@ -1828,8 +1953,53 @@ namespace LastDays
                 label = "ЖУРНАЛ ДИСПЕТЧЕРСКОЙ";
                 return true;
             }
+            if (!industrialMissionCompleted)
+            {
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ В ЛАГЕРЬ С ТОПЛИВОМ";
+                return true;
+            }
+            if (!busMissionStarted)
+            {
+                target = BusStationPosition;
+                label = "СТАРАЯ АВТОСТАНЦИЯ • АВТОБУС МАРКА";
+                return true;
+            }
+            if (!busBatteryFound)
+            {
+                target = new Vector3(44f, 0.55f, 65f);
+                label = "АККУМУЛЯТОР АВТОБУСА";
+                return true;
+            }
+            if (busEnginePartsFound < 2)
+            {
+                Vector3[] enginePartPositions =
+                {
+                    new Vector3(54f, 0.55f, 63f),
+                    new Vector3(54f, 0.55f, 70f)
+                };
+                for (int i = 0; i < enginePartPositions.Length; i++)
+                {
+                    string key = "LastDays.WorldSearch." +
+                        Mathf.RoundToInt(enginePartPositions[i].x) + "." +
+                        Mathf.RoundToInt(enginePartPositions[i].z);
+                    if (PlayerPrefs.GetInt(key, 0) == 0)
+                    {
+                        target = enginePartPositions[i];
+                        label = "ДЕТАЛИ ДВИГАТЕЛЯ (" + busEnginePartsFound + "/2)";
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (!busRouteMapFound)
+            {
+                target = new Vector3(44f, 0.55f, 71f);
+                label = "МАРШРУТНЫЙ ЛИСТ ЭВАКУАЦИИ";
+                return true;
+            }
             target = SchoolCampPosition;
-            label = "ВЕРНИТЕСЬ В ЛАГЕРЬ С ТОПЛИВОМ";
+            label = "ВЕРНИТЕСЬ К МАРКУ • АВТОБУС ГОТОВ";
             return true;
         }
 
@@ -1946,6 +2116,27 @@ namespace LastDays
                 hud?.SetMessage("Журнал диспетчерской найден. В нём указан маршрут к старой автостанции.");
                 hud?.SetSubtitle("АЛЕКС: Теперь понятно, куда направлялся автобус. Нужно показать журнал Марку.", 8f);
             }
+            else if (missionKey == "bus_battery")
+            {
+                busBatteryFound = true;
+                CurrentObjective = "ГЛАВА 8 • Найдите две детали двигателя (0/2).";
+                hud?.SetMessage("Аккумулятор автобуса найден. Осталось восстановить двигатель.");
+            }
+            else if (missionKey == "bus_engine_part")
+            {
+                busEnginePartsFound = Mathf.Clamp(busEnginePartsFound + 1, 0, 2);
+                CurrentObjective = busEnginePartsFound < 2
+                    ? "ГЛАВА 8 • Найдите детали двигателя (" + busEnginePartsFound + "/2)."
+                    : "ГЛАВА 8 • Найдите маршрутный лист эвакуации.";
+                hud?.SetMessage("Деталь двигателя найдена (" + busEnginePartsFound + "/2).");
+            }
+            else if (missionKey == "bus_route_map")
+            {
+                busRouteMapFound = true;
+                CurrentObjective = "ГЛАВА 8 • Вернитесь в школьный лагерь и сообщите Марку.";
+                hud?.SetMessage("Маршрутный лист найден. В нём отмечен путь к северному КПП.");
+                hud?.SetSubtitle("АЛЕКС: Автобус можно завести. Теперь нужно собрать людей и показать Марку маршрут.", 8f);
+            }
             SaveGame();
         }
 
@@ -1979,6 +2170,21 @@ namespace LastDays
         {
             if (other.GetComponent<PlayerController>() != null)
                 GameBootstrap.Instance?.ReachUndergroundEntrance();
+        }
+    }
+
+    public sealed class BusStationTrigger : MonoBehaviour
+    {
+        private void OnTriggerEnter(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachBusStation();
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachBusStation();
         }
     }
 
