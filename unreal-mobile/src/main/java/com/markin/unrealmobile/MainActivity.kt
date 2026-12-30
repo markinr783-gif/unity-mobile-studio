@@ -1114,8 +1114,16 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addCityCar(12.0f, -0.9f)
         addCityCar(-0.9f, 12.0f)
         addCityCar(0.9f, -12.0f)
-        actors.add(WorldActor(24, -1.05f, -7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
-        actors.add(WorldActor(24, 1.05f, 7.0f, mergeCityMeshes(bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f), bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f))))
+        val trafficCarMesh = mergeCityMeshes(
+            bankBox(0f, -0.36f, 0f, 0.68f, 0.30f, 1.15f),
+            bankBox(0f, -0.08f, -0.10f, 0.40f, 0.26f, 0.58f)
+        )
+        // Two vertical and two horizontal traffic cars use explicit travel directions:
+        // 0 = northbound, 1 = southbound, 2 = eastbound, 3 = westbound.
+        actors.add(WorldActor(24, -1.05f, -7.0f, trafficCarMesh, style = 0))
+        actors.add(WorldActor(24, 1.05f, 7.0f, trafficCarMesh, style = 1))
+        actors.add(WorldActor(24, -7.0f, 1.05f, trafficCarMesh, style = 2))
+        actors.add(WorldActor(24, 7.0f, -1.05f, trafficCarMesh, style = 3))
 
         for ((x, z) in listOf(
             Pair(-2.45f, -3.0f), Pair(2.45f, -3.0f),
@@ -1407,47 +1415,63 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
         }
 
-        // Two-way traffic keeps a clear gap between opposing lanes. Each car
-        // slows when another traffic vehicle is directly ahead, then resumes speed.
+        // Four traffic streams follow the two road axes and share the same signal phase
+        // as the rendered heads. Explicit route styles keep movement independent of list order.
         val trafficCars = actors.filter { it.kind == 24 }
-        trafficCars.forEachIndexed { index, car ->
-            val direction = if (index % 2 == 0) 1f else -1f
-            val laneX = if (index % 2 == 0) -1.05f else 1.05f
-            car.x += (laneX - car.x) * (dt * 2.5f).coerceIn(0f, 1f)
+        val verticalGreen = (now / 14_000_000_000L) % 2L == 0L
+        trafficCars.forEach { car ->
+            val route = car.style.coerceIn(0, 3)
+            val axis = route / 2 // 0 = north/south, 1 = east/west
+            val direction = if (route % 2 == 0) 1f else -1f
+            val coordinate = if (axis == 0) car.z else car.x
+            val lane = if (axis == 0) car.x else car.z
+            val targetLane = when (route) {
+                0 -> -1.05f
+                1 -> 1.05f
+                2 -> 1.05f
+                else -> -1.05f
+            }
+            val easedLane = lane + (targetLane - lane) * (dt * 2.5f).coerceIn(0f, 1f)
+            if (axis == 0) car.x = easedLane else car.z = easedLane
+
             val vehicleAhead = trafficCars
                 .filter { other ->
-                    other !== car && kotlin.math.abs(other.x - car.x) < 0.72f &&
-                        (other.z - car.z) * direction > 0f
+                    other !== car && other.style.coerceIn(0, 3) / 2 == axis &&
+                        kotlin.math.abs((if (axis == 0) other.x else other.z) - easedLane) < 0.72f &&
+                        ((if (axis == 0) other.z else other.x) - coordinate) * direction > 0f
                 }
-                .minByOrNull { kotlin.math.abs(it.z - car.z) }
-            val gapAhead = vehicleAhead?.let { kotlin.math.abs(it.z - car.z) }
-            val cruiseSpeed = if (index % 2 == 0) 1.45f else 1.25f
-            // The same 14-second phase is used by the rendered signal heads below.
-            val verticalGreen = (now / 14_000_000_000L) % 2L == 0L
-            val insideRedApproach = if (direction > 0f) {
-                car.z in -3.72f..-2.30f
-            } else {
-                car.z in 2.30f..3.72f
+                .minByOrNull {
+                    kotlin.math.abs((if (axis == 0) it.z else it.x) - coordinate)
+                }
+            val gapAhead = vehicleAhead?.let {
+                kotlin.math.abs((if (axis == 0) it.z else it.x) - coordinate)
             }
-            val stoppedBySignal = !verticalGreen && insideRedApproach
-            // Keep a full car-length gap, including when the lead vehicle is waiting
-            // at a red light. This avoids traffic stacking into one another.
+            val cruiseSpeed = if (route % 2 == 0) 1.45f else 1.25f
+            val axisGreen = if (axis == 0) verticalGreen else !verticalGreen
+            val insideRedApproach = if (direction > 0f) {
+                coordinate in -3.72f..-2.30f
+            } else {
+                coordinate in 2.30f..3.72f
+            }
+            val stoppedBySignal = !axisGreen && insideRedApproach
+            // Maintain a full vehicle-length gap even when the lead car waits at a red light.
             val followingTooClose = gapAhead != null && gapAhead < 1.65f
             val speed = when {
                 stoppedBySignal || followingTooClose -> 0f
                 gapAhead != null && gapAhead < 3.2f -> cruiseSpeed * 0.28f
                 else -> cruiseSpeed
             }
-            if (stoppedBySignal) {
-                car.z = if (direction > 0f) -3.55f else 3.55f
+            var nextCoordinate = if (stoppedBySignal) {
+                if (direction > 0f) -3.55f else 3.55f
             } else {
-                car.z += direction * dt * speed
-                if (vehicleAhead != null && gapAhead != null && gapAhead < 1.65f) {
-                    car.z = vehicleAhead.z - direction * 1.65f
-                }
+                coordinate + direction * dt * speed
             }
-            if (car.z > 15.0f) car.z = -15.0f
-            if (car.z < -15.0f) car.z = 15.0f
+            if (!stoppedBySignal && vehicleAhead != null && gapAhead != null && gapAhead < 1.65f) {
+                nextCoordinate = (if (axis == 0) vehicleAhead.z else vehicleAhead.x) - direction * 1.65f
+            }
+            if (nextCoordinate > 15.0f) nextCoordinate = -15.0f
+            if (nextCoordinate < -15.0f) nextCoordinate = 15.0f
+            if (axis == 0) car.z = nextCoordinate else car.x = nextCoordinate
         }
 
         // Pedestrians keep to the sidewalks and leave personal space.
@@ -2454,7 +2478,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val items = JSONArray()
         actors.forEach { actor ->
             items.put(JSONObject()
-                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 36 -> "ramp"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; 37 -> "traffic_signal"; else -> "story_character" })
+                .put("kind", when (actor.kind) { 1 -> "wall"; 2 -> "coin"; 3 -> "enemy"; 4 -> "imported_model"; 36 -> "ramp"; 24 -> "traffic_car"; 5 -> "bank_floor"; 6 -> "bank_wall"; 7 -> "bank_wood"; 8 -> "bank_glass"; 9 -> "hostage"; 10 -> "character_head"; 11 -> "security_guard"; 12 -> "vault"; 13 -> "ceiling_lights"; 14 -> "city_road"; 15 -> "sidewalk"; 16 -> "road_marking"; 17 -> "building"; 18 -> "building_windows"; 19 -> "vehicle"; 20 -> "tree_canopy"; 21 -> "tree_trunk"; 22 -> "police_car"; 23 -> "civilian"; 24 -> "traffic_car"; 25 -> "health_pickup"; 26 -> "garage_station"; 31 -> "planted_charge"; 32 -> "michael_torn_mask"; 33 -> "north_yankton_train"; 34 -> "crashed_getaway_car"; 35 -> "crash_smoke"; 37 -> "traffic_signal"; else -> "story_character" })
                 .put("x", actor.x.toDouble())
                 .put("z", actor.z.toDouble())
                 .put("paint", actor.paint)
@@ -2635,6 +2659,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
                 in 4..36 -> {
                     Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
+                    if (actor.kind == 24) {
+                        val heading = when (actor.style.coerceIn(0, 3)) {
+                            1 -> 180f
+                            2 -> 90f
+                            3 -> -90f
+                            else -> 0f
+                        }
+                        Matrix.rotateM(itemMatrix, 0, heading, 0f, 1f, 0f)
+                    }
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
                         5 -> if (cityWorld && !prologueComplete) floatArrayOf(0.86f, 0.90f, 0.94f, 1f) else floatArrayOf(0.43f, 0.45f, 0.48f, 1f)
@@ -2689,32 +2722,46 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
                             floatArrayOf(0.95f, 0.52f, 0.08f, 1f), combine(itemMatrix))
                     }
-                    if (actor.kind == 19 || actor.kind == 22) {
-                        // Low-poly vehicle details are drawn in actor-local space so
-                        // wheels and lights stay attached while the vehicle moves.
-                        val detailMatrix = FloatArray(16)
+                    if (actor.kind == 19 || actor.kind == 22 || actor.kind == 24) {
+                        // Vehicle details use the same local heading as the body mesh.
+                        // Reusing the shared item matrix avoids per-frame matrix allocation.
+                        val horizontalRoute = actor.kind == 24 && actor.style.coerceIn(0, 3) >= 2
+                        val heading = if (actor.kind == 24) when (actor.style.coerceIn(0, 3)) {
+                            1 -> 180f
+                            2 -> 90f
+                            3 -> -90f
+                            else -> 0f
+                        } else 0f
                         val rubber = floatArrayOf(0.035f, 0.04f, 0.045f, 1f)
                         val glass = floatArrayOf(0.10f, 0.24f, 0.31f, 1f)
                         val lamp = floatArrayOf(1f, 0.88f, 0.54f, 1f)
+                        fun drawVehicleDetail(
+                            px: Float, py: Float, pz: Float,
+                            sx: Float, sy: Float, sz: Float,
+                            color: FloatArray, round: Boolean
+                        ) {
+                            Matrix.setIdentityM(itemMatrix, 0)
+                            Matrix.translateM(itemMatrix, 0, actor.x, 0f, actor.z)
+                            if (heading != 0f) Matrix.rotateM(itemMatrix, 0, heading, 0f, 1f, 0f)
+                            Matrix.translateM(itemMatrix, 0, px, py, pz)
+                            Matrix.scaleM(itemMatrix, 0, sx, sy, sz)
+                            val mesh = if (round) sphere else cube
+                            val count = if (round) sphere.capacity() / 3 else 36
+                            draw(mesh, GLES20.GL_TRIANGLES, count, color, combine(itemMatrix))
+                        }
                         for (wheelX in listOf(-0.37f, 0.37f)) {
                             for (wheelZ in listOf(-0.76f, 0.76f)) {
-                                Matrix.setIdentityM(detailMatrix, 0)
-                                Matrix.translateM(detailMatrix, 0, actor.x + wheelX, -0.36f, actor.z + wheelZ)
-                                Matrix.scaleM(detailMatrix, 0, 0.14f, 0.14f, 0.11f)
-                                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, rubber, combine(detailMatrix))
+                                drawVehicleDetail(wheelX, -0.36f, wheelZ,
+                                    0.14f, 0.14f, 0.11f, rubber, true)
                             }
                         }
-                        // Front lamps and a broad windshield give the car a readable front.
+                        // Front lamps and a broad windshield turn with horizontal traffic.
                         for (lampX in listOf(-0.25f, 0.25f)) {
-                            Matrix.setIdentityM(detailMatrix, 0)
-                            Matrix.translateM(detailMatrix, 0, actor.x + lampX, -0.20f, actor.z + 1.245f)
-                            Matrix.scaleM(detailMatrix, 0, 0.085f, 0.065f, 0.035f)
-                            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, lamp, combine(detailMatrix))
+                            drawVehicleDetail(lampX, -0.20f, 1.245f,
+                                0.085f, 0.065f, 0.035f, lamp, true)
                         }
-                        Matrix.setIdentityM(detailMatrix, 0)
-                        Matrix.translateM(detailMatrix, 0, actor.x, 0.03f, actor.z + 0.205f)
-                        Matrix.scaleM(detailMatrix, 0, 0.32f, 0.15f, 0.025f)
-                        draw(cube, GLES20.GL_TRIANGLES, 36, glass, combine(detailMatrix))
+                        drawVehicleDetail(0f, 0.03f, 0.205f,
+                            0.32f, 0.15f, 0.025f, glass, false)
                     }
                     if (actor.kind == 22) {
                         // Alternating red/blue roof beacons make active pursuit readable.
