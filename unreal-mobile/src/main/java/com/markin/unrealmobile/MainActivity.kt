@@ -1773,14 +1773,17 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
 
             // Officers can only hit the player when no solid wall, car, or wreck blocks the line.
-            val visibleOfficerDistances = officers.mapNotNull { officer ->
+            // Keep this hot gameplay loop allocation-free: it runs on every frame.
+            var closestVisibleOfficer = Float.POSITIVE_INFINITY
+            for (officer in officers) {
                 val range = distance(playerX, playerZ, officer.x, officer.z)
-                if (range < 7.0f &&
+                if (range < 7.0f && range < closestVisibleOfficer &&
                     hasClearLineOfSight(officer.x, officer.z, playerX, playerZ, ignoredTarget = officer)
-                ) range else null
+                ) {
+                    closestVisibleOfficer = range
+                }
             }
-            val closestVisibleOfficer = visibleOfficerDistances.minOrNull()
-            if (closestVisibleOfficer != null &&
+            if (closestVisibleOfficer.isFinite() &&
                 now - lastProloguePoliceShotNanos >= 1_250_000_000L) {
                 lastProloguePoliceShotNanos = now
                 val damage = if (covering) 2 else if (closestVisibleOfficer < 3.6f) 10 else 7
