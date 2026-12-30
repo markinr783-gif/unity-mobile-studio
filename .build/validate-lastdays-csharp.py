@@ -811,3 +811,24 @@ if duplicate_method_errors:
     sys.exit(1)
 
 print("Duplicate method signature validation passed.")
+
+# A resume-frame spike must not teleport the survivor through collision geometry.
+resume_movement_checks = {
+    "player physics delta is capped after Android resume":
+        "float movementDelta = Mathf.Clamp(Time.deltaTime, 0f, 0.05f);" in player,
+    "player turning uses the capped movement delta":
+        "turnSpeed * movementDelta" in player,
+    "player gravity integration uses the capped movement delta":
+        "verticalVelocity += Physics.gravity.y * movementDelta;" in player,
+    "character controller movement uses the capped movement delta":
+        "controller.Move(velocity * movementDelta);" in player,
+    "raw frame delta is not used for player translation":
+        "controller.Move(velocity * Time.deltaTime)" not in player,
+}
+failed_resume_checks = [name for name, passed in resume_movement_checks.items() if not passed]
+if failed_resume_checks:
+    print("\\nANDROID RESUME MOVEMENT VALIDATION FAILED:")
+    for name in failed_resume_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Android resume movement validation passed: {len(resume_movement_checks)} checks.")
