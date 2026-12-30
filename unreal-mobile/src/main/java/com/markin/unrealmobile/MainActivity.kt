@@ -1798,9 +1798,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
         // North Yankton firefights: officers reposition and return fire in both
         // the roadside shootout and the later bank-yard escape.
-        if (!prologueComplete && prologueStage in listOf(8, 14)) {
-            val officers = actors.filter { it.kind == 3 }
-            officers.forEachIndexed { index, officer ->
+        if (!prologueComplete && (prologueStage == 8 || prologueStage == 14)) {
+            var officerCount = 0
+            for (officer in actors) {
+                if (officer.kind != 3) continue
+                val index = officerCount++
                 val dx = playerX - officer.x
                 val dz = playerZ - officer.z
                 val distanceToPlayer = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
@@ -1827,7 +1829,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             // Officers can only hit the player when no solid wall, car, or wreck blocks the line.
             // Keep this hot gameplay loop allocation-free: it runs on every frame.
             var closestVisibleOfficer = Float.POSITIVE_INFINITY
-            for (officer in officers) {
+            for (officer in actors) {
+                if (officer.kind != 3) continue
                 val range = distance(playerX, playerZ, officer.x, officer.z)
                 if (range < 7.0f && range < closestVisibleOfficer &&
                     hasClearLineOfSight(officer.x, officer.z, playerX, playerZ, ignoredTarget = officer)
@@ -1846,20 +1849,26 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     if (prologueStage == 14) {
                         playerX = 0f
                         playerZ = 4.2f
-                        officers.forEachIndexed { index, officer ->
+                        var index = 0
+                        for (officer in actors) {
+                            if (officer.kind != 3) continue
                             officer.x = when (index) { 0 -> -2.0f; 1 -> 0f; else -> 2.0f }
                             officer.z = if (index == 1) 7.8f else 7.1f
+                            index++
                         }
                     } else {
                         playerX = 0f
                         playerZ = -10.3f
-                        officers.forEachIndexed { index, officer ->
+                        var index = 0
+                        for (officer in actors) {
+                            if (officer.kind != 3) continue
                             officer.x = if (index % 2 == 0) -1.8f else 1.8f
                             officer.z = -8.0f
+                            index++
                         }
                     }
                 }
-            } else if (officers.isEmpty()) {
+            } else if (officerCount == 0) {
                 lastProloguePoliceShotNanos = 0L
             }
             return
@@ -1879,8 +1888,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
             addPoliceCar(spawn.first, spawn.second)
         }
-        val patrols = actors.filter { it.kind == 22 }
-        patrols.forEachIndexed { index, police ->
+        var patrolIndex = 0
+        for (police in actors) {
+            if (police.kind != 22) continue
+            val index = patrolIndex++
             // Patrol cars aim slightly ahead of a moving player instead of following
             // the exact current position. Different offsets make pursuit less robotic.
             val leadSeconds = 0.55f + wantedLevel * 0.10f
@@ -1909,8 +1920,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         }
 
         // Lose the wanted level by staying out of police sight for seven seconds.
-        val closestPolice = actors.filter { it.kind == 22 }
-            .minOfOrNull { distance(playerX, playerZ, it.x, it.z) } ?: Float.MAX_VALUE
+        var closestPolice = Float.MAX_VALUE
+        for (police in actors) {
+            if (police.kind != 22) continue
+            val range = distance(playerX, playerZ, police.x, police.z)
+            if (range < closestPolice) closestPolice = range
+        }
         if (closestPolice > 9.0f) {
             if (wantedEscapeStartNanos == 0L) wantedEscapeStartNanos = now
             if (now - wantedEscapeStartNanos >= 7_000_000_000L) {
