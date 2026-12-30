@@ -22,6 +22,7 @@ namespace LastDays
         public bool UndergroundPowerRestored => undergroundPowerRestored;
         public bool UndergroundAccessUnlocked => undergroundMissionStarted && undergroundPowerRestored && undergroundAccessCardFound;
         public Vector3 UndergroundEntrancePosition { get; private set; }
+        public Vector3 IndustrialDepotEntrancePosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
 
         public void EmitNoise(Vector3 position, float radius, float duration)
@@ -65,6 +66,11 @@ namespace LastDays
         private bool undergroundAccessCardFound;
         private bool undergroundLenaRecordingFound;
         private bool undergroundMissionReturned;
+        private bool industrialMissionStarted;
+        private bool industrialAlarmDisabled;
+        private int industrialFuelCanistersFound;
+        private bool industrialDispatchNoteFound;
+        private bool industrialMissionCompleted;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -120,6 +126,7 @@ namespace LastDays
                 BuildPharmacy();
                 BuildHospital();
                 BuildUndergroundTunnel();
+                BuildIndustrialDistrict();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -260,6 +267,8 @@ namespace LastDays
             {
                 float x = Mathf.Sin(i * 2.31f) * Random.Range(25f, 54f);
                 float z = Mathf.Cos(i * 1.73f) * Random.Range(25f, 54f);
+                // Keep the planned industrial warehouse footprint clear of random tree colliders.
+                if (Mathf.Abs(x - 49f) < 11f && Mathf.Abs(z + 50f) < 10f) continue;
                 CreatePrimitive(PrimitiveType.Cylinder, "Tree trunk", new Vector3(x, 1.2f, z), new Vector3(0.28f, 1.2f, 0.28f), treeTrunk, worldRoot);
                 CreatePrimitive(PrimitiveType.Sphere, "Tree canopy", new Vector3(x, 3.2f, z), new Vector3(2f, 2.2f, 2f), leaves, worldRoot);
             }
@@ -490,7 +499,7 @@ namespace LastDays
         {
             foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
             persistentWorldKeys.Clear();
-            for (int i = 0; i < 28; i++)
+            for (int i = 0; i < 33; i++)
                 PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
             PlayerPrefs.Save();
         }
@@ -547,6 +556,12 @@ namespace LastDays
             CreateInfected(new Vector3(-67f, 1f, -54f), 25);
             CreateInfected(new Vector3(-43f, 1f, -55f), 26);
             CreateInfected(new Vector3(-58f, 1f, -66f), 27);
+            // Industrial depot perimeter patrols; stable IDs preserve kills across saves.
+            CreateInfected(new Vector3(37f, 1f, -44f), 28);
+            CreateInfected(new Vector3(61f, 1f, -44f), 29);
+            CreateInfected(new Vector3(37f, 1f, -57f), 30);
+            CreateInfected(new Vector3(61f, 1f, -57f), 31);
+            CreateInfected(new Vector3(49f, 1f, -63f), 32);
         }
 
         private void CreateInfected(Vector3 position, int variant)
@@ -554,7 +569,7 @@ namespace LastDays
             if (PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             zombie.transform.SetParent(worldActorsRoot, false);
-            zombie.name = variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected")));
+            zombie.name = variant >= 28 ? "Industrial infected" : (variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected"))));
             zombie.transform.position = position;
             zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
             zombie.GetComponent<CapsuleCollider>().enabled = false;
@@ -729,6 +744,11 @@ namespace LastDays
             undergroundAccessCardFound = false;
             undergroundLenaRecordingFound = false;
             undergroundMissionReturned = false;
+            industrialMissionStarted = false;
+            industrialAlarmDisabled = false;
+            industrialFuelCanistersFound = 0;
+            industrialDispatchNoteFound = false;
+            industrialMissionCompleted = false;
             recentNoisePosition = Vector3.zero;
             recentNoiseRadius = 0f;
             recentNoiseUntil = 0f;
@@ -806,6 +826,11 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveUndergroundAccessCardFound", undergroundAccessCardFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveUndergroundLenaRecordingFound", undergroundLenaRecordingFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveUndergroundMissionReturned", undergroundMissionReturned ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveIndustrialMissionStarted", industrialMissionStarted ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveIndustrialAlarmDisabled", industrialAlarmDisabled ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveIndustrialFuelCanistersFound", industrialFuelCanistersFound);
+            PlayerPrefs.SetInt("LastDays.SaveIndustrialDispatchNoteFound", industrialDispatchNoteFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveIndustrialMissionCompleted", industrialMissionCompleted ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -850,6 +875,11 @@ namespace LastDays
             undergroundAccessCardFound = PlayerPrefs.GetInt("LastDays.SaveUndergroundAccessCardFound", 0) != 0;
             undergroundLenaRecordingFound = PlayerPrefs.GetInt("LastDays.SaveUndergroundLenaRecordingFound", 0) != 0;
             undergroundMissionReturned = PlayerPrefs.GetInt("LastDays.SaveUndergroundMissionReturned", 0) != 0;
+            industrialMissionStarted = PlayerPrefs.GetInt("LastDays.SaveIndustrialMissionStarted", 0) != 0;
+            industrialAlarmDisabled = PlayerPrefs.GetInt("LastDays.SaveIndustrialAlarmDisabled", 0) != 0;
+            industrialFuelCanistersFound = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveIndustrialFuelCanistersFound", 0), 0, 3);
+            industrialDispatchNoteFound = PlayerPrefs.GetInt("LastDays.SaveIndustrialDispatchNoteFound", 0) != 0;
+            industrialMissionCompleted = PlayerPrefs.GetInt("LastDays.SaveIndustrialMissionCompleted", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -1185,6 +1215,61 @@ namespace LastDays
             zone.AddComponent<UndergroundEntranceTrigger>();
         }
 
+        private void BuildIndustrialDistrict()
+        {
+            Vector3 p = new Vector3(49f, 0f, -50f);
+            IndustrialDepotEntrancePosition = new Vector3(49f, 1.2f, -40.2f);
+
+            Material concrete = Mat(new Color(0.31f, 0.33f, 0.32f));
+            Material floor = Mat(new Color(0.20f, 0.22f, 0.21f));
+            Material roof = Mat(new Color(0.13f, 0.15f, 0.16f));
+            Material metal = Mat(new Color(0.23f, 0.26f, 0.26f));
+            Material hazard = Mat(new Color(0.72f, 0.43f, 0.10f));
+            Material fuel = Mat(new Color(0.48f, 0.24f, 0.12f));
+            Material sign = Mat(new Color(0.72f, 0.68f, 0.53f));
+
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot concrete floor",
+                p + new Vector3(0f, 0.02f, 0f), new Vector3(18f, 0.16f, 15f), floor, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot west wall",
+                p + new Vector3(-9f, 2.2f, 0f), new Vector3(0.22f, 4.4f, 15f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot east wall",
+                p + new Vector3(9f, 2.2f, 0f), new Vector3(0.22f, 4.4f, 15f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot rear wall",
+                p + new Vector3(0f, 2.2f, -7.5f), new Vector3(18f, 4.4f, 0.22f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot front west wall",
+                p + new Vector3(-6.25f, 2.2f, 7.5f), new Vector3(5.5f, 4.4f, 0.22f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot front east wall",
+                p + new Vector3(6.25f, 2.2f, 7.5f), new Vector3(5.5f, 4.4f, 0.22f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot entrance lintel",
+                p + new Vector3(0f, 4.05f, 7.5f), new Vector3(7f, 0.7f, 0.22f), concrete, worldRoot);
+
+            GameObject roofObject = CreatePrimitive(PrimitiveType.Cube, "Industrial depot roof",
+                p + new Vector3(0f, 4.55f, 0f), new Vector3(18.8f, 0.4f, 15.8f), roof, worldRoot);
+            roofObject.AddComponent<IsometricRoofVisibility>().Initialize(11f);
+
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot sign",
+                p + new Vector3(0f, 3.55f, 7.68f), new Vector3(4.5f, 0.75f, 0.12f), sign, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial depot hazard stripe",
+                p + new Vector3(-8.88f, 0.35f, 0f), new Vector3(0.06f, 0.14f, 9f), hazard, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Industrial generator housing",
+                p + new Vector3(-5.4f, 0.72f, -4.8f), new Vector3(1.7f, 1.4f, 1.5f), metal, worldRoot);
+            for (int i = 0; i < 3; i++)
+                CreatePrimitive(PrimitiveType.Cylinder, "Industrial fuel drum " + i,
+                    p + new Vector3(-3.2f + i * 2.7f, 0.62f, -2.2f),
+                    new Vector3(0.62f, 0.62f, 0.62f), fuel, worldRoot);
+
+            GameObject zone = new GameObject("Industrial depot entrance trigger");
+            zone.transform.SetParent(worldRoot, true);
+            zone.transform.position = IndustrialDepotEntrancePosition;
+            SphereCollider trigger = zone.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 4.3f;
+            Rigidbody body = zone.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            zone.AddComponent<IndustrialDepotEntranceTrigger>();
+        }
+
         private void BuildSearchableContainers()
         {
             EnsureRuntimeRoots();
@@ -1218,6 +1303,11 @@ namespace LastDays
             CreateSearchableContainer("Блок аварийного питания", new Vector3(-59.2f, 0.55f, -58.2f), PickupType.Ammo, new Color(0.35f, 0.38f, 0.32f), "underground_fuse");
             CreateSearchableContainer("Ключ технического сектора", new Vector3(-50.8f, 0.55f, -58.2f), PickupType.Ammo, new Color(0.22f, 0.36f, 0.40f), "underground_access_card");
             CreateSearchableContainer("Последняя запись Лены", new Vector3(-55f, 0.55f, -67f), PickupType.Ammo, new Color(0.20f, 0.32f, 0.36f), "underground_lena_recording");
+            CreateSearchableContainer("Пульт аварийной сирены", new Vector3(42f, 0.55f, -54f), PickupType.Ammo, new Color(0.36f, 0.38f, 0.34f), "industrial_alarm_panel");
+            CreateSearchableContainer("Канистра топлива • склад 1", new Vector3(46f, 0.55f, -48f), PickupType.Ammo, new Color(0.48f, 0.24f, 0.12f), "industrial_fuel_canister");
+            CreateSearchableContainer("Канистра топлива • склад 2", new Vector3(50f, 0.55f, -48f), PickupType.Ammo, new Color(0.48f, 0.24f, 0.12f), "industrial_fuel_canister");
+            CreateSearchableContainer("Канистра топлива • склад 3", new Vector3(54f, 0.55f, -52f), PickupType.Ammo, new Color(0.48f, 0.24f, 0.12f), "industrial_fuel_canister");
+            CreateSearchableContainer("Журнал диспетчерской", new Vector3(55f, 0.55f, -56f), PickupType.Ammo, new Color(0.24f, 0.31f, 0.32f), "industrial_dispatch_log");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1452,6 +1542,17 @@ namespace LastDays
             SaveGame();
         }
 
+        public void ReachIndustrialDepot()
+        {
+            if (!undergroundMissionReturned || industrialMissionStarted || industrialMissionCompleted) return;
+            industrialMissionStarted = true;
+            CurrentObjective = "ГЛАВА 7 • Отключите аварийную сирену на топливном складе.";
+            hud?.SetMessage("На складе воет аварийная сирена. Звук уже собирает заражённых.");
+            hud?.SetSubtitle("ИРИНА: Пульт сирены должен быть у западной стены. Отключи её, а затем забери три канистры и журнал диспетчерской.", 10f);
+            Debug.Log("[LastDays] Chapter 7 started: silence the depot alarm and recover fuel.");
+            SaveGame();
+        }
+
         public void ReachSchoolCamp()
         {
             if (!schoolCampReached)
@@ -1520,11 +1621,23 @@ namespace LastDays
                 return;
             }
 
+            if (undergroundMissionReturned && industrialMissionStarted && industrialAlarmDisabled &&
+                industrialFuelCanistersFound >= 3 && industrialDispatchNoteFound && !industrialMissionCompleted)
+            {
+                industrialMissionCompleted = true;
+                CurrentObjective = "ГЛАВА 8 • Найдите автобус Марка у старой автостанции.";
+                hud?.SetMessage("Топливо найдено, сирена выключена. Маршрут к старой автостанции отмечен.");
+                hud?.SetSubtitle("МАРК: Отличная работа. Теперь у нас есть шанс завести автобус. Возвращайся — обсудим маршрут.", 9f);
+                Debug.Log("[LastDays] Chapter 7 completed; bus route unlocked.");
+                SaveGame();
+                return;
+            }
+
         }
 
         public bool CanSearchCampObjective(string missionKey)
         {
-            if (!schoolCampReached || undergroundMissionReturned || string.IsNullOrEmpty(missionKey)) return false;
+            if (!schoolCampReached || industrialMissionCompleted || string.IsNullOrEmpty(missionKey)) return false;
             if (missionKey == "camp_gate_part") return !campReturned && campGatePartsFound < 2;
             if (missionKey == "sasha_backpack") return !campReturned && campGatePartsFound >= 2 && !sashaClueFound;
             if (missionKey == "pharmacy_supply") return campReturned && !pharmacyReturned && !pharmacySupplyFound;
@@ -1537,6 +1650,11 @@ namespace LastDays
             if (missionKey == "underground_access_card") return hospitalMissionReturned && undergroundMissionStarted && undergroundPowerRestored && !undergroundAccessCardFound;
             if (missionKey == "underground_lena_recording") return hospitalMissionReturned && undergroundMissionStarted &&
                 undergroundPowerRestored && undergroundAccessCardFound && !undergroundLenaRecordingFound;
+            if (missionKey == "industrial_alarm_panel") return undergroundMissionReturned && industrialMissionStarted && !industrialAlarmDisabled;
+            if (missionKey == "industrial_fuel_canister") return undergroundMissionReturned && industrialMissionStarted &&
+                industrialAlarmDisabled && industrialFuelCanistersFound < 3;
+            if (missionKey == "industrial_dispatch_log") return undergroundMissionReturned && industrialMissionStarted &&
+                industrialAlarmDisabled && industrialFuelCanistersFound >= 3 && !industrialDispatchNoteFound;
             return false;
         }
 
@@ -1544,7 +1662,7 @@ namespace LastDays
         {
             target = Vector3.zero;
             label = "";
-            if (!schoolCampReached || undergroundMissionReturned) return false;
+            if (!schoolCampReached || industrialMissionCompleted) return false;
 
             if (!campReturned)
             {
@@ -1659,8 +1777,54 @@ namespace LastDays
                 label = "ЗАПИСЬ ЛЕНЫ";
                 return true;
             }
+            if (!undergroundMissionReturned)
+            {
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
+                return true;
+            }
+            if (!industrialMissionStarted)
+            {
+                target = IndustrialDepotEntrancePosition;
+                label = "ВХОД НА ТОПЛИВНЫЙ СКЛАД";
+                return true;
+            }
+            if (!industrialAlarmDisabled)
+            {
+                target = new Vector3(42f, 0.55f, -54f);
+                label = "ОТКЛЮЧИТЕ СИРЕНУ";
+                return true;
+            }
+            if (industrialFuelCanistersFound < 3)
+            {
+                Vector3[] canisterPositions =
+                {
+                    new Vector3(46f, 0.55f, -48f),
+                    new Vector3(50f, 0.55f, -48f),
+                    new Vector3(54f, 0.55f, -52f)
+                };
+                for (int i = 0; i < canisterPositions.Length; i++)
+                {
+                    string key = "LastDays.WorldSearch." +
+                        Mathf.RoundToInt(canisterPositions[i].x) + "." +
+                        Mathf.RoundToInt(canisterPositions[i].z);
+                    if (PlayerPrefs.GetInt(key, 0) == 0)
+                    {
+                        target = canisterPositions[i];
+                        label = "КАНИСТРЫ ТОПЛИВА (" + industrialFuelCanistersFound + "/3)";
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if (!industrialDispatchNoteFound)
+            {
+                target = new Vector3(55f, 0.55f, -56f);
+                label = "ЖУРНАЛ ДИСПЕТЧЕРСКОЙ";
+                return true;
+            }
             target = SchoolCampPosition;
-            label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
+            label = "ВЕРНИТЕСЬ В ЛАГЕРЬ С ТОПЛИВОМ";
             return true;
         }
 
@@ -1755,6 +1919,28 @@ namespace LastDays
                 hud?.SetMessage("Ты нашёл последнюю запись Лены. На ней слышны координаты эвакуационного тоннеля.");
                 hud?.SetSubtitle("ЛЕНА: Алекс, я прошла глубже в тоннель. Не доверяй Ветрову. Ищи старый диспетчерский узел.", 10f);
             }
+            else if (missionKey == "industrial_alarm_panel")
+            {
+                industrialAlarmDisabled = true;
+                CurrentObjective = "ГЛАВА 7 • Найдите три канистры топлива (0/3).";
+                hud?.SetMessage("Сирена отключена. Заражённые больше не стягиваются к складу.");
+                hud?.SetSubtitle("АЛЕКС: Теперь можно обыскать склад, не поднимая новый шум.", 7f);
+            }
+            else if (missionKey == "industrial_fuel_canister")
+            {
+                industrialFuelCanistersFound = Mathf.Clamp(industrialFuelCanistersFound + 1, 0, 3);
+                CurrentObjective = industrialFuelCanistersFound < 3
+                    ? "ГЛАВА 7 • Найдите канистры топлива (" + industrialFuelCanistersFound + "/3)."
+                    : "ГЛАВА 7 • Найдите журнал диспетчерской.";
+                hud?.SetMessage("Канистра топлива добавлена к запасам (" + industrialFuelCanistersFound + "/3).");
+            }
+            else if (missionKey == "industrial_dispatch_log")
+            {
+                industrialDispatchNoteFound = true;
+                CurrentObjective = "ГЛАВА 7 • Вернитесь в школьный лагерь с топливом и журналом.";
+                hud?.SetMessage("Журнал диспетчерской найден. В нём указан маршрут к старой автостанции.");
+                hud?.SetSubtitle("АЛЕКС: Теперь понятно, куда направлялся автобус. Нужно показать журнал Марку.", 8f);
+            }
             SaveGame();
         }
 
@@ -1788,6 +1974,21 @@ namespace LastDays
         {
             if (other.GetComponent<PlayerController>() != null)
                 GameBootstrap.Instance?.ReachUndergroundEntrance();
+        }
+    }
+
+    public sealed class IndustrialDepotEntranceTrigger : MonoBehaviour
+    {
+        private void OnTriggerEnter(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachIndustrialDepot();
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachIndustrialDepot();
         }
     }
 
