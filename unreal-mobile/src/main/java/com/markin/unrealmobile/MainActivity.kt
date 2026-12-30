@@ -843,7 +843,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             bankBox(0.43f, -0.04f, 0f, 0.12f, 0.40f, 0.80f),
             bankBox(0f, 0.18f, 0f, 0.72f, 0.08f, 0.12f)
         )
-        actors.add(WorldActor(26, x, z, station))
+        // Style 1 reserves this interaction object for the mission garage;
+        // shop awnings also use kind 26 but must never trigger the garage objective.
+        actors.add(WorldActor(26, x, z, station, style = 1))
     }
 
     private fun addStreetLamp(x: Float, z: Float) {
@@ -1802,7 +1804,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing || !cityWorld) return "GARAGE IS ONLY IN CITY MODE"
         val car = drivingVehicle
         if (!driving || car == null) return "ENTER A CAR FIRST"
-        val station = actors.filter { it.kind == 26 }
+        val station = actors.filter { it.kind == 26 && it.style == 1 }
             .minByOrNull { distance(playerX, playerZ, it.x, it.z) }
         if (station == null || distance(playerX, playerZ, station.x, station.z) > 3.4f) {
             return "DRIVE TO THE GARAGE BAY"
@@ -2380,6 +2382,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = savedPlayerZ.toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 }).coerceIn(0, 100_000)
             cityWorld = root.optString("worldMode", "custom") == "city"
+            if (cityWorld) {
+                // Older saves did not distinguish the mission garage from shop awnings.
+                actors.filter {
+                    it.kind == 26 && it.style == 0 &&
+                        distance(it.x, it.z, 2.8f, -12.0f) < 0.5f
+                }.forEach { it.style = 1 }
+            }
             health = root.optInt("health", 100).coerceIn(1, 100)
             wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
             score = root.optInt("score", 0).coerceIn(0, 1_000_000)
@@ -2797,7 +2806,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
                     // A pulsing beacon makes the active story destination visible from the street.
-                    if (actor.kind == 26 && missionStage == 7) {
+                    if (actor.kind == 26 && actor.style == 1 && missionStage == 7) {
                         val pulse = (sin(frameNowNanos / 260_000_000.0).toFloat() + 1f) * 0.5f
                         Matrix.setIdentityM(itemMatrix, 0)
                         Matrix.translateM(itemMatrix, 0, actor.x, 0.86f, actor.z)
