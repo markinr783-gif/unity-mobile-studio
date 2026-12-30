@@ -1994,7 +1994,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun statusText(): String {
-        val warning = graphicsError?.let { "GRAPHICS ERROR: $it\\n" } ?: ""
+        val warning = graphicsError?.let { "GRAPHICS ERROR: $it\n" } ?: ""
         return warning + if (playing) {
             val mission = if (!cityWorld) "COINS $score/$coinTarget" else if (!prologueComplete) when (prologueStage) {
                 0 -> "PROLOGUE: CONTROL THE HOSTAGES"
