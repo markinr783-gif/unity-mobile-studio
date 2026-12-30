@@ -909,19 +909,59 @@ namespace LastDays
             PlayerPrefs.Save();
         }
 
+        private static bool IsFiniteSaveValue(float value)
+        {
+            return !float.IsNaN(value) && !float.IsInfinity(value);
+        }
+
+        private bool HasValidSavedPlayerState()
+        {
+            float x = PlayerPrefs.GetFloat("LastDays.SaveX", float.NaN);
+            float y = PlayerPrefs.GetFloat("LastDays.SaveY", float.NaN);
+            float z = PlayerPrefs.GetFloat("LastDays.SaveZ", float.NaN);
+            float yaw = PlayerPrefs.GetFloat("LastDays.SaveYaw", float.NaN);
+            float health = PlayerPrefs.GetFloat("LastDays.SaveHealth", float.NaN);
+            float hunger = PlayerPrefs.GetFloat("LastDays.SaveHunger", float.NaN);
+            float thirst = PlayerPrefs.GetFloat("LastDays.SaveThirst", float.NaN);
+            float stamina = PlayerPrefs.GetFloat("LastDays.SaveStamina", float.NaN);
+
+            return PlayerPrefs.GetInt("LastDays.SaveVersion", 0) == 2 &&
+                IsFiniteSaveValue(x) && Mathf.Abs(x) <= 180f &&
+                IsFiniteSaveValue(y) && y >= -2f && y <= 20f &&
+                IsFiniteSaveValue(z) && Mathf.Abs(z) <= 180f &&
+                IsFiniteSaveValue(yaw) &&
+                IsFiniteSaveValue(health) && health > 0f && health <= 100f &&
+                IsFiniteSaveValue(hunger) && hunger >= 0f && hunger <= 100f &&
+                IsFiniteSaveValue(thirst) && thirst >= 0f && thirst <= 100f &&
+                IsFiniteSaveValue(stamina) && stamina >= 0f && stamina <= 100f;
+        }
+
+        private void DiscardInvalidSave()
+        {
+            PlayerPrefs.DeleteKey("LastDays.SaveVersion");
+            PlayerPrefs.Save();
+            Debug.LogWarning("[LastDays] Invalid or incomplete save data was discarded. A new game can be started safely.");
+        }
+
         public bool LoadSavedGame()
         {
             if (!HasSavedGame || Player == null || PlayerStats == null) return false;
+            if (!HasValidSavedPlayerState())
+            {
+                DiscardInvalidSave();
+                return false;
+            }
+
             Player.transform.position = new Vector3(
-                PlayerPrefs.GetFloat("LastDays.SaveX", 0f),
-                PlayerPrefs.GetFloat("LastDays.SaveY", 1f),
-                PlayerPrefs.GetFloat("LastDays.SaveZ", -1.5f));
-            Player.transform.rotation = Quaternion.Euler(0f, PlayerPrefs.GetFloat("LastDays.SaveYaw", 0f), 0f);
+                PlayerPrefs.GetFloat("LastDays.SaveX"),
+                PlayerPrefs.GetFloat("LastDays.SaveY"),
+                PlayerPrefs.GetFloat("LastDays.SaveZ"));
+            Player.transform.rotation = Quaternion.Euler(0f, PlayerPrefs.GetFloat("LastDays.SaveYaw"), 0f);
             PlayerStats.Restore(
-                PlayerPrefs.GetFloat("LastDays.SaveHealth", 100f),
-                PlayerPrefs.GetFloat("LastDays.SaveHunger", 100f),
-                PlayerPrefs.GetFloat("LastDays.SaveThirst", 100f),
-                PlayerPrefs.GetFloat("LastDays.SaveStamina", 100f),
+                PlayerPrefs.GetFloat("LastDays.SaveHealth"),
+                PlayerPrefs.GetFloat("LastDays.SaveHunger"),
+                PlayerPrefs.GetFloat("LastDays.SaveThirst"),
+                PlayerPrefs.GetFloat("LastDays.SaveStamina"),
                 PlayerPrefs.GetInt("LastDays.SaveFood", 0),
                 PlayerPrefs.GetInt("LastDays.SaveWater", 0),
                 PlayerPrefs.GetInt("LastDays.SaveMedkits", 0),
