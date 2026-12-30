@@ -51,7 +51,7 @@ mission_requirements = {
     "industrial entrance starts the mission": "ReachIndustrialDepot()" in bootstrap and "IndustrialDepotEntranceTrigger" in bootstrap,
     "alarm emits noise while active": "game.EmitNoise(transform.position, 34f, 1.4f);" in bootstrap,
     "alarm can be silenced": "industrialAlarmDisabled = true;" in bootstrap,
-    "three fuel containers exist": bootstrap.count('"industrial_fuel_canister"') == 3,
+    "three fuel containers exist": bootstrap.count('CreateSearchableContainer("Канистра топлива') == 3,
     "dispatch log gates the return trip": '"industrial_dispatch_log"' in bootstrap and "industrialDispatchNoteFound = true;" in bootstrap,
     "chapter seven progress is saved and loaded": all(
         bootstrap.count(f'"LastDays.Save{key}"') >= 2
@@ -73,7 +73,7 @@ mission_requirements = {
 }
 failed_requirements = [name for name, passed in mission_requirements.items() if not passed]
 if failed_requirements:
-    print("\\nMISSION PROGRESSION CHECK FAILED:")
+    print("\nMISSION PROGRESSION CHECK FAILED:")
     for name in failed_requirements:
         print(f"  - {name}")
     sys.exit(1)
