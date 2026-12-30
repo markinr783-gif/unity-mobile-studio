@@ -28,6 +28,8 @@ namespace LastDays
         private Transform infectedHead;
         private Renderer threatRingRenderer;
         private float animationPhase;
+        private Vector3 lastHeardNoisePosition;
+        private float lastNoiseHeardAt = -1000f;
         private int spawnId = -1;
 
         public void SetSpawnId(int id)
@@ -64,21 +66,45 @@ namespace LastDays
 
         private void Update()
         {
-            if (GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
-            if (target == null && GameBootstrap.Instance.Player != null)
-                target = GameBootstrap.Instance.Player.transform;
-            if (target == null) return;
+            GameBootstrap game = GameBootstrap.Instance;
+            if (game == null || game.IsGameOver) return;
+            if (target == null && game.Player != null)
+                target = game.Player.transform;
+            if (target == null || controller == null) return;
             if (threatRingRenderer != null)
-                threatRingRenderer.enabled = GameBootstrap.Instance.Player != null && GameBootstrap.Instance.Player.IsIsometric;
+                threatRingRenderer.enabled = game.Player != null && game.Player.IsIsometric;
 
-            Vector3 flat = target.position - transform.position;
+            Vector3 toPlayer = target.position - transform.position;
+            toPlayer.y = 0f;
+            float playerDistance = toPlayer.magnitude;
+            bool seesPlayer = playerDistance < detectionRange;
+            if (seesPlayer)
+            {
+                alertUntil = Time.time + 4f;
+                lastHeardNoisePosition = target.position;
+                lastNoiseHeardAt = Time.time;
+            }
+
+            // Sprinting and melee attacks can be heard through nearby buildings.
+            if (game.TryGetActiveNoise(out Vector3 noisePosition, out float noiseRadius))
+            {
+                Vector3 toNoise = noisePosition - transform.position;
+                toNoise.y = 0f;
+                if (toNoise.sqrMagnitude <= noiseRadius * noiseRadius)
+                {
+                    lastHeardNoisePosition = noisePosition;
+                    lastNoiseHeardAt = Time.time;
+                    alertUntil = Time.time + 3.8f;
+                }
+            }
+
+            bool hasFreshSoundTarget = Time.time - lastNoiseHeardAt <= 4.5f;
+            bool chasing = seesPlayer || (hasFreshSoundTarget && Time.time < alertUntil);
+            Vector3 pursuitTarget = seesPlayer ? target.position : lastHeardNoisePosition;
+            Vector3 flat = pursuitTarget - transform.position;
             flat.y = 0f;
             float distance = flat.magnitude;
 
-            if (distance < detectionRange)
-                alertUntil = Time.time + 4f;
-
-            bool chasing = distance < detectionRange + 10f && Time.time < alertUntil;
             if (Time.time < staggerUntil)
             {
                 // Use CharacterController movement so knockback still respects
@@ -103,11 +129,12 @@ namespace LastDays
                 controller.SimpleMove(Vector3.zero);
             }
 
-            if (distance <= 1.45f && Time.time >= attackTimer &&
-                GameBootstrap.Instance.PlayerStats != null)
+            // Investigating a sound never damages the player from a distance.
+            if (playerDistance <= 1.45f && Time.time >= attackTimer &&
+                game.PlayerStats != null)
             {
                 attackTimer = Time.time + 1.65f;
-                GameBootstrap.Instance.PlayerStats.TakeDamage(7f);
+                game.PlayerStats.TakeDamage(7f);
             }
 
             UpdateInfectedAnimation(chasing, distance);
