@@ -173,7 +173,7 @@ namespace LastDays
             // melee damage is only allowed when the player is currently visible.
             // This prevents attacks through walls, closed doors and other blockers.
             if (seesPlayer && playerDistance <= 1.45f && Time.time >= attackTimer &&
-                game.PlayerStats != null)
+                game.PlayerStats != null && HasLineOfSight(target))
             {
                 attackTimer = Time.time + 1.65f;
                 game.PlayerStats.TakeDamage(7f);
