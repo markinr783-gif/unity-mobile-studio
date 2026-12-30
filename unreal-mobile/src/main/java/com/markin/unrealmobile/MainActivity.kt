@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private lateinit var viewport: GLSurfaceView
     private lateinit var renderer: WorldRenderer
     private val importRequest = 52
+    // Stop held movement controls when Android pauses or destroys this Activity.
+    private val stopMovementActions = mutableListOf<() -> Unit>()
     // Keep the mission/status line in sync with world AI and mission progression.
     private val hudRefresh = object : Runnable {
         override fun run() {
@@ -272,6 +274,11 @@ class MainActivity : Activity() {
                     repeatHandler.postDelayed(this, 85L)
                 }
             }
+            val stopMovement = {
+                held = false
+                repeatHandler.removeCallbacks(repeatMove)
+            }
+            synchronized(stopMovementActions) { stopMovementActions.add(stopMovement) }
             pad.addView(Button(this).apply {
                 text = label
                 isAllCaps = false
@@ -289,8 +296,7 @@ class MainActivity : Activity() {
                         }
                         MotionEvent.ACTION_MOVE -> true
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            held = false
-                            repeatHandler.removeCallbacks(repeatMove)
+                            stopMovement()
                             true
                         }
                         else -> true
@@ -447,6 +453,9 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         if (::title.isInitialized) title.removeCallbacks(hudRefresh)
+        synchronized(stopMovementActions) {
+            stopMovementActions.toList().forEach { stop -> runCatching { stop() } }
+        }
         // Stop the GL thread first so AI/world updates cannot race the saved snapshot.
         if (::viewport.isInitialized) viewport.onPause()
         if (::renderer.isInitialized) {
