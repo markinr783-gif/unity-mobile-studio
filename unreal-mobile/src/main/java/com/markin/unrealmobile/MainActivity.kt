@@ -3477,10 +3477,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else if (line.startsWith("f ")) {
                 val parts = line.split(Regex("\\s+"))
                 val indices = mutableListOf<Int>()
+                // OBJ permits inline comments after face data. Ignore the comment,
+                // but validate every actual face index so malformed geometry is rejected.
+                val faceTokens = parts.drop(1).takeWhile { !it.startsWith("#") }
                 // OBJ faces must not be partially triangulated: silently skipping a
                 // bad index can connect unrelated vertices and create broken geometry.
-                if (parts.size < 4) return false
-                for (token in parts.drop(1)) {
+                if (faceTokens.size < 3) return false
+                for (token in faceTokens) {
                     val indexText = token.substringBefore('/')
                     val rawIndex = indexText.toIntOrNull() ?: return false
                     if (rawIndex == 0) return false
