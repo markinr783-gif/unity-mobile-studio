@@ -2257,7 +2257,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("magazineAmmo", magazineAmmo)
             .put("reserveAmmo", reserveAmmo)
             .put("playing", playing)
-            .put("driving", false)
+            .put("driving", driving && drivingVehicle != null)
             .put("worldMode", if (cityWorld) "city" else "custom")
             .toString()
     }
@@ -2395,9 +2395,21 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             lastPlayerDirectionX = 0f
             lastPlayerDirectionZ = 0f
             covering = false
-            driving = false
-            drivingVehicle = null
-            playing = root.optBoolean("playing", false) && cityWorld
+            val restorePlaying = root.optBoolean("playing", false) && cityWorld
+            val restoredVehicle = if (restorePlaying && root.optBoolean("driving", false)) {
+                actors.filter { it.kind == 19 }
+                    .minByOrNull { distance(playerX, playerZ, it.x, it.z) }
+                    ?.takeIf { distance(playerX, playerZ, it.x, it.z) < 0.75f }
+            } else null
+            drivingVehicle = restoredVehicle
+            driving = restoredVehicle != null
+            restoredVehicle?.let { vehicle ->
+                // Keep the player anchored to the saved vehicle so collision checks
+                // do not leave the on-foot character trapped inside its own car.
+                playerX = vehicle.x
+                playerZ = vehicle.z
+            }
+            playing = restorePlaying
         } catch (_: Exception) {
             // A damaged campaign save must never strand the player in the level editor.
             // If its metadata still identifies a city save, restart the story safely.
