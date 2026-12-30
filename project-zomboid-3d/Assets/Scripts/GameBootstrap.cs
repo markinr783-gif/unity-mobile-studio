@@ -21,6 +21,7 @@ namespace LastDays
         public bool HospitalAccessCardFound => hospitalAccessCardFound;
         public bool UndergroundPowerRestored => undergroundPowerRestored;
         public bool UndergroundAccessUnlocked => undergroundMissionStarted && undergroundPowerRestored && undergroundAccessCardFound;
+        public bool IndustrialAlarmActive => industrialMissionStarted && !industrialAlarmDisabled;
         public Vector3 UndergroundEntrancePosition { get; private set; }
         public Vector3 IndustrialDepotEntrancePosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
@@ -1253,6 +1254,10 @@ namespace LastDays
                 p + new Vector3(-8.88f, 0.35f, 0f), new Vector3(0.06f, 0.14f, 9f), hazard, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Industrial generator housing",
                 p + new Vector3(6.1f, 0.72f, 4.5f), new Vector3(1.7f, 1.4f, 1.5f), metal, worldRoot);
+            GameObject alarmSpeaker = CreatePrimitive(PrimitiveType.Sphere, "Industrial alarm speaker",
+                p + new Vector3(-7.1f, 3.25f, -5.5f), new Vector3(0.55f, 0.55f, 0.55f),
+                Mat(new Color(0.62f, 0.12f, 0.08f)), worldRoot);
+            alarmSpeaker.AddComponent<IndustrialAlarmEmitter>();
             for (int i = 0; i < 3; i++)
                 CreatePrimitive(PrimitiveType.Cylinder, "Industrial fuel drum " + i,
                     p + new Vector3(-3.2f + i * 2.7f, 0.62f, -2.2f),
@@ -1989,6 +1994,21 @@ namespace LastDays
         {
             if (other.GetComponent<PlayerController>() != null)
                 GameBootstrap.Instance?.ReachIndustrialDepot();
+        }
+    }
+
+    public sealed class IndustrialAlarmEmitter : MonoBehaviour
+    {
+        private float nextPulseTime;
+
+        private void Update()
+        {
+            GameBootstrap game = GameBootstrap.Instance;
+            if (game == null || !game.IndustrialAlarmActive) return;
+            if (Time.time < nextPulseTime) return;
+
+            nextPulseTime = Time.time + 1.25f;
+            game.EmitNoise(transform.position, 34f, 1.4f);
         }
     }
 
