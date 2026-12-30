@@ -276,8 +276,10 @@ obstacle_steering_checks = {
         "cachedSteeringDirection.Normalize();" in steering_method
         and "return cachedSteeringDirection;" in steering_method,
     "obstacle probes use non-allocating physics query semantics":
-        "Physics.SphereCast(origin, probeRadius, desiredDirection" in zombie
-        and "QueryTriggerInteraction.Ignore" in zombie,
+        "Physics.SphereCastNonAlloc(origin, radius, direction, obstacleHits" in zombie
+        and "TryGetObstacleHit(origin, desiredDirection" in zombie
+        and "QueryTriggerInteraction.Ignore" in zombie
+        and "obstacleTransform.IsChildOf(transform)" in zombie,
     "infected choose an alternate side when one side is blocked":
         "if (!leftBlocked && rightBlocked) return left;" in zombie
         and "if (leftBlocked && !rightBlocked) return right;" in zombie,
