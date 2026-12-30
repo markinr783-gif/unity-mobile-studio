@@ -70,7 +70,20 @@ namespace LastDays
 
             spawnPosition = transform.position;
             lastProgressPosition = transform.position;
-            nextProgressCheckAt = Time.time + 0.8f;
+
+            // Spread the first expensive AI checks across frames. Without an
+            // initial offset, every infected performs vision, steering and
+            // stuck-detection work together on the same few frames after spawn.
+            nextVisionCheckAt = Time.time + Random.Range(0f, 0.26f);
+            nextProgressCheckAt = Time.time + Random.Range(0.35f, 0.8f);
+            nextSteeringUpdateAt = Time.time + Random.Range(0f, 0.16f);
+            cachedSteeringDirection = transform.forward;
+            cachedSteeringDirection.y = 0f;
+            if (cachedSteeringDirection.sqrMagnitude < 0.0001f)
+                cachedSteeringDirection = Vector3.forward;
+            else
+                cachedSteeringDirection.Normalize();
+
             ChooseWanderTarget();
             CacheInfectedRig();
             Transform ring = transform.Find("Isometric Threat Ring");
