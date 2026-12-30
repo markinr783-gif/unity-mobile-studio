@@ -162,6 +162,7 @@ namespace LastDays
                 Time.timeScale = 0f;
                 MobileHUD.SetMove(Vector2.zero);
                 MobileHUD.SetSprint(false);
+                MobileHUD.SetSneak(false);
                 MobileHUD.ResetLookInput();
                 // Do not let Continue reload an older pre-death snapshot.
                 PlayerPrefs.DeleteKey("LastDays.SaveVersion");
@@ -713,6 +714,7 @@ namespace LastDays
             recentNoisePosition = Vector3.zero;
             recentNoiseRadius = 0f;
             recentNoiseUntil = 0f;
+            MobileHUD.SetSneak(false);
             hasFood = false;
             hasWater = false;
             supplies = 0;
