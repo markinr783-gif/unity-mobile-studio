@@ -3304,7 +3304,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         GLES20.glCompileShader(shader)
         val status = IntArray(1)
         GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
-        check(status[0] == GLES20.GL_TRUE) { GLES20.glGetShaderInfoLog(shader) }
+        if (status[0] != GLES20.GL_TRUE) {
+            val info = GLES20.glGetShaderInfoLog(shader).ifBlank { "unknown shader compiler error" }
+            GLES20.glDeleteShader(shader)
+            throw IllegalStateException(info)
+        }
         return shader
     }
 
