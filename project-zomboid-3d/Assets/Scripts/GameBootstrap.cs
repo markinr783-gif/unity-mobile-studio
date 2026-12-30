@@ -318,7 +318,7 @@ namespace LastDays
                     (Mathf.Abs(x - 49f) < 14f && Mathf.Abs(z - 65f) < 12f) ||
                     (Mathf.Abs(x - 49f) < 13f && Mathf.Abs(z + 11f) < 11f)) continue;
                 CreatePrimitive(PrimitiveType.Cylinder, "Tree trunk", new Vector3(x, 1.2f, z), new Vector3(0.28f, 1.2f, 0.28f), treeTrunk, worldRoot);
-                CreatePrimitive(PrimitiveType.Sphere, "Tree canopy", new Vector3(x, 3.2f, z), new Vector3(2f, 2.2f, 2f), leaves, worldRoot);
+                CreateDecoration(PrimitiveType.Sphere, "Tree canopy", new Vector3(x, 3.2f, z), new Vector3(2f, 2.2f, 2f), leaves);
             }
             // Wrecked cars frame the road and create cover.
             Material carPaint = Mat(new Color(0.20f, 0.23f, 0.27f));
