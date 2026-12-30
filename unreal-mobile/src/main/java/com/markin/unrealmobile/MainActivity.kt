@@ -31,6 +31,7 @@ import kotlin.math.sin
 import kotlin.math.cos
 
 private const val MAX_SAVED_LEVEL_BYTES = 32_000_000
+private const val MAX_AI_COMMAND_CHARS = 64_000
 private const val MAX_WORLD_ACTORS = 4_096
 private const val MAX_ACTOR_MESH_FLOATS = 300_000
 private const val MAX_TOTAL_MESH_FLOATS = 900_000
@@ -2784,6 +2785,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun executeCommands(script: String): String {
+        require(script.length <= MAX_AI_COMMAND_CHARS) { "AI Bridge command batch is too large" }
         val root = JSONObject(script)
         require(root.optInt("version", 1) == 1) { "Неизвестная версия команд" }
         val commands = root.getJSONArray("commands")
