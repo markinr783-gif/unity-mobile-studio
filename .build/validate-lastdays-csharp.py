@@ -291,6 +291,38 @@ if failed_survivor_checks:
     sys.exit(1)
 print(f"Survivor save validation passed: {len(survivor_save_checks)} checks.")
 
+# The save version marker must be committed only after every payload field.
+save_method_start = bootstrap.index("public void SaveGame()")
+save_method_end = bootstrap.index("private static bool IsFiniteSaveValue", save_method_start)
+save_method = bootstrap[save_method_start:save_method_end]
+save_version_checks = {
+    "save version marker is written after the last payload field":
+        save_method.rfind('PlayerPrefs.SetInt("LastDays.SaveVersion", 2);')
+        > save_method.rfind('PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");'),
+    "save version marker is written before the final disk flush":
+        save_method.rfind('PlayerPrefs.SetInt("LastDays.SaveVersion", 2);')
+        < save_method.rfind("PlayerPrefs.Save();"),
+    "mission rewards are accepted only while their objective is available":
+        "if (!CanSearchCampObjective(missionKey)) return;" in bootstrap[
+            bootstrap.index("public void CompleteCampObjective"):bootstrap.index("public void OnZombieKilled")
+        ],
+    "one-time pharmacy reward is guarded by its persistent mission flag":
+        "return campReturned && !pharmacyReturned && !pharmacySupplyFound;" in bootstrap
+        and "pharmacySupplyFound = true;" in bootstrap,
+    "final campaign completion cannot be triggered before the gate objective":
+        "if (missionKey == \"final_gate_control\") return finalSignalFired && !finalGateOpened;" in bootstrap
+        and "finalGateOpened = true;" in bootstrap
+        and "campaignCompleted = true;" in bootstrap,
+}
+failed_save_version_checks = [name for name, passed in save_version_checks.items() if not passed]
+if failed_save_version_checks:
+    print("\\nSAVE / MISSION REWARD REGRESSION CHECK FAILED:")
+    for name in failed_save_version_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Save ordering and mission reward validation passed: {len(save_version_checks)} checks.")
+
+
 
 
 
