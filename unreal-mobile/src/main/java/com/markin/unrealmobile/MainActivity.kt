@@ -657,7 +657,8 @@ private data class CityExpansionModel(
     val kind: Int,
     val x: Float,
     val z: Float,
-    val mesh: FloatArray
+    val mesh: FloatArray,
+    val version: Int = 1
 )
 
 private data class WorldActor(
@@ -1428,6 +1429,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             var currentKind = 17
             var currentX = 0f
             var currentZ = 0f
+            var currentVersion = 1
             var currentMesh = ArrayList<Float>()
             var totalFloats = 0
             fun finishModel() {
@@ -1435,7 +1437,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 require(currentMesh.size % 3 == 0 && currentMesh.size <= MAX_ACTOR_MESH_FLOATS)
                 totalFloats += currentMesh.size
                 require(totalFloats <= 240_000 && models.size < 48)
-                models.add(CityExpansionModel(currentKind, currentX, currentZ, currentMesh.toFloatArray()))
+                models.add(CityExpansionModel(currentKind, currentX, currentZ, currentMesh.toFloatArray(), currentVersion))
                 currentMesh = ArrayList()
             }
             source.lineSequence().forEach { rawLine ->
@@ -1445,13 +1447,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         finishModel()
                         vertices.clear()
                         val fields = line.substring(2).split("|")
-                        require(fields.size == 4)
+                        require(fields.size in 4..5)
                         currentX = fields[1].toFloat()
                         currentZ = fields[2].toFloat()
                         currentKind = fields[3].toInt()
+                        currentVersion = if (fields.size == 5) fields[4].toInt() else 1
                         require(currentX.isFinite() && currentZ.isFinite() &&
                             kotlin.math.abs(currentX) <= 40f && kotlin.math.abs(currentZ) <= 40f)
                         require(currentKind in setOf(17, 18, 26))
+                        require(currentVersion in 1..2)
                     }
                     line.startsWith("v ") -> {
                         require(vertices.size < 12_000)
@@ -1495,17 +1499,42 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     }
 
     private fun applyCityExpansionPack(): Boolean {
-        if (cityExpansionVersion >= 1) return true
         if (cityExpansionModels.isEmpty()) return false
-        if (actors.size + cityExpansionModels.size > MAX_WORLD_ACTORS) return false
+        val pendingModels = cityExpansionModels.filter { it.version > cityExpansionVersion }
+        if (pendingModels.isEmpty()) return cityExpansionVersion >= 1
+        if (actors.size + pendingModels.size > MAX_WORLD_ACTORS) return false
         val existingFloats = actors.sumOf { it.mesh?.size ?: 0 }
-        val addedFloats = cityExpansionModels.sumOf { it.mesh.size }
+        val addedFloats = pendingModels.sumOf { it.mesh.size }
         if (existingFloats + addedFloats > MAX_TOTAL_MESH_FLOATS) return false
-        cityExpansionModels.forEach { model ->
+        pendingModels.forEach { model ->
             actors.add(WorldActor(model.kind, model.x, model.z, model.mesh.copyOf()))
         }
-        cityExpansionVersion = 1
+        cityExpansionVersion = maxOf(cityExpansionVersion, pendingModels.maxOf { it.version })
         return true
+    }
+
+    private fun addCityExpansionRewards(fromVersion: Int, toVersion: Int) {
+        if (fromVersion < 1 && toVersion >= 1) {
+            for ((pickupX, pickupZ) in listOf(
+                Pair(-27f, -24f), Pair(-21f, -28f), Pair(27f, -24f), Pair(21f, -28f),
+                Pair(-27f, 24f), Pair(-21f, 28f), Pair(27f, 24f), Pair(21f, 28f)
+            )) actors.add(WorldActor(2, pickupX, pickupZ))
+            addHealthPickup(-24f, 10.5f)
+            addHealthPickup(24f, -10.5f)
+            addCityCar(-14f, -22f)
+            addCityCar(14f, 22f)
+        }
+        if (fromVersion < 2 && toVersion >= 2) {
+            // New landmarks have small optional rewards and extra parked traffic nearby.
+            for ((pickupX, pickupZ) in listOf(
+                Pair(0f, 24f), Pair(24f, 0f), Pair(-24f, 0f), Pair(0f, -24f),
+                Pair(27f, 27f), Pair(-27f, -27f)
+            )) actors.add(WorldActor(2, pickupX, pickupZ))
+            addHealthPickup(27f, 7.0f)
+            addHealthPickup(-27f, -7.0f)
+            addCityCar(18f, 27f)
+            addCityCar(-18f, -27f)
+        }
     }
 
     @Synchronized
@@ -1690,16 +1719,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             actors.add(WorldActor(27, 10.5f, 10.5f, style = 7))
         }
 
+        val previousExpansionVersion = cityExpansionVersion
         if (applyCityExpansionPack()) {
-            // Eight optional cash pickups and two medical stations reward exploring the outskirts.
-            for ((pickupX, pickupZ) in listOf(
-                Pair(-27f, -24f), Pair(-21f, -28f), Pair(27f, -24f), Pair(21f, -28f),
-                Pair(-27f, 24f), Pair(-21f, 28f), Pair(27f, 24f), Pair(21f, 28f)
-            )) actors.add(WorldActor(2, pickupX, pickupZ))
-            addHealthPickup(-24f, 10.5f)
-            addHealthPickup(24f, -10.5f)
-            addCityCar(-14f, -22f)
-            addCityCar(14f, 22f)
+            addCityExpansionRewards(previousExpansionVersion, cityExpansionVersion)
         }
 
         playerX = 0.15f
@@ -2866,6 +2888,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             }
         }
         if (missionStage == 9) {
+            if (driving) return "ВЫЙДИ ИЗ МАШИНЫ, ЧТОБЫ ЗАБРАТЬ КОРОБКУ."
             val cargo = actors.firstOrNull { it.kind == 4 && it.style == 10 }
             if (cargo != null && distance(playerX, playerZ, cargo.x, cargo.z) < 1.8f) {
                 actors.remove(cargo)
@@ -2943,6 +2966,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         )
                         // style=10 marks the mission vehicle; other cars cannot complete this delivery.
                         actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4, style = 10))
+                        actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
                         return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / МИССИЯ 4 — НОЧНАЯ ДОСТАВКА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
                     }
                 }
@@ -3206,7 +3230,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = savedPlayerZ.toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 }).coerceIn(0, 100_000)
             cityWorld = root.optString("worldMode", "custom") == "city"
-            cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 1)
+            cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 2)
             if (cityWorld) {
                 // Older saves did not distinguish the mission garage from shop awnings.
                 actors.filter {
@@ -3313,16 +3337,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
             }
-            // Upgrade older Los Santos saves once; current saves already serialize these actors.
-            if (cityWorld && prologueComplete && cityExpansionVersion < 1 && applyCityExpansionPack()) {
-                for ((pickupX, pickupZ) in listOf(
-                    Pair(-27f, -24f), Pair(-21f, -28f), Pair(27f, -24f), Pair(21f, -28f),
-                    Pair(-27f, 24f), Pair(-21f, 28f), Pair(27f, 24f), Pair(21f, 28f)
-                )) actors.add(WorldActor(2, pickupX, pickupZ))
-                addHealthPickup(-24f, 10.5f)
-                addHealthPickup(24f, -10.5f)
-                addCityCar(-14f, -22f)
-                addCityCar(14f, 22f)
+            // Add only newer district content; older assets already saved in the city remain untouched.
+            if (cityWorld && prologueComplete && cityExpansionVersion < 2) {
+                val previousExpansionVersion = cityExpansionVersion
+                if (applyCityExpansionPack()) {
+                    addCityExpansionRewards(previousExpansionVersion, cityExpansionVersion)
+                }
             }
             wantedEscapeStartNanos = 0L
             lastPlayerDirectionX = 0f
