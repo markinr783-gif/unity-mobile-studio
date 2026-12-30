@@ -2085,24 +2085,55 @@ namespace LastDays
                 new Vector3(4.5f, 1.3f, 0.3f), wood, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Camp barricade east", new Vector3(11f, 0.65f, 51f),
                 new Vector3(4.5f, 1.3f, 0.3f), wood, worldRoot);
-            CreatePrimitive(PrimitiveType.Cylinder, "Campfire stones", new Vector3(0f, 0.16f, 45f),
-                new Vector3(1.1f, 0.16f, 1.1f), wood, worldRoot);
-            CreatePrimitive(PrimitiveType.Sphere, "Campfire glow", new Vector3(0f, 0.55f, 45f),
-                new Vector3(0.48f, 0.68f, 0.48f), fireLight, worldRoot);
+            // Layered campfire: a timber base, a ring of stones and three visible flame tongues.
+            Material firewood = Mat(new Color(0.19f, 0.12f, 0.075f));
+            Material fireStone = Mat(new Color(0.25f, 0.26f, 0.24f));
+            Material flameOrange = Mat(new Color(0.88f, 0.24f, 0.055f));
+            Material flameYellow = Mat(new Color(1f, 0.58f, 0.12f));
+            Material flameCore = Mat(new Color(1f, 0.80f, 0.34f));
+            GameObject campLogA = CreateDecoration(PrimitiveType.Cylinder, "Campfire timber log A",
+                new Vector3(0f, 0.22f, 45f), new Vector3(0.14f, 0.72f, 0.14f), firewood);
+            campLogA.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
+            GameObject campLogB = CreateDecoration(PrimitiveType.Cylinder, "Campfire timber log B",
+                new Vector3(0f, 0.30f, 45f), new Vector3(0.13f, 0.64f, 0.13f), firewood);
+            campLogB.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            for (int i = 0; i < 7; i++)
+            {
+                float angle = i * (Mathf.PI * 2f / 7f);
+                Vector3 stonePosition = new Vector3(Mathf.Cos(angle) * 0.78f, 0.18f, 45f + Mathf.Sin(angle) * 0.78f);
+                CreateDecoration(PrimitiveType.Sphere, "Campfire stone " + i,
+                    stonePosition, new Vector3(0.34f, 0.22f, 0.32f), fireStone);
+            }
+            CreateDecoration(PrimitiveType.Sphere, "Campfire outer flame",
+                new Vector3(0f, 0.70f, 45f), new Vector3(0.62f, 0.92f, 0.54f), flameOrange);
+            CreateDecoration(PrimitiveType.Sphere, "Campfire middle flame",
+                new Vector3(0.04f, 0.76f, 45.02f), new Vector3(0.40f, 0.75f, 0.38f), flameYellow);
+            CreateDecoration(PrimitiveType.Sphere, "Campfire bright core",
+                new Vector3(-0.02f, 0.66f, 45.05f), new Vector3(0.22f, 0.50f, 0.24f), flameCore);
+            GameObject fireLightObject = new GameObject("Campfire warm light");
+            fireLightObject.transform.SetParent(worldRoot, true);
+            fireLightObject.transform.position = new Vector3(0f, 1.0f, 45f);
+            Light firePointLight = fireLightObject.AddComponent<Light>();
+            firePointLight.type = LightType.Point;
+            firePointLight.range = 8f;
+            firePointLight.intensity = 0.65f;
+            firePointLight.color = new Color(1f, 0.43f, 0.16f);
+            firePointLight.shadows = LightShadows.None;
 
             Vector3[] survivorPositions =
             {
-                new Vector3(-2.2f, 0.9f, 47.2f),
-                new Vector3(2.4f, 0.9f, 47.8f)
+                new Vector3(-2.2f, 0f, 47.2f),
+                new Vector3(2.4f, 0f, 47.8f)
             };
             for (int i = 0; i < survivorPositions.Length; i++)
             {
-                GameObject survivor = CreatePrimitive(PrimitiveType.Capsule,
-                    i == 0 ? "Camp survivor Irina" : "Camp survivor Mark",
-                    survivorPositions[i], new Vector3(0.5f, 0.9f, 0.5f),
-                    i == 0 ? Mat(new Color(0.38f, 0.30f, 0.24f)) : Mat(new Color(0.22f, 0.26f, 0.28f)), worldRoot);
-                Collider survivorCollider = survivor.GetComponent<Collider>();
-                if (survivorCollider != null) survivorCollider.enabled = false;
+                GameObject survivor = new GameObject(i == 0 ? "Camp survivor Irina" : "Camp survivor Mark");
+                survivor.transform.SetParent(worldRoot, true);
+                survivor.transform.position = survivorPositions[i];
+                survivor.transform.rotation = Quaternion.Euler(0f, i == 0 ? 188f : 172f, 0f);
+                BuildCampSurvivorVisual(survivor.transform, i == 0,
+                    i == 0 ? new Color(0.38f, 0.30f, 0.24f) : new Color(0.22f, 0.26f, 0.28f),
+                    i == 0 ? new Color(0.16f, 0.18f, 0.17f) : new Color(0.24f, 0.22f, 0.17f));
             }
 
             GameObject zone = new GameObject("School survivor camp trigger");
@@ -2115,6 +2146,51 @@ namespace LastDays
             body.isKinematic = true;
             body.useGravity = false;
             zone.AddComponent<SchoolCampTrigger>();
+        }
+
+        private void BuildCampSurvivorVisual(Transform root, bool isIrina, Color jacketColor, Color pantsColor)
+        {
+            Material jacket = Mat(jacketColor);
+            Material pants = Mat(pantsColor);
+            Material skin = Mat(isIrina ? new Color(0.70f, 0.52f, 0.41f) : new Color(0.55f, 0.42f, 0.33f));
+            Material hair = Mat(isIrina ? new Color(0.22f, 0.13f, 0.09f) : new Color(0.12f, 0.10f, 0.08f));
+            Material pack = Mat(isIrina ? new Color(0.23f, 0.27f, 0.19f) : new Color(0.18f, 0.21f, 0.22f));
+            Material boot = Mat(new Color(0.075f, 0.08f, 0.075f));
+            Material trim = Mat(new Color(0.43f, 0.40f, 0.30f));
+            Material eye = Mat(new Color(0.10f, 0.085f, 0.07f));
+
+            CreateCharacterPart(root, PrimitiveType.Capsule, "Camp survivor jacket",
+                new Vector3(0f, 0.05f, 0f), new Vector3(0.72f, 0.86f, 0.40f), jacket);
+            CreateCharacterPart(root, PrimitiveType.Sphere, "Camp survivor head",
+                new Vector3(0f, 0.83f, 0.025f), new Vector3(0.36f, 0.39f, 0.34f), skin);
+            CreateCharacterPart(root, PrimitiveType.Sphere, "Camp survivor hair",
+                new Vector3(0f, 1.02f, -0.005f), new Vector3(0.37f, 0.15f, 0.35f), hair);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Camp survivor backpack",
+                new Vector3(0f, 0.12f, -0.27f), new Vector3(0.46f, 0.58f, 0.20f), pack);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Camp survivor jacket trim",
+                new Vector3(0f, 0.06f, 0.205f), new Vector3(0.035f, 0.62f, 0.035f), trim);
+            CreateCharacterPart(root, PrimitiveType.Cube, "Camp survivor belt",
+                new Vector3(0f, -0.34f, 0.17f), new Vector3(0.51f, 0.07f, 0.05f), boot);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreateCharacterPart(root, PrimitiveType.Sphere, "Camp survivor eye",
+                    new Vector3(side * 0.085f, 0.86f, 0.19f), new Vector3(0.045f, 0.04f, 0.026f), eye);
+
+                GameObject arm = new GameObject(side < 0 ? "Camp survivor left arm" : "Camp survivor right arm");
+                arm.transform.SetParent(root, false);
+                arm.transform.localPosition = new Vector3(side * 0.40f, 0.31f, 0f);
+                arm.transform.localRotation = Quaternion.Euler(0f, 0f, side * -7f);
+                CreateCharacterPart(arm.transform, PrimitiveType.Capsule, "Camp survivor sleeve",
+                    new Vector3(0f, -0.24f, 0f), new Vector3(0.19f, 0.55f, 0.19f), jacket);
+                CreateCharacterPart(root, PrimitiveType.Capsule, "Camp survivor trouser leg",
+                    new Vector3(side * 0.17f, -0.37f, 0f), new Vector3(0.23f, 0.67f, 0.24f), pants);
+                CreateCharacterPart(root, PrimitiveType.Cube, "Camp survivor boot",
+                    new Vector3(side * 0.17f, -0.70f, 0.08f), new Vector3(0.27f, 0.16f, 0.38f), boot);
+            }
+
+            CreateCharacterPart(root, PrimitiveType.Cube, "Camp survivor scarf",
+                new Vector3(0f, 0.55f, 0.18f), new Vector3(0.42f, 0.13f, 0.12f), trim);
         }
 
         private void BuildCampCot(Vector3 center, bool faceLeft, int index, Material frame,
