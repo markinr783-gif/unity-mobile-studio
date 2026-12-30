@@ -732,6 +732,45 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private val policeBlueBeaconColor = floatArrayOf(0.08f, 0.28f, 1f, 1f)
     private val playerVehicleGlassColor = floatArrayOf(0.20f, 0.48f, 0.58f, 1f)
     private val playerVehicleTireColor = floatArrayOf(0.055f, 0.06f, 0.07f, 1f)
+    private val actorDefaultTint = floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
+    private val actorSnowTint = floatArrayOf(0.86f, 0.90f, 0.94f, 1f)
+    private val actorBuildingTint = floatArrayOf(0.43f, 0.45f, 0.48f, 1f)
+    private val actorTintColors = arrayOfNulls<FloatArray>(37).apply {
+        this[6] = floatArrayOf(0.70f, 0.66f, 0.56f, 1f)
+        this[7] = floatArrayOf(0.38f, 0.23f, 0.15f, 1f)
+        this[8] = floatArrayOf(0.25f, 0.68f, 0.78f, 1f)
+        this[9] = floatArrayOf(0.25f, 0.43f, 0.35f, 1f)
+        this[10] = floatArrayOf(0.86f, 0.66f, 0.51f, 1f)
+        this[11] = floatArrayOf(0.14f, 0.27f, 0.43f, 1f)
+        this[12] = floatArrayOf(0.58f, 0.62f, 0.67f, 1f)
+        this[13] = floatArrayOf(0.94f, 0.83f, 0.55f, 1f)
+        this[14] = floatArrayOf(0.12f, 0.14f, 0.17f, 1f)
+        this[15] = floatArrayOf(0.62f, 0.64f, 0.66f, 1f)
+        this[16] = floatArrayOf(0.94f, 0.88f, 0.62f, 1f)
+        this[17] = floatArrayOf(0.26f, 0.34f, 0.46f, 1f)
+        this[18] = floatArrayOf(0.34f, 0.72f, 0.84f, 1f)
+        this[20] = floatArrayOf(0.16f, 0.48f, 0.27f, 1f)
+        this[21] = floatArrayOf(0.32f, 0.20f, 0.12f, 1f)
+        this[22] = floatArrayOf(0.10f, 0.24f, 0.76f, 1f)
+        this[23] = floatArrayOf(0.75f, 0.68f, 0.52f, 1f)
+        this[25] = floatArrayOf(0.16f, 0.88f, 0.40f, 1f)
+        this[26] = floatArrayOf(0.95f, 0.64f, 0.12f, 1f)
+        this[28] = floatArrayOf(1.0f, 0.12f, 0.48f, 1f) // Paint splatter on Michael's jacket
+        this[30] = floatArrayOf(0.055f, 0.065f, 0.075f, 1f) // Dave's pistol
+        this[31] = floatArrayOf(0.18f, 0.18f, 0.20f, 1f) // planted charge
+        this[32] = floatArrayOf(0.035f, 0.04f, 0.05f, 1f) // Michael's torn mask
+        this[33] = floatArrayOf(0.32f, 0.36f, 0.42f, 1f) // North Yankton freight train
+        this[35] = floatArrayOf(0.24f, 0.26f, 0.29f, 0.72f) // crash smoke
+        this[36] = floatArrayOf(0.72f, 0.34f, 0.16f, 1f) // editor ramp
+    }
+    private val missionBeaconStemColor = floatArrayOf(1f, 0.66f, 0.12f, 1f)
+    private val missionBeaconGlowColor = floatArrayOf(1f, 0.78f, 0.18f, 1f)
+    private val missionBeaconBaseColor = floatArrayOf(0.95f, 0.52f, 0.08f, 1f)
+    private val tracerColor = floatArrayOf(1f, 0.82f, 0.32f, 1f)
+    private val muzzleFlashColor = floatArrayOf(1f, 0.88f, 0.42f, 1f)
+    private val impactFlashColor = floatArrayOf(1f, 0.72f, 0.18f, 1f)
+    private val humanoidShoeColor = floatArrayOf(0.075f, 0.065f, 0.055f, 1f)
+    private val humanoidBeltColor = floatArrayOf(0.105f, 0.095f, 0.085f, 1f)
     @Volatile var playing = false
         private set
     @Volatile private var showGrid = true
@@ -3603,36 +3642,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                     val meshBuffer = cachedMeshBuffer(actor.mesh)
                     val tint = when (actor.kind) {
-                        5 -> if (cityWorld && !prologueComplete) floatArrayOf(0.86f, 0.90f, 0.94f, 1f) else floatArrayOf(0.43f, 0.45f, 0.48f, 1f)
-                        6 -> floatArrayOf(0.70f, 0.66f, 0.56f, 1f)
-                        7 -> floatArrayOf(0.38f, 0.23f, 0.15f, 1f)
-                        8 -> floatArrayOf(0.25f, 0.68f, 0.78f, 1f)
-                        9 -> floatArrayOf(0.25f, 0.43f, 0.35f, 1f)
-                        10 -> floatArrayOf(0.86f, 0.66f, 0.51f, 1f)
-                        11 -> floatArrayOf(0.14f, 0.27f, 0.43f, 1f)
-                        12 -> floatArrayOf(0.58f, 0.62f, 0.67f, 1f)
-                        13 -> floatArrayOf(0.94f, 0.83f, 0.55f, 1f)
-                        14 -> floatArrayOf(0.12f, 0.14f, 0.17f, 1f)
-                        15 -> floatArrayOf(0.62f, 0.64f, 0.66f, 1f)
-                        16 -> floatArrayOf(0.94f, 0.88f, 0.62f, 1f)
-                        17 -> floatArrayOf(0.26f, 0.34f, 0.46f, 1f)
-                        18 -> floatArrayOf(0.34f, 0.72f, 0.84f, 1f)
-                        19 -> carPaintColor(actor.paint)
-                        20 -> floatArrayOf(0.16f, 0.48f, 0.27f, 1f)
-                        21 -> floatArrayOf(0.32f, 0.20f, 0.12f, 1f)
-                        22 -> floatArrayOf(0.10f, 0.24f, 0.76f, 1f)
-                        23 -> floatArrayOf(0.75f, 0.68f, 0.52f, 1f)
-                        25 -> floatArrayOf(0.16f, 0.88f, 0.40f, 1f)
-                        26 -> floatArrayOf(0.95f, 0.64f, 0.12f, 1f)
-                        28 -> floatArrayOf(1.0f, 0.12f, 0.48f, 1f) // Paint splatter on Michael's jacket
-                        30 -> floatArrayOf(0.055f, 0.065f, 0.075f, 1f) // Dave's pistol
-                        31 -> floatArrayOf(0.18f, 0.18f, 0.20f, 1f) // planted charge
-                        32 -> floatArrayOf(0.035f, 0.04f, 0.05f, 1f) // Michael's torn mask
-                        33 -> floatArrayOf(0.32f, 0.36f, 0.42f, 1f) // North Yankton freight train
-                        34 -> carPaintColor(actor.paint) // wrecked getaway car
-                        35 -> floatArrayOf(0.24f, 0.26f, 0.29f, 0.72f) // crash smoke
-                        36 -> floatArrayOf(0.72f, 0.34f, 0.16f, 1f) // editor ramp
-                        else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
+                        5 -> if (cityWorld && !prologueComplete) actorSnowTint else actorBuildingTint
+                        19, 34 -> carPaintColor(actor.paint)
+                        else -> actorTintColors.getOrNull(actor.kind) ?: actorDefaultTint
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
                     // A pulsing beacon makes the active story destination visible from the street.
@@ -3642,18 +3654,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         Matrix.translateM(itemMatrix, 0, actor.x, 0.86f, actor.z)
                         Matrix.scaleM(itemMatrix, 0, 0.075f, 0.82f, 0.075f)
                         draw(cube, GLES20.GL_TRIANGLES, 36,
-                            floatArrayOf(1f, 0.66f, 0.12f, 1f), combine(itemMatrix))
+                            missionBeaconStemColor, combine(itemMatrix))
                         Matrix.setIdentityM(itemMatrix, 0)
                         Matrix.translateM(itemMatrix, 0, actor.x, 1.62f + pulse * 0.20f, actor.z)
                         Matrix.scaleM(itemMatrix, 0, 0.27f + pulse * 0.05f, 0.27f + pulse * 0.05f,
                             0.27f + pulse * 0.05f)
                         draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
-                            floatArrayOf(1f, 0.78f, 0.18f, 1f), combine(itemMatrix))
+                            missionBeaconGlowColor, combine(itemMatrix))
                         Matrix.setIdentityM(itemMatrix, 0)
                         Matrix.translateM(itemMatrix, 0, actor.x, 0.48f, actor.z)
                         Matrix.scaleM(itemMatrix, 0, 0.58f, 0.045f, 0.58f)
                         draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
-                            floatArrayOf(0.95f, 0.52f, 0.08f, 1f), combine(itemMatrix))
+                            missionBeaconBaseColor, combine(itemMatrix))
                     }
                     if (actor.kind == 19 || actor.kind == 22 || actor.kind == 24) {
                         // Vehicle details use the same local heading as the body mesh.
@@ -3724,7 +3736,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             Matrix.rotateM(itemMatrix, 0, Math.toDegrees(kotlin.math.atan2(dx, dz).toDouble()).toFloat(), 0f, 1f, 0f)
             Matrix.scaleM(itemMatrix, 0, 0.025f * (1f - tracerAge * 0.45f), 0.025f, length * 0.5f)
             draw(cube, GLES20.GL_TRIANGLES, 36,
-                floatArrayOf(1f, 0.82f, 0.32f, 1f), combine(itemMatrix))
+                tracerColor, combine(itemMatrix))
         }
 
         // Compact muzzle flash at the player's firing position, synchronized with the tracer.
@@ -3735,7 +3747,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             Matrix.translateM(itemMatrix, 0, lastShotStartX, 0.43f, lastShotStartZ)
             Matrix.scaleM(itemMatrix, 0, flashSize, flashSize * 0.72f, flashSize)
             draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
-                floatArrayOf(1f, 0.88f, 0.42f, 1f), combine(itemMatrix))
+                muzzleFlashColor, combine(itemMatrix))
         }
 
         // Brief impact spark makes successful mobile weapon shots readable.
@@ -3746,7 +3758,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             Matrix.translateM(itemMatrix, 0, lastShotX, 0.16f, lastShotZ)
             Matrix.scaleM(itemMatrix, 0, pulse, pulse, pulse)
             draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
-                floatArrayOf(1f, 0.72f, 0.18f, 1f), combine(itemMatrix))
+                impactFlashColor, combine(itemMatrix))
         }
 
         if (driving) {
@@ -3784,8 +3796,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val hair = characterHair[hairIndex]
         val skin = characterSkins[paletteIndex]
         val sweptHair = paletteIndex == 1 || paletteIndex == 3 || paletteIndex == 5 || paletteIndex == 6 || paletteIndex == 9
-        val shoeColor = floatArrayOf(0.075f, 0.065f, 0.055f, 1f)
-        val beltColor = floatArrayOf(0.105f, 0.095f, 0.085f, 1f)
+        val shoeColor = humanoidShoeColor
+        val beltColor = humanoidBeltColor
         val jointColor = skin
         // Torso, neck and head.
         drawCharacterPart(x, z, 0f, -0.14f + stanceDrop, 0f, 0.34f, 0.46f, 0.23f, shirt)
