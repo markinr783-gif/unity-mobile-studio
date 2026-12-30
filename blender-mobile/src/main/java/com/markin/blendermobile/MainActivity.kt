@@ -96,7 +96,13 @@ class MainActivity : Activity() {
             strip.addView(Button(this).apply {
                 text = label
                 isAllCaps = false
-                setOnClickListener { action() }
+                setOnClickListener {
+                    try {
+                        action()
+                    } catch (error: Exception) {
+                        Toast.makeText(this@MainActivity, "Операция не выполнена: " + (error.message ?: "ошибка"), Toast.LENGTH_LONG).show()
+                    }
+                }
             })
         }
         fun refresh(message: String) {
@@ -404,6 +410,8 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun addObject(type: Int) {
+        require(objects.size < MAX_SCENE_OBJECTS) { "Достигнут лимит объектов: $MAX_SCENE_OBJECTS" }
+        require(type in 0..3) { "Неизвестный тип объекта" }
         val n = objects.size
         objects.add(SceneObject(type, ((n % 3) - 1) * 1.35f, 0f, -(n / 3) * 1.35f, 0.85f, n % 4))
         selected = objects.lastIndex
@@ -749,6 +757,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun duplicateSelected() {
         if (objects.isEmpty()) return
+        require(objects.size < MAX_SCENE_OBJECTS) { "Достигнут лимит объектов: $MAX_SCENE_OBJECTS" }
         val source = objects[selected.coerceIn(0, objects.lastIndex)]
         objects.add(source.copy(x = source.x + 0.45f, z = source.z - 0.45f, mesh = source.mesh?.copyOf()))
         selected = objects.lastIndex
