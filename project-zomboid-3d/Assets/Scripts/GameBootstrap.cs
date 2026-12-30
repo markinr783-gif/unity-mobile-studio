@@ -16,6 +16,7 @@ namespace LastDays
         public bool SchoolCampUnlocked => radioReached && !schoolCampReached && !IsFreeRoam;
         public Vector3 RadioStationPosition { get; private set; }
         public Vector3 SchoolCampPosition { get; private set; }
+        public Vector3 PharmacyPosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
         private MobileHUD hud;
         private int supplies;
@@ -25,6 +26,9 @@ namespace LastDays
         private int campGatePartsFound;
         private bool sashaClueFound;
         private bool campReturned;
+        private bool pharmacySupplyFound;
+        private bool lenaNoteFound;
+        private bool pharmacyReturned;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -74,6 +78,7 @@ namespace LastDays
                 BuildSearchableContainers();
                 BuildRadioStation();
                 BuildSchoolCamp();
+                BuildPharmacy();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -443,7 +448,7 @@ namespace LastDays
         {
             foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
             persistentWorldKeys.Clear();
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < 20; i++)
                 PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
             PlayerPrefs.Save();
         }
@@ -485,6 +490,11 @@ namespace LastDays
             // are kept clear of the main furniture and near walkable room space.
             CreateInfected(new Vector3(17.2f, 1f, -18.1f), 14);
             CreateInfected(new Vector3(-21f, 1f, 15.4f), 15);
+            // Four stable spawns guard the pharmacy approach and side entrance.
+            CreateInfected(new Vector3(-54f, 1f, 46f), 16);
+            CreateInfected(new Vector3(-32f, 1f, 45f), 17);
+            CreateInfected(new Vector3(-51f, 1f, 60f), 18);
+            CreateInfected(new Vector3(-35f, 1f, 60f), 19);
         }
 
         private void CreateInfected(Vector3 position, int variant)
@@ -492,7 +502,7 @@ namespace LastDays
             if (PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             zombie.transform.SetParent(worldActorsRoot, false);
-            zombie.name = variant >= 14 ? "House infected" : "Infected";
+            zombie.name = variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected");
             zombie.transform.position = position;
             zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
             zombie.GetComponent<CapsuleCollider>().enabled = false;
@@ -653,6 +663,9 @@ namespace LastDays
             campGatePartsFound = 0;
             sashaClueFound = false;
             campReturned = false;
+            pharmacySupplyFound = false;
+            lenaNoteFound = false;
+            pharmacyReturned = false;
             hasFood = false;
             hasWater = false;
             supplies = 0;
@@ -712,6 +725,9 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveCampGateParts", campGatePartsFound);
             PlayerPrefs.SetInt("LastDays.SaveSashaClueFound", sashaClueFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveCampReturned", campReturned ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SavePharmacySupplyFound", pharmacySupplyFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveLenaNoteFound", lenaNoteFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SavePharmacyReturned", pharmacyReturned ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -742,6 +758,9 @@ namespace LastDays
             campGatePartsFound = Mathf.Clamp(PlayerPrefs.GetInt("LastDays.SaveCampGateParts", 0), 0, 2);
             sashaClueFound = PlayerPrefs.GetInt("LastDays.SaveSashaClueFound", 0) != 0;
             campReturned = PlayerPrefs.GetInt("LastDays.SaveCampReturned", 0) != 0;
+            pharmacySupplyFound = PlayerPrefs.GetInt("LastDays.SavePharmacySupplyFound", 0) != 0;
+            lenaNoteFound = PlayerPrefs.GetInt("LastDays.SaveLenaNoteFound", 0) != 0;
+            pharmacyReturned = PlayerPrefs.GetInt("LastDays.SavePharmacyReturned", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -828,6 +847,74 @@ namespace LastDays
         }
 
 
+        private void BuildPharmacy()
+        {
+            Vector3 p = new Vector3(-43f, 0f, 49f);
+            PharmacyPosition = p + new Vector3(0f, 1.2f, 0f);
+
+            Material wall = Mat(new Color(0.43f, 0.45f, 0.40f));
+            Material floor = Mat(new Color(0.25f, 0.27f, 0.24f));
+            Material roof = Mat(new Color(0.15f, 0.17f, 0.17f));
+            Material shelf = Mat(new Color(0.22f, 0.25f, 0.23f));
+            Material medicine = Mat(new Color(0.64f, 0.69f, 0.58f));
+            Material sign = Mat(new Color(0.84f, 0.86f, 0.78f));
+            Material cross = Mat(new Color(0.62f, 0.16f, 0.13f));
+
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy floor", p + new Vector3(0f, 0.02f, 0f),
+                new Vector3(13.8f, 0.16f, 11.8f), floor, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy rear wall", p + new Vector3(0f, 2.1f, -5.9f),
+                new Vector3(14f, 4.2f, 0.18f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy west wall", p + new Vector3(-6.9f, 2.1f, 0f),
+                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy east wall", p + new Vector3(6.9f, 2.1f, 0f),
+                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot);
+
+            // The front entrance is deliberately open so touch-controlled movement cannot get stuck on a door.
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy front west wall", p + new Vector3(-4.2f, 2.1f, 5.9f),
+                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy front east wall", p + new Vector3(4.2f, 2.1f, 5.9f),
+                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy entrance lintel", p + new Vector3(0f, 3.9f, 5.9f),
+                new Vector3(2.8f, 0.6f, 0.18f), wall, worldRoot);
+
+            GameObject roofObject = CreatePrimitive(PrimitiveType.Cube, "Pharmacy roof", p + new Vector3(0f, 4.35f, 0f),
+                new Vector3(14.8f, 0.45f, 12.8f), roof, worldRoot);
+            IsometricRoofVisibility roofVisibility = roofObject.AddComponent<IsometricRoofVisibility>();
+            roofVisibility.Initialize(10f);
+
+            // A visible medical cross marks the building from the street.
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign board", p + new Vector3(0f, 3.15f, 6.08f),
+                new Vector3(3.2f, 1.45f, 0.12f), sign, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign cross vertical", p + new Vector3(0f, 3.15f, 6.17f),
+                new Vector3(0.34f, 1.02f, 0.06f), cross, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign cross horizontal", p + new Vector3(0f, 3.15f, 6.18f),
+                new Vector3(1.02f, 0.34f, 0.06f), cross, worldRoot);
+
+            // Shelves leave a clear central aisle from the doorway to the back room.
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy west medicine shelf", p + new Vector3(-4.9f, 1.05f, -1.6f),
+                new Vector3(0.7f, 2.1f, 3.7f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy rear medicine shelf", p + new Vector3(-1.7f, 1.05f, -4.35f),
+                new Vector3(3.2f, 2.1f, 0.7f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy east medicine shelf", p + new Vector3(4.9f, 1.05f, -1.6f),
+                new Vector3(0.7f, 2.1f, 3.7f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy checkout counter", p + new Vector3(2.8f, 0.62f, 3.6f),
+                new Vector3(3.3f, 1.15f, 0.9f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Medicine boxes west shelf", p + new Vector3(-4.4f, 2.2f, -1.8f),
+                new Vector3(0.35f, 0.28f, 2.4f), medicine, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Medicine bottles rear shelf", p + new Vector3(-1.7f, 2.2f, -4.25f),
+                new Vector3(2.4f, 0.28f, 0.35f), medicine, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Medicine boxes east shelf", p + new Vector3(4.4f, 2.2f, -1.8f),
+                new Vector3(0.35f, 0.28f, 2.4f), medicine, worldRoot);
+
+            // A toppled generator and fuel can tell the story of the noise that drew the infected here.
+            Material generatorBody = Mat(new Color(0.19f, 0.21f, 0.20f));
+            Material fuelCan = Mat(new Color(0.48f, 0.28f, 0.12f));
+            CreatePrimitive(PrimitiveType.Cube, "Silent pharmacy generator", p + new Vector3(8.5f, 0.7f, -2.2f),
+                new Vector3(1.6f, 1.3f, 1.1f), generatorBody, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy fuel can", p + new Vector3(9.2f, 0.42f, -0.8f),
+                new Vector3(0.45f, 0.75f, 0.32f), fuelCan, worldRoot);
+        }
+
         private void BuildSearchableContainers()
         {
             EnsureRuntimeRoots();
@@ -847,6 +934,9 @@ namespace LastDays
             CreateSearchableContainer("Материалы для ворот • ящик 1", new Vector3(-12.2f, 0.55f, 49.5f), PickupType.Ammo, new Color(0.38f, 0.29f, 0.18f), "camp_gate_part");
             CreateSearchableContainer("Материалы для ворот • ящик 2", new Vector3(12.2f, 0.55f, 49.5f), PickupType.Ammo, new Color(0.38f, 0.29f, 0.18f), "camp_gate_part");
             CreateSearchableContainer("Рюкзак Саши", new Vector3(0f, 0.55f, 68f), PickupType.Ammo, new Color(0.18f, 0.28f, 0.22f), "sasha_backpack");
+            // Chapter three supplies and Lena's note inside the walk-in pharmacy.
+            CreateSearchableContainer("Шкаф с медикаментами", new Vector3(-45f, 0.55f, 47.5f), PickupType.Medkit, new Color(0.56f, 0.68f, 0.57f), "pharmacy_supply");
+            CreateSearchableContainer("Записка Лены", new Vector3(-40f, 0.55f, 52f), PickupType.Ammo, new Color(0.36f, 0.34f, 0.25f), "lena_note");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -886,6 +976,74 @@ namespace LastDays
             zoneBody.isKinematic = true;
             zoneBody.useGravity = false;
             zone.AddComponent<RadioStationTrigger>();
+        }
+
+        private void BuildPharmacy()
+        {
+            Vector3 p = new Vector3(-43f, 0f, 49f);
+            PharmacyPosition = p + new Vector3(0f, 1.2f, 0f);
+
+            Material wall = Mat(new Color(0.43f, 0.45f, 0.40f));
+            Material floor = Mat(new Color(0.25f, 0.27f, 0.24f));
+            Material roof = Mat(new Color(0.15f, 0.17f, 0.17f));
+            Material shelf = Mat(new Color(0.22f, 0.25f, 0.23f));
+            Material medicine = Mat(new Color(0.64f, 0.69f, 0.58f));
+            Material sign = Mat(new Color(0.84f, 0.86f, 0.78f));
+            Material cross = Mat(new Color(0.62f, 0.16f, 0.13f));
+
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy floor", p + new Vector3(0f, 0.02f, 0f),
+                new Vector3(13.8f, 0.16f, 11.8f), floor, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy rear wall", p + new Vector3(0f, 2.1f, -5.9f),
+                new Vector3(14f, 4.2f, 0.18f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy west wall", p + new Vector3(-6.9f, 2.1f, 0f),
+                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy east wall", p + new Vector3(6.9f, 2.1f, 0f),
+                new Vector3(0.18f, 4.2f, 12f), wall, worldRoot);
+
+            // The front entrance is deliberately open so touch-controlled movement cannot get stuck on a door.
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy front west wall", p + new Vector3(-4.2f, 2.1f, 5.9f),
+                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy front east wall", p + new Vector3(4.2f, 2.1f, 5.9f),
+                new Vector3(5.6f, 4.2f, 0.18f), wall, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy entrance lintel", p + new Vector3(0f, 3.9f, 5.9f),
+                new Vector3(2.8f, 0.6f, 0.18f), wall, worldRoot);
+
+            GameObject roofObject = CreatePrimitive(PrimitiveType.Cube, "Pharmacy roof", p + new Vector3(0f, 4.35f, 0f),
+                new Vector3(14.8f, 0.45f, 12.8f), roof, worldRoot);
+            IsometricRoofVisibility roofVisibility = roofObject.AddComponent<IsometricRoofVisibility>();
+            roofVisibility.Initialize(10f);
+
+            // A visible medical cross marks the building from the street.
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign board", p + new Vector3(0f, 3.15f, 6.08f),
+                new Vector3(3.2f, 1.45f, 0.12f), sign, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign cross vertical", p + new Vector3(0f, 3.15f, 6.17f),
+                new Vector3(0.34f, 1.02f, 0.06f), cross, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy sign cross horizontal", p + new Vector3(0f, 3.15f, 6.18f),
+                new Vector3(1.02f, 0.34f, 0.06f), cross, worldRoot);
+
+            // Shelves leave a clear central aisle from the doorway to the back room.
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy west medicine shelf", p + new Vector3(-4.9f, 1.05f, -1.6f),
+                new Vector3(0.7f, 2.1f, 3.7f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy rear medicine shelf", p + new Vector3(-1.7f, 1.05f, -4.35f),
+                new Vector3(3.2f, 2.1f, 0.7f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy east medicine shelf", p + new Vector3(4.9f, 1.05f, -1.6f),
+                new Vector3(0.7f, 2.1f, 3.7f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy checkout counter", p + new Vector3(2.8f, 0.62f, 3.6f),
+                new Vector3(3.3f, 1.15f, 0.9f), shelf, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Medicine boxes west shelf", p + new Vector3(-4.4f, 2.2f, -1.8f),
+                new Vector3(0.35f, 0.28f, 2.4f), medicine, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Medicine bottles rear shelf", p + new Vector3(-1.7f, 2.2f, -4.25f),
+                new Vector3(2.4f, 0.28f, 0.35f), medicine, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Medicine boxes east shelf", p + new Vector3(4.4f, 2.2f, -1.8f),
+                new Vector3(0.35f, 0.28f, 2.4f), medicine, worldRoot);
+
+            // A toppled generator and fuel can tell the story of the noise that drew the infected here.
+            Material generatorBody = Mat(new Color(0.19f, 0.21f, 0.20f));
+            Material fuelCan = Mat(new Color(0.48f, 0.28f, 0.12f));
+            CreatePrimitive(PrimitiveType.Cube, "Silent pharmacy generator", p + new Vector3(8.5f, 0.7f, -2.2f),
+                new Vector3(1.6f, 1.3f, 1.1f), generatorBody, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Pharmacy fuel can", p + new Vector3(9.2f, 0.42f, -0.8f),
+                new Vector3(0.45f, 0.75f, 0.32f), fuelCan, worldRoot);
         }
 
         private void BuildSchoolCamp()
@@ -1072,27 +1230,38 @@ namespace LastDays
 
         public void ReachSchoolCamp()
         {
-            // The camp trigger is also the return point after finding Sasha's backpack.
-            if (schoolCampReached)
+            if (!schoolCampReached)
             {
-                if (sashaClueFound && !campReturned)
-                {
-                    campReturned = true;
-                    CurrentObjective = "ГЛАВА 2 ЗАВЕРШЕНА • Марк получил сведения о пропавшем Саше.";
-                    hud?.SetMessage("Марк изучает найденный рюкзак. Теперь лагерь знает, где искать Сашу.");
-                    hud?.SetSubtitle("МАРК: Это его рюкзак... Значит, он добрался до старого корпуса. Мы подготовимся и пойдём за ним.", 8f);
-                    Debug.Log("[LastDays] Chapter 2 completed: gate materials recovered, Sasha's backpack found, and evidence returned to Mark.");
-                    SaveGame();
-                }
+                if (!SchoolCampUnlocked) return;
+                schoolCampReached = true;
+                CurrentObjective = "ГЛАВА 2 • Найдите 2 ящика с материалами для ремонта ворот (0/2).";
+                hud?.SetMessage("Ты добрался до лагеря. Марк просит укрепить ворота и найти Сашу.");
+                hud?.SetSubtitle("МАРК: Саша ушёл за школьный корпус и не вернулся. Сначала укрепим ворота: найди два ящика с материалами. Потом проверим его следы.", 10f);
+                Debug.Log("[LastDays] Chapter 2 started: collect two gate-repair supply crates.");
+                SaveGame();
                 return;
             }
-            if (!SchoolCampUnlocked) return;
-            schoolCampReached = true;
-            CurrentObjective = "ГЛАВА 2 • Найдите 2 ящика с материалами для ремонта ворот (0/2).";
-            hud?.SetMessage("Ты добрался до лагеря. Марк просит укрепить ворота и найти Сашу.");
-            hud?.SetSubtitle("МАРК: Саша ушёл за школьный корпус и не вернулся. Сначала укрепим ворота: найди два ящика с материалами. Потом проверим его следы.", 10f);
-            Debug.Log("[LastDays] Chapter 2 started: collect two gate-repair supply crates.");
-            SaveGame();
+
+            if (sashaClueFound && !campReturned)
+            {
+                campReturned = true;
+                CurrentObjective = "ГЛАВА 3 • Отправляйтесь в аптеку за медикаментами для лагеря.";
+                hud?.SetMessage("Марк узнаёт рюкзак Саши. Ирина просит срочно найти лекарства.");
+                hud?.SetSubtitle("МАРК: Мы найдём Сашу. Но сначала помоги раненым — в аптеке к западу от школы ещё могут быть лекарства.", 9f);
+                Debug.Log("[LastDays] Chapter 2 completed; chapter 3 pharmacy mission unlocked.");
+                SaveGame();
+                return;
+            }
+
+            if (campReturned && pharmacySupplyFound && lenaNoteFound && !pharmacyReturned)
+            {
+                pharmacyReturned = true;
+                CurrentObjective = "ГЛАВА 3 ЗАВЕРШЕНА • Подготовьтесь к походу в больницу.";
+                hud?.SetMessage("Лекарства доставлены. Марк готовит группу к следующему переходу.");
+                hud?.SetSubtitle("ИРИНА: Записка Лены подтверждает, что она была в больнице. Нам нужен вход в закрытое крыло.", 8f);
+                Debug.Log("[LastDays] Chapter 3 completed: pharmacy supplies and Lena's note returned to camp.");
+                SaveGame();
+            }
         }
 
         public bool CanSearchCampObjective(string missionKey)
@@ -1100,6 +1269,8 @@ namespace LastDays
             if (!schoolCampReached || campReturned || string.IsNullOrEmpty(missionKey)) return false;
             if (missionKey == "camp_gate_part") return campGatePartsFound < 2;
             if (missionKey == "sasha_backpack") return campGatePartsFound >= 2 && !sashaClueFound;
+            if (missionKey == "pharmacy_supply") return campReturned && !pharmacySupplyFound && !pharmacyReturned;
+            if (missionKey == "lena_note") return campReturned && pharmacySupplyFound && !lenaNoteFound && !pharmacyReturned;
             return false;
         }
 
@@ -1107,31 +1278,52 @@ namespace LastDays
         {
             target = Vector3.zero;
             label = "";
-            if (!schoolCampReached || campReturned) return false;
+            if (!schoolCampReached || pharmacyReturned) return false;
 
-            if (campGatePartsFound < 2)
+            if (!campReturned)
             {
-                string westKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-12.2f) + "." + Mathf.RoundToInt(49.5f);
-                string eastKey = "LastDays.WorldSearch." + Mathf.RoundToInt(12.2f) + "." + Mathf.RoundToInt(49.5f);
-                if (PlayerPrefs.GetInt(westKey, 0) == 0)
-                    target = new Vector3(-12.2f, 0.55f, 49.5f);
-                else if (PlayerPrefs.GetInt(eastKey, 0) == 0)
-                    target = new Vector3(12.2f, 0.55f, 49.5f);
-                else
-                    return false;
-                label = "МАТЕРИАЛЫ ДЛЯ ВОРОТ";
+                if (campGatePartsFound < 2)
+                {
+                    string westKey = "LastDays.WorldSearch." + Mathf.RoundToInt(-12.2f) + "." + Mathf.RoundToInt(49.5f);
+                    string eastKey = "LastDays.WorldSearch." + Mathf.RoundToInt(12.2f) + "." + Mathf.RoundToInt(49.5f);
+                    if (PlayerPrefs.GetInt(westKey, 0) == 0)
+                        target = new Vector3(-12.2f, 0.55f, 49.5f);
+                    else if (PlayerPrefs.GetInt(eastKey, 0) == 0)
+                        target = new Vector3(12.2f, 0.55f, 49.5f);
+                    else
+                        return false;
+                    label = "МАТЕРИАЛЫ ДЛЯ ВОРОТ";
+                    return true;
+                }
+
+                if (!sashaClueFound)
+                {
+                    target = new Vector3(0f, 0.55f, 68f);
+                    label = "РЮКЗАК САШИ";
+                    return true;
+                }
+
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ К МАРКУ";
                 return true;
             }
 
-            if (!sashaClueFound)
+            if (!pharmacySupplyFound)
             {
-                target = new Vector3(0f, 0.55f, 68f);
-                label = "РЮКЗАК САШИ";
+                target = new Vector3(-45f, 0.55f, 47.5f);
+                label = "МЕДИКАМЕНТЫ В АПТЕКЕ";
+                return true;
+            }
+
+            if (!lenaNoteFound)
+            {
+                target = new Vector3(-40f, 0.55f, 52f);
+                label = "ЗАПИСКА ЛЕНЫ";
                 return true;
             }
 
             target = SchoolCampPosition;
-            label = "ВЕРНИТЕСЬ К МАРКУ";
+            label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
             return true;
         }
 
@@ -1159,6 +1351,21 @@ namespace LastDays
                 CurrentObjective = "ГЛАВА 2 • Вернитесь к Марку у ворот лагеря.";
                 hud?.SetMessage("В рюкзаке нашлась записка Саши. Отнеси её Марку.");
                 hud?.SetSubtitle("ЗАПИСКА САШИ: Я спрятался в старом корпусе. Не идите через главный вход — там заражённые.", 8f);
+            }
+            else if (missionKey == "pharmacy_supply")
+            {
+                pharmacySupplyFound = true;
+                PlayerStats?.AddMedkitItem();
+                CurrentObjective = "ГЛАВА 3 • Найдите в аптеке записку Лены.";
+                hud?.SetMessage("Медикаменты найдены. В шкафу лежит записка, подписанная Леной.");
+                hud?.SetSubtitle("АЛЕКС: Этот почерк... Лена была здесь. Нужно прочитать записку.", 7f);
+            }
+            else if (missionKey == "lena_note")
+            {
+                lenaNoteFound = true;
+                CurrentObjective = "ГЛАВА 3 • Вернитесь в школьный лагерь и покажите записку Марку.";
+                hud?.SetMessage("Записка Лены указывает на закрытое крыло больницы.");
+                hud?.SetSubtitle("ЛЕНА: Если кто-то найдёт это — ищите меня в закрытом крыле. Ветров скрывает правду.", 9f);
             }
             SaveGame();
         }
