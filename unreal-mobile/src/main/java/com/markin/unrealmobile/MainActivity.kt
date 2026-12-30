@@ -1339,21 +1339,29 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         lastPoliceImpactNanos = 0L
     }
 
-    // Bullets must stop at solid world geometry rather than hitting actors through walls or cars.
-    private fun hasClearShot(target: WorldActor): Boolean {
-        val dx = target.x - playerX
-        val dz = target.z - playerZ
+    // Ray-sample the path so both player shots and police fire stop at solid geometry.
+    private fun hasClearLineOfSight(
+        fromX: Float,
+        fromZ: Float,
+        toX: Float,
+        toZ: Float,
+        ignoredTarget: WorldActor? = null,
+        ignoredVehicle: WorldActor? = null
+    ): Boolean {
+        val dx = toX - fromX
+        val dz = toZ - fromZ
         val range = sqrt(dx * dx + dz * dz)
         if (range <= 0.35f) return true
         val steps = (range / 0.25f).toInt().coerceIn(2, 32)
         for (stepIndex in 1 until steps) {
             val fraction = stepIndex.toFloat() / steps
-            val sampleX = playerX + dx * fraction
-            val sampleZ = playerZ + dz * fraction
+            val sampleX = fromX + dx * fraction
+            val sampleZ = fromZ + dz * fraction
             val blocked = actors.any { obstacle ->
-                obstacle !== target && obstacle !== drivingVehicle &&
+                obstacle !== ignoredTarget && obstacle !== ignoredVehicle &&
                     when (obstacle.kind) {
-                        1, 6, 7, 8, 11, 12, 17, 19, 21, 22, 23, 24, 34 -> actorBlocksPosition(sampleX, sampleZ, obstacle, false)
+                        1, 6, 7, 8, 11, 12, 17, 19, 21, 22, 23, 24, 34 ->
+                            actorBlocksPosition(sampleX, sampleZ, obstacle, false)
                         else -> false
                     }
             }
@@ -1361,6 +1369,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         }
         return true
     }
+
+    private fun hasClearShot(target: WorldActor): Boolean =
+        hasClearLineOfSight(playerX, playerZ, target.x, target.z, ignoredTarget = target, ignoredVehicle = drivingVehicle)
 
     @Synchronized
     fun fireWeapon(): String {
@@ -1761,13 +1772,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 officer.z = officer.z.coerceIn(-14.5f, 14.5f)
             }
 
-            val closestOfficer = officers.minOfOrNull {
-                distance(playerX, playerZ, it.x, it.z)
+            // Officers can only hit the player when no solid wall, car, or wreck blocks the line.
+            val visibleOfficerDistances = officers.mapNotNull { officer ->
+                val range = distance(playerX, playerZ, officer.x, officer.z)
+                if (range < 7.0f &&
+                    hasClearLineOfSight(officer.x, officer.z, playerX, playerZ, ignoredTarget = officer)
+                ) range else null
             }
-            if (closestOfficer != null && closestOfficer < 7.0f &&
+            val closestVisibleOfficer = visibleOfficerDistances.minOrNull()
+            if (closestVisibleOfficer != null &&
                 now - lastProloguePoliceShotNanos >= 1_250_000_000L) {
                 lastProloguePoliceShotNanos = now
-                val damage = if (covering) 2 else if (closestOfficer < 3.6f) 10 else 7
+                val damage = if (covering) 2 else if (closestVisibleOfficer < 3.6f) 10 else 7
                 health = (health - damage).coerceAtLeast(0)
                 if (health == 0) {
                     // Stage-specific checkpoints keep both firefights playable on mobile.
