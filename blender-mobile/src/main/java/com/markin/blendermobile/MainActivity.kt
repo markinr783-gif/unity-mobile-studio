@@ -1161,15 +1161,43 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); gl_PointSize=18.0; }"
         val fragment = "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
         val vs = compile(GLES20.GL_VERTEX_SHADER, vertex)
-        val fs = compile(GLES20.GL_FRAGMENT_SHADER, fragment)
-        program = GLES20.glCreateProgram().also {
-            GLES20.glAttachShader(it, vs)
-            GLES20.glAttachShader(it, fs)
-            GLES20.glLinkProgram(it)
+        val fs = try {
+            compile(GLES20.GL_FRAGMENT_SHADER, fragment)
+        } catch (error: Exception) {
+            GLES20.glDeleteShader(vs)
+            throw error
         }
+        program = GLES20.glCreateProgram()
+        if (program == 0) {
+            GLES20.glDeleteShader(vs)
+            GLES20.glDeleteShader(fs)
+            throw IllegalStateException("Не удалось создать OpenGL-программу")
+        }
+        GLES20.glAttachShader(program, vs)
+        GLES20.glAttachShader(program, fs)
+        GLES20.glLinkProgram(program)
+        val linkStatus = IntArray(1)
+        GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linkStatus, 0)
+        if (linkStatus[0] != GLES20.GL_TRUE) {
+            val info = GLES20.glGetProgramInfoLog(program)
+            GLES20.glDetachShader(program, vs)
+            GLES20.glDetachShader(program, fs)
+            GLES20.glDeleteShader(vs)
+            GLES20.glDeleteShader(fs)
+            GLES20.glDeleteProgram(program)
+            program = 0
+            throw IllegalStateException("Не удалось скомпоновать OpenGL-программу: $info")
+        }
+        GLES20.glDetachShader(program, vs)
+        GLES20.glDetachShader(program, fs)
+        GLES20.glDeleteShader(vs)
+        GLES20.glDeleteShader(fs)
         positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMVP")
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
+        check(positionHandle >= 0 && mvpHandle >= 0 && colorHandle >= 0) {
+            "OpenGL не вернул обязательные атрибуты и uniform-переменные программы"
+        }
         cube = buffer(cubeVertices())
         sphere = buffer(sphereVertices(18, 24))
         cylinder = buffer(cylinderVertices(24))
@@ -1280,11 +1308,16 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
 
     private fun compile(type: Int, source: String): Int {
         val shader = GLES20.glCreateShader(type)
+        check(shader != 0) { "Не удалось создать OpenGL-шейдер" }
         GLES20.glShaderSource(shader, source)
         GLES20.glCompileShader(shader)
         val status = IntArray(1)
         GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0)
-        check(status[0] == GLES20.GL_TRUE) { GLES20.glGetShaderInfoLog(shader) }
+        if (status[0] != GLES20.GL_TRUE) {
+            val info = GLES20.glGetShaderInfoLog(shader)
+            GLES20.glDeleteShader(shader)
+            throw IllegalStateException("Не удалось скомпилировать OpenGL-шейдер: $info")
+        }
         return shader
     }
 
