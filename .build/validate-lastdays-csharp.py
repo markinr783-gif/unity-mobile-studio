@@ -254,6 +254,30 @@ if failed_world_checks:
     sys.exit(1)
 print(f"World persistence validation passed: {len(world_persistence_checks)} checks.")
 
+
+# Infected steering should probe obstacles for both pursuit and wandering.
+zombie_path = SOURCE_ROOT / "ZombieAI.cs"
+zombie = zombie_path.read_text(encoding="utf-8")
+obstacle_steering_checks = {
+    "infected pursuit uses obstacle-aware steering":
+        "AvoidObstacles(ApplyCrowdSeparation(flat.normalized))" in zombie,
+    "infected wandering uses obstacle-aware steering":
+        "AvoidObstacles(ApplyCrowdSeparation(direction))" in zombie,
+    "obstacle probes use non-allocating physics query semantics":
+        "Physics.SphereCast(origin, probeRadius, desiredDirection" in zombie
+        and "QueryTriggerInteraction.Ignore" in zombie,
+    "infected choose an alternate side when one side is blocked":
+        "if (!leftBlocked && rightBlocked) return left;" in zombie
+        and "if (leftBlocked && !rightBlocked) return right;" in zombie,
+}
+failed_obstacle_checks = [name for name, passed in obstacle_steering_checks.items() if not passed]
+if failed_obstacle_checks:
+    print("\\nINFECTED STEERING REGRESSION CHECK FAILED:")
+    for name in failed_obstacle_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Infected steering validation passed: {len(obstacle_steering_checks)} checks.")
+
 # Guard survivor inventory and statistics restoration against corrupt values.
 stats_path = SOURCE_ROOT / "SurvivalStats.cs"
 stats = stats_path.read_text(encoding="utf-8")
@@ -265,7 +289,7 @@ survivor_save_checks = {
         all(f'PlayerPrefs.GetInt("LastDays.Save{key}", 0)' in bootstrap
             for key in ("Food", "Water", "Medkits", "Ammo")),
     "restored inventory quantities are bounded":
-        all(f'{name} = Mathf.Clamp({name.lower()}, 0, 99);' in stats
+        all(f'{name} = Mathf.Clamp({name}, 0, 99);' in stats
             for name in ("FoodItems", "WaterBottles", "Medkits", "AmmoBoxes")),
     "restored survival meters are bounded":
         all(f'{name} = Mathf.Clamp({name.lower()}, 0f, 100f);' in stats
