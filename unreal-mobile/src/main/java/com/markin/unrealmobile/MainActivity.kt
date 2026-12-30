@@ -1417,14 +1417,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
         // Four traffic streams follow the two road axes and share the same signal phase
         // as the rendered heads. Explicit route styles keep movement independent of list order.
+        // Calculate every vehicle against the same immutable frame snapshot.
+        // Sequentially mutating cars while searching for the next car made queue gaps
+        // depend on actor-list order and could create uneven braking at the junction.
         val trafficCars = actors.filter { it.kind == 24 }
+        val trafficFrame = trafficCars.map { Triple(it, it.x, it.z) }
         val verticalGreen = (now / 14_000_000_000L) % 2L == 0L
-        trafficCars.forEach { car ->
+        trafficFrame.forEach { (car, startX, startZ) ->
             val route = car.style.coerceIn(0, 3)
             val axis = route / 2 // 0 = north/south, 1 = east/west
             val direction = if (route % 2 == 0) 1f else -1f
-            val coordinate = if (axis == 0) car.z else car.x
-            val lane = if (axis == 0) car.x else car.z
+            val coordinate = if (axis == 0) startZ else startX
+            val lane = if (axis == 0) startX else startZ
             val targetLane = when (route) {
                 0 -> -1.05f
                 1 -> 1.05f
@@ -1432,19 +1436,19 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 else -> -1.05f
             }
             val easedLane = lane + (targetLane - lane) * (dt * 2.5f).coerceIn(0f, 1f)
-            if (axis == 0) car.x = easedLane else car.z = easedLane
 
-            val vehicleAhead = trafficCars
-                .filter { other ->
+            val vehicleAhead = trafficFrame
+                .asSequence()
+                .filter { (other, otherX, otherZ) ->
                     other !== car && other.style.coerceIn(0, 3) / 2 == axis &&
-                        kotlin.math.abs((if (axis == 0) other.x else other.z) - easedLane) < 0.72f &&
-                        ((if (axis == 0) other.z else other.x) - coordinate) * direction > 0f
+                        kotlin.math.abs((if (axis == 0) otherX else otherZ) - easedLane) < 0.72f &&
+                        ((if (axis == 0) otherZ else otherX) - coordinate) * direction > 0f
                 }
-                .minByOrNull {
-                    kotlin.math.abs((if (axis == 0) it.z else it.x) - coordinate)
+                .minByOrNull { (_, otherX, otherZ) ->
+                    kotlin.math.abs((if (axis == 0) otherZ else otherX) - coordinate)
                 }
-            val gapAhead = vehicleAhead?.let {
-                kotlin.math.abs((if (axis == 0) it.z else it.x) - coordinate)
+            val gapAhead = vehicleAhead?.let { (_, otherX, otherZ) ->
+                kotlin.math.abs((if (axis == 0) otherZ else otherX) - coordinate)
             }
             val cruiseSpeed = if (route % 2 == 0) 1.45f else 1.25f
             val axisGreen = if (axis == 0) verticalGreen else !verticalGreen
@@ -1454,7 +1458,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 coordinate in 2.30f..3.72f
             }
             val stoppedBySignal = !axisGreen && insideRedApproach
-            // Maintain a full vehicle-length gap even when the lead car waits at a red light.
+            // Keep a full vehicle-length gap, including behind a car waiting at red.
             val followingTooClose = gapAhead != null && gapAhead < 1.65f
             val speed = when {
                 stoppedBySignal || followingTooClose -> 0f
@@ -1467,45 +1471,53 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 coordinate + direction * dt * speed
             }
             if (!stoppedBySignal && vehicleAhead != null && gapAhead != null && gapAhead < 1.65f) {
-                nextCoordinate = (if (axis == 0) vehicleAhead.z else vehicleAhead.x) - direction * 1.65f
+                val leadCoordinate = if (axis == 0) vehicleAhead.third else vehicleAhead.second
+                nextCoordinate = leadCoordinate - direction * 1.65f
             }
             if (nextCoordinate > 15.0f) nextCoordinate = -15.0f
             if (nextCoordinate < -15.0f) nextCoordinate = 15.0f
-            if (axis == 0) car.z = nextCoordinate else car.x = nextCoordinate
+            if (axis == 0) {
+                car.x = easedLane
+                car.z = nextCoordinate
+            } else {
+                car.z = easedLane
+                car.x = nextCoordinate
+            }
         }
 
-        // Pedestrians keep to the sidewalks and leave personal space.
-        // A walker eases off when another walker is directly ahead on the same path,
-        // preventing visible crowd overlap without making the sidewalk look frozen.
+        // Pedestrians use the same snapshot rule so nearby walkers do not receive
+        // different spacing decisions merely because another walker updated first.
         val pedestrians = actors.filter { it.kind == 23 }
-        pedestrians.forEach { npc ->
+        val pedestrianFrame = pedestrians.map { Triple(it, it.x, it.z) }
+        pedestrianFrame.forEach { (npc, startX, startZ) ->
             val baseSpeed = if (npc.style % 2 == 0) 0.34f else -0.29f
-            val verticalSidewalk = kotlin.math.abs(npc.x) >= kotlin.math.abs(npc.z)
-            if (verticalSidewalk) {
-                npc.x = if (npc.x < 0f) -2.75f else 2.75f
+            val verticalSidewalk = kotlin.math.abs(startX) >= kotlin.math.abs(startZ)
+            val sidewalkLane = if (verticalSidewalk) {
+                if (startX < 0f) -2.75f else 2.75f
             } else {
-                npc.z = if (npc.z < 0f) -2.75f else 2.75f
+                if (startZ < 0f) -2.75f else 2.75f
             }
-            val walkerAhead = pedestrians.any { other ->
+            if (verticalSidewalk) npc.x = sidewalkLane else npc.z = sidewalkLane
+            val walkerAhead = pedestrianFrame.any { (other, otherX, otherZ) ->
                 other !== npc && (
                     if (verticalSidewalk) {
-                        kotlin.math.abs(other.x - npc.x) < 0.42f &&
-                            (other.z - npc.z) * baseSpeed > 0f &&
-                            kotlin.math.abs(other.z - npc.z) < 0.95f
+                        kotlin.math.abs(otherX - sidewalkLane) < 0.42f &&
+                            (otherZ - startZ) * baseSpeed > 0f &&
+                            kotlin.math.abs(otherZ - startZ) < 0.95f
                     } else {
-                        kotlin.math.abs(other.z - npc.z) < 0.42f &&
-                            (other.x - npc.x) * baseSpeed > 0f &&
-                            kotlin.math.abs(other.x - npc.x) < 0.95f
+                        kotlin.math.abs(otherZ - sidewalkLane) < 0.42f &&
+                            (otherX - startX) * baseSpeed > 0f &&
+                            kotlin.math.abs(otherX - startX) < 0.95f
                     }
                 )
             }
             val speed = if (walkerAhead) baseSpeed * 0.18f else baseSpeed
             if (verticalSidewalk) {
-                npc.z += speed * dt
+                npc.z = startZ + speed * dt
                 if (npc.z > 14.2f) npc.z = -14.2f
                 if (npc.z < -14.2f) npc.z = 14.2f
             } else {
-                npc.x += speed * dt
+                npc.x = startX + speed * dt
                 if (npc.x > 14.2f) npc.x = -14.2f
                 if (npc.x < -14.2f) npc.x = 14.2f
             }
