@@ -447,12 +447,13 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         if (::title.isInitialized) title.removeCallbacks(hudRefresh)
+        // Stop the GL thread first so AI/world updates cannot race the saved snapshot.
+        if (::viewport.isInitialized) viewport.onPause()
         if (::renderer.isInitialized) {
             getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
                 .putString("level", renderer.save()).apply()
         }
         super.onPause()
-        if (::viewport.isInitialized) viewport.onPause()
     }
 
     override fun onResume() {
