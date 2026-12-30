@@ -847,4 +847,33 @@ if failed_menu_background_checks:
     for name in failed_menu_background_checks:
         print(f"  - {name}")
     sys.exit(1)
+
 print(f"Menu background validation passed: {len(menu_background_checks)} checks.")
+
+# Keep the central street readable and weathered without adding blocking colliders.
+street_detail_checks = {
+    "pedestrian crossing has seven worn non-blocking stripes":
+        'for (int stripe = 0; stripe < 7; stripe++)' in bootstrap
+        and '"Worn pedestrian crossing stripe " + stripe' in bootstrap
+        and "CreateDecoration(PrimitiveType.Cube" in bootstrap,
+    "road has four shallow potholes and branching cracks":
+        'for (int i = 0; i < 4; i++)' in bootstrap
+        and '"Road pothole " + i' in bootstrap
+        and '"Road crack branch A " + i' in bootstrap
+        and '"Road crack branch B " + i' in bootstrap,
+    "storm drain includes a frame and five slots":
+        '"Storm drain recessed frame"' in bootstrap
+        and 'for (int slot = 0; slot < 5; slot++)' in bootstrap
+        and '"Storm drain slot " + slot' in bootstrap,
+    "roadside puddles are low-profile decorative objects":
+        'for (int i = 0; i < 3; i++)' in bootstrap
+        and '"Roadside rain puddle " + i' in bootstrap,
+}
+failed_street_detail_checks = [name for name, passed in street_detail_checks.items() if not passed]
+if failed_street_detail_checks:
+    print("\\nSTREET DETAIL REGRESSION CHECK FAILED:")
+    for name in failed_street_detail_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Street detail validation passed: {len(street_detail_checks)} checks.")
+
