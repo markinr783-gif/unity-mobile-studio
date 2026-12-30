@@ -2246,11 +2246,28 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.65f else 1.45f
             }
         }
-        19 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.65f else 0.95f
+        19, 22, 24 -> {
+            val (meshWidth, meshDepth) = actor.collisionHalfExtents
+            if (meshWidth > 0.001f && meshDepth > 0.001f) {
+                // Cross-street traffic is rendered quarter-turned; swap its bounds
+                // to keep collision shape aligned with the visible car.
+                val isCrossStreetTraffic = actor.kind == 24 && actor.style in 2..3
+                val halfWidth = if (isCrossStreetTraffic) meshDepth else meshWidth
+                val halfDepth = if (isCrossStreetTraffic) meshWidth else meshDepth
+                val clearance = if (vehicleMode) 0.52f else 0.30f
+                kotlin.math.abs(x - actor.x) < halfWidth + clearance &&
+                    kotlin.math.abs(z - actor.z) < halfDepth + clearance
+            } else {
+                val fallback = when (actor.kind) {
+                    19 -> if (vehicleMode) 1.65f else 0.95f
+                    22, 24 -> if (vehicleMode) 1.55f else 1.05f
+                    else -> 1.05f
+                }
+                distance(x, z, actor.x, actor.z) < fallback
+            }
+        }
         21 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 0.85f else 0.52f
-        22 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.55f else 1.05f
         23 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 0.95f else 0.62f
-        24 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.55f else 1.05f
         else -> false
     }
 
