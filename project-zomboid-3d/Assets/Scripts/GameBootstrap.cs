@@ -536,9 +536,9 @@ namespace LastDays
             CreateDecoration(PrimitiveType.Cylinder, "Starter house floor lamp shade",
                 p + new Vector3(-4.0f, 1.95f, -2.6f), new Vector3(0.42f, 0.28f, 0.42f), fabric);
             CreateDecoration(PrimitiveType.Cylinder, "Starter house plant pot",
-                p + new Vector3(4.0f, 0.34f, -2.4f), new Vector3(0.48f, 0.34f, 0.48f), plantPot);
+                p + new Vector3(4.0f, 0.34f, 1.8f), new Vector3(0.48f, 0.34f, 0.48f), plantPot);
             CreateDecoration(PrimitiveType.Sphere, "Starter house potted plant",
-                p + new Vector3(4.0f, 0.95f, -2.4f), new Vector3(0.92f, 1.05f, 0.92f), plantLeaves);
+                p + new Vector3(4.0f, 0.95f, 1.8f), new Vector3(0.92f, 1.05f, 0.92f), plantLeaves);
 
             // A hinged door swings clear when the survivor approaches.
             GameObject hinge = new GameObject("Starter house hinged front door");
