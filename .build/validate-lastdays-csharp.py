@@ -71,8 +71,9 @@ mission_requirements = {
         and "industrialMissionCompleted = false;" in bootstrap,
     "chapter seven search is not blocked by the chapter six completion flag":
         "if (!schoolCampReached || undergroundMissionReturned) return false;" not in bootstrap,
-    "mission tracker remains active until bus chapter is completed":
-        "if (!schoolCampReached || busMissionCompleted) return false;" in bootstrap,
+    "mission tracker remains active after the bus chapter":
+        "if (!schoolCampReached || busMissionCompleted) return false;" not in bootstrap
+        and "if (!schoolCampReached || relayMissionCompleted) return false;" in bootstrap,
     "bus station is built with the world": "BuildBusStation();" in bootstrap and "private void BuildBusStation()" in bootstrap,
     "bus station trigger starts chapter eight": "ReachBusStation()" in bootstrap and "BusStationTrigger" in bootstrap,
     "battery and two engine parts are searchable": bootstrap.count('CreateSearchableContainer("Деталь двигателя') == 2
@@ -86,8 +87,25 @@ mission_requirements = {
     ),
     "bus chapter state resets on new game": "busMissionStarted = false;" in bootstrap
         and "busEnginePartsFound = 0;" in bootstrap and "busMissionCompleted = false;" in bootstrap,
-    "persistent infected IDs include the bus station": "for (int i = 0; i < 38; i++)" in bootstrap
+    "persistent infected IDs include the bus station": "for (int i = 0; i < 43; i++)" in bootstrap
         and "CreateInfected(new Vector3(49f, 1f, 78f), 37);" in bootstrap,
+    "relay station is built with the world": "BuildRelayStation();" in bootstrap and "private void BuildRelayStation()" in bootstrap,
+    "relay entrance trigger starts chapter nine": "ReachRelayStation()" in bootstrap and "RelayStationTrigger" in bootstrap,
+    "relay power switch unlocks signal buffer": '"relay_power_switch"' in bootstrap and "relayPowerRestored && !relaySignalRecovered" in bootstrap,
+    "signal buffer unlocks frequency log": '"relay_signal_buffer"' in bootstrap and "relaySignalRecovered && !relayCoordinatesFound" in bootstrap,
+    "frequency log unlocks camp return": '"relay_frequency_log"' in bootstrap and "relayCoordinatesFound = true;" in bootstrap,
+    "relay light activates after power restoration": "RelayPowerLight" in bootstrap
+        and "GameBootstrap.Instance.RelayPowerRestored" in bootstrap,
+    "chapter nine completion unlocks the final checkpoint": "relayMissionCompleted = true;" in bootstrap
+        and '"ГЛАВА 10 • Вернитесь к северному КПП' in bootstrap,
+    "relay chapter state is saved and loaded": all(
+        bootstrap.count(f'"LastDays.Save{key}"') >= 2
+        for key in ("RelayMissionStarted", "RelayPowerRestored", "RelaySignalRecovered", "RelayCoordinatesFound", "RelayMissionCompleted")
+    ),
+    "relay chapter state resets on new game": "relayMissionStarted = false;" in bootstrap
+        and "relayPowerRestored = false;" in bootstrap and "relayMissionCompleted = false;" in bootstrap,
+    "persistent infected IDs include the relay station": "for (int i = 0; i < 43; i++)" in bootstrap
+        and "CreateInfected(new Vector3(49f, 1f, -11f), 42);" in bootstrap,
 }
 failed_requirements = [name for name, passed in mission_requirements.items() if not passed]
 if failed_requirements:
