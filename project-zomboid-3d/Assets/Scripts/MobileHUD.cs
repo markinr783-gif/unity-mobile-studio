@@ -29,6 +29,7 @@ namespace LastDays
         private bool characterEditorVisible;
         private bool settingsVisible;
         private string startFailureMessage = "";
+        private bool startInProgress;
         private bool minimapVisible = true;
         private bool inventoryVisible;
         private int graphicsPreset = 1;
@@ -761,6 +762,8 @@ namespace LastDays
 
         private void StartGame(bool freeRoam)
         {
+            if (startInProgress) return;
+
             GameBootstrap bootstrap = GameBootstrap.Instance;
             if (bootstrap == null || !bootstrap.WorldReady)
             {
@@ -768,7 +771,7 @@ namespace LastDays
                     ? "Контроллер игры не создан."
                     : (string.IsNullOrEmpty(bootstrap.WorldStartupError) ? "Игровой мир ещё не готов." : bootstrap.WorldStartupError);
                 startFailureMessage = "ОШИБКА ЗАПУСКА: " + reason;
-                SetMessage("НЕ УДАЛОСЬ ЗАПУСТИТЬ ИГРУ\\n" + reason);
+                SetMessage("НЕ УДАЛОСЬ ЗАПУСТИТЬ ИГРУ\n" + reason);
                 Debug.LogError("[LastDays] Start request rejected: " + reason);
                 characterEditorVisible = true;
                 menuVisible = true;
@@ -779,29 +782,67 @@ namespace LastDays
             try
             {
                 SaveCharacterProfile();
-                bootstrap.ApplyCharacterAppearance();
-                bootstrap.StartNewGame(freeRoam);
+                startInProgress = true;
+                startFailureMessage = "";
+                SetMessage("ПОДГОТОВКА ПЕРСОНАЖА...");
+                StartCoroutine(CompleteStartGame(bootstrap, freeRoam));
             }
             catch (System.Exception exception)
             {
-                startFailureMessage = "ОШИБКА: " + exception.GetType().Name + " — " + exception.Message;
-                Debug.LogError("[LastDays] New game startup failed: " + exception);
-                characterEditorVisible = true;
-                menuVisible = true;
-                Time.timeScale = 0f;
-                SetMessage(startFailureMessage);
-                return;
+                startInProgress = false;
+                ShowStartFailure(exception);
             }
+        }
 
-            startFailureMessage = "";
-            ResetTouchInput();
-            menuVisible = false;
-            characterEditorVisible = false;
-            settingsVisible = false;
-            Time.timeScale = 1f;
-            SetMessage(freeRoam ? "СВОБОДНЫЙ РЕЖИМ\nИсследуй Ривертон и выживай." : "РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
-            if (freeRoam) SetSubtitle("", 0f);
-            else SetSubtitle("АЛЕКС: Ривертон молчит уже сутки. Нужно найти припасы и понять, кто ещё выжил.", 6f);
+        private System.Collections.IEnumerator CompleteStartGame(GameBootstrap bootstrap, bool freeRoam)
+        {
+            try
+            {
+                // Finish rebuilding the survivor rig before resetting the world
+                // and starting the prologue. Previously both operations ran in
+                // parallel and could invalidate the player's cached animation rig.
+                bootstrap.ApplyCharacterAppearance();
+                int waitFrames = 0;
+                while (bootstrap.AppearanceRebuildPending && waitFrames < 120)
+                {
+                    waitFrames++;
+                    yield return null;
+                }
+
+                if (bootstrap.AppearanceRebuildPending)
+                    throw new System.TimeoutException("Не удалось подготовить модель персонажа за отведённое время.");
+
+                if (GameBootstrap.Instance != bootstrap || !bootstrap.WorldReady)
+                    throw new System.InvalidOperationException("Игровой мир перестал быть доступен во время запуска.");
+
+                bootstrap.StartNewGame(freeRoam);
+
+                startInProgress = false;
+                startFailureMessage = "";
+                ResetTouchInput();
+                menuVisible = false;
+                characterEditorVisible = false;
+                settingsVisible = false;
+                Time.timeScale = 1f;
+                SetMessage(freeRoam ? "СВОБОДНЫЙ РЕЖИМ\nИсследуй Ривертон и выживай." : "РИВЕРТОН • ДЕНЬ 1\nНайди припасы и выйди на связь.");
+                if (freeRoam) SetSubtitle("", 0f);
+                else SetSubtitle("АЛЕКС: Ривертон молчит уже сутки. Нужно найти припасы и понять, кто ещё выжил.", 6f);
+            }
+            catch (System.Exception exception)
+            {
+                startInProgress = false;
+                ShowStartFailure(exception);
+            }
+        }
+
+        private void ShowStartFailure(System.Exception exception)
+        {
+            startFailureMessage = "ОШИБКА: " + exception.GetType().Name + " — " + exception.Message;
+            Debug.LogError("[LastDays] New game startup failed: " + exception);
+            characterEditorVisible = true;
+            menuVisible = true;
+            Time.timeScale = 0f;
+            SetMessage(startFailureMessage);
         }
 
         private void Eat()
