@@ -2905,7 +2905,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (actors.any { it.kind == 3 && it.style == 10 }) {
                 return "У МОТЕЛЯ ОХРАНА. УБЕРИ ДВУХ ОХРАННИКОВ, ЗАТЕМ ЗАБЕРИ ДОКУМЕНТЫ."
             }
-            val evidence = actors.firstOrNull { it.kind == 4 && it.style == 11 }
+            val evidence = actors.firstOrNull { it.kind == 4 && it.style == 9 }
             if (evidence != null && !driving && distance(playerX, playerZ, evidence.x, evidence.z) < 1.9f) {
                 actors.remove(evidence)
                 actors.add(WorldActor(27, 1.4f, 22.8f, style = 4))
@@ -3018,7 +3018,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                             bankBox(-0.20f, -0.18f, 0.36f, 0.035f, 0.24f, 0.025f),
                             bankBox(0.20f, -0.18f, 0.36f, 0.035f, 0.24f, 0.025f)
                         )
-                        actors.add(WorldActor(4, 0f, -24.5f, evidenceMesh, style = 11))
+                        actors.add(WorldActor(4, 0f, -24.5f, evidenceMesh, style = 9))
                         actors.add(WorldActor(3, -1.35f, -23.2f, style = 10))
                         actors.add(WorldActor(3, 1.35f, -23.2f, style = 10))
                         return "ЛАМАР: \"Мне нужен журнал из мотеля. Там записывали встречи с людьми из автосалона. Двое охранников не дадут просто так войти. Забери документы и передай их моему контакту у закусочной.\" / МИССИЯ 5 — МОТЕЛЬНЫЙ СЛЕД / ЗАДАНИЕ: УБЕРИ ОХРАНУ И ЗАБЕРИ ПАПКУ."
@@ -3913,7 +3913,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             13 -> {
                 for (index in 0 until snapshotCount) {
                     val objective = snapshotActors[index] ?: continue
-                    if (objective.kind == 4 && objective.style == 11) {
+                    if (objective.kind == 4 && objective.style == 9) {
                         objectiveX = objective.x
                         objectiveZ = objective.z
                         break
