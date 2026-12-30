@@ -33,6 +33,10 @@ namespace LastDays
         private float lastNoiseHeardAt = -1000f;
         private float nextVisionCheckAt;
         private float nextProgressCheckAt;
+        // Mobile-friendly navigation cadence: physics steering is refreshed at
+        // roughly 7-10 Hz while lightweight pose animation remains frame-based.
+        private float nextSteeringUpdateAt;
+        private Vector3 cachedSteeringDirection;
         private float stuckUntil;
         private Vector3 lastProgressPosition;
         private bool canSeePlayer;
@@ -132,12 +136,13 @@ namespace LastDays
             }
             else if (chasing && distance > 1.3f)
             {
-                Vector3 direction = AvoidObstacles(ApplyCrowdSeparation(flat.normalized));
+                Vector3 desiredDirection = flat.normalized;
                 if (Time.time < stuckUntil)
                 {
                     float turn = (GetInstanceID() & 1) == 0 ? 75f : -75f;
-                    direction = AvoidObstacles(Quaternion.Euler(0f, turn, 0f) * flat.normalized);
+                    desiredDirection = Quaternion.Euler(0f, turn, 0f) * desiredDirection;
                 }
+                Vector3 direction = GetSteeredDirection(desiredDirection);
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation, Quaternion.LookRotation(direction), 5f * Time.deltaTime);
                 controller.SimpleMove(direction * moveSpeed);
@@ -255,7 +260,7 @@ namespace LastDays
             if (direction.sqrMagnitude > 0.1f)
             {
                 direction.Normalize();
-                direction = AvoidObstacles(ApplyCrowdSeparation(direction));
+                direction = GetSteeredDirection(direction);
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation, Quaternion.LookRotation(direction), 2.5f * Time.deltaTime);
                 controller.SimpleMove(direction * 0.52f);
@@ -264,6 +269,23 @@ namespace LastDays
             {
                 controller.SimpleMove(Vector3.zero);
             }
+        }
+
+        private Vector3 GetSteeredDirection(Vector3 desiredDirection)
+        {
+            desiredDirection.y = 0f;
+            if (desiredDirection.sqrMagnitude < 0.0001f) return Vector3.zero;
+
+            if (Time.time >= nextSteeringUpdateAt || cachedSteeringDirection.sqrMagnitude < 0.0001f)
+            {
+                nextSteeringUpdateAt = Time.time + Random.Range(0.10f, 0.16f);
+                cachedSteeringDirection = AvoidObstacles(
+                    ApplyCrowdSeparation(desiredDirection.normalized));
+                if (cachedSteeringDirection.sqrMagnitude > 0.0001f)
+                    cachedSteeringDirection.Normalize();
+            }
+
+            return cachedSteeringDirection;
         }
 
         private Vector3 ApplyCrowdSeparation(Vector3 desiredDirection)
