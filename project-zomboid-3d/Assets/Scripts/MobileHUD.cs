@@ -72,6 +72,18 @@ namespace LastDays
             lookDelta = Vector2.zero;
         }
 
+        // Android can suspend the app while a virtual button is held. Clear all
+        // shared controls so movement, sprint and sneak never remain latched.
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) ResetTouchInput();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) ResetTouchInput();
+        }
+
         public void Build()
         {
             menuVisible = true;
