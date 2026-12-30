@@ -51,6 +51,9 @@ mission_requirements = {
     "industrial entrance starts the mission": "ReachIndustrialDepot()" in bootstrap and "IndustrialDepotEntranceTrigger" in bootstrap,
     "alarm emits noise while active": "game.EmitNoise(transform.position, 34f, 1.4f);" in bootstrap,
     "alarm can be silenced": "industrialAlarmDisabled = true;" in bootstrap,
+    "alarm stops emitting noise after the panel is disabled":
+        "public bool IndustrialAlarmActive => industrialMissionStarted && !industrialAlarmDisabled;" in bootstrap
+        and "if (game == null || !game.IndustrialAlarmActive) return;" in bootstrap,
     "three fuel containers exist": bootstrap.count('CreateSearchableContainer("Канистра топлива') == 3,
     "dispatch log gates the return trip": '"industrial_dispatch_log"' in bootstrap and "industrialDispatchNoteFound = true;" in bootstrap,
     "chapter seven progress is saved and loaded": all(
