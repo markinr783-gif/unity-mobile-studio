@@ -1,5 +1,10 @@
 package com.markin.unrealmobile
 
+private const val MAX_SAVED_LEVEL_BYTES = 32_000_000
+private const val MAX_WORLD_ACTORS = 4_096
+private const val MAX_ACTOR_MESH_FLOATS = 300_000
+private const val MAX_TOTAL_MESH_FLOATS = 900_000
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -668,6 +673,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
     @Synchronized
     fun addActor(kind: Int) {
+        if (actors.size >= MAX_WORLD_ACTORS) return
         val n = actors.size
         val x = (((n * 2) % 7) - 3) * 0.72f
         val z = (((n * 3) % 7) - 3) * 0.62f
@@ -2466,10 +2472,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         try {
             // Saved projects may contain imported geometry. Bound every untrusted collection
             // before allocating arrays so a damaged/hand-edited save cannot exhaust phone RAM.
-            require(data.length <= 8_000_000) { "Save file is too large" }
+            require(data.length <= MAX_SAVED_LEVEL_BYTES) { "Save file is too large" }
             val root = JSONObject(data)
             val array = root.getJSONArray("actors")
-            require(array.length() <= 4_096) { "Save contains too many objects" }
+            require(array.length() <= MAX_WORLD_ACTORS) { "Save contains too many objects" }
 
             actors.clear()
             synchronized(meshBuffers) { meshBuffers.clear() }
@@ -2488,10 +2494,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 val meshJson = item.optJSONArray("mesh")
                 if (meshJson != null) {
                     val meshLength = meshJson.length()
-                    require(meshLength <= 300_000) { "Object mesh is too large" }
+                    require(meshLength <= MAX_ACTOR_MESH_FLOATS) { "Object mesh is too large" }
                     require(meshLength % 3 == 0) { "Object mesh has incomplete vertices" }
                     totalMeshFloats += meshLength
-                    require(totalMeshFloats <= 900_000) { "Saved geometry exceeds memory limit" }
+                    require(totalMeshFloats <= MAX_TOTAL_MESH_FLOATS) { "Saved geometry exceeds memory limit" }
                     mesh = FloatArray(meshLength) { index ->
                         val component = meshJson.getDouble(index)
                         require(component.isFinite() && kotlin.math.abs(component) <= 10_000.0) {
@@ -2639,7 +2645,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun importObj(source: String): Boolean {
         // Keep malformed or extremely large OBJ files from exhausting phone memory.
-        if (source.length > 2_000_000) return false
+        if (source.length > 2_000_000 || actors.size >= MAX_WORLD_ACTORS) return false
         val vertices = mutableListOf<FloatArray>()
         val triangles = mutableListOf<FloatArray>()
         source.lineSequence().forEach { rawLine ->
@@ -2705,6 +2711,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             out.add((v[1] - minY) * scale - 0.62f)
             out.add((v[2] - centerZ) * scale)
         }
+        // Keep runtime geometry within the same aggregate cap enforced by load().
+        // Without this check, a level could save successfully but be rejected on reload.
+        val existingMeshFloats = actors.sumOf { it.mesh?.size ?: 0 }
+        if (existingMeshFloats + out.size > MAX_TOTAL_MESH_FLOATS) return false
+        if (out.size > MAX_ACTOR_MESH_FLOATS) return false
         actors.add(WorldActor(4, -1.8f, -0.2f, out.toFloatArray()))
         return true
     }
