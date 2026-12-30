@@ -1956,7 +1956,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else {
                 // Bank meshes may be stored as world-offset boxes around actor origin;
                 // measure to the nearest point on the actual box, not its origin.
-                val distanceToCover = if (actor.kind in setOf(6, 7, 8, 12)) {
+                val distanceToCover = if (actor.kind in setOf(6, 7, 8, 12, 17)) {
                     val bounds = actor.collisionBounds
                     if (bounds != null) {
                         val nearestX = playerX.coerceIn(actor.x + bounds[0], actor.x + bounds[1])
