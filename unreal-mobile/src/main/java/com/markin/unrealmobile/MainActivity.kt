@@ -1956,7 +1956,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing) return "START PLAY FIRST"
         if (driving) {
             val vehicle = drivingVehicle ?: return "VEHICLE STATE INVALID / CANNOT EXIT"
-            val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
+            val worldLimit = when {
+                cityWorld && !prologueComplete -> 18.0f
+                cityWorld -> 31.5f
+                else -> 15.2f
+            }
             val exitCandidates = listOf(
                 (playerX + 1.25f).coerceIn(-worldLimit, worldLimit) to playerZ,
                 (playerX - 1.25f).coerceIn(-worldLimit, worldLimit) to playerZ,
@@ -2210,7 +2214,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (inputLength < 0.001f) return false
         val moveX = dx / inputLength * minOf(inputLength, 1f) * speed
         val moveZ = dz / inputLength * minOf(inputLength, 1f) * speed
-        val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
+        val worldLimit = when {
+                cityWorld && !prologueComplete -> 18.0f
+                cityWorld -> 31.5f
+                else -> 15.2f
+            }
         fun blockedAt(x: Float, z: Float): Boolean = actors.any { actor ->
             (actor.kind != 19 || !driving || actor !== drivingVehicle) &&
                 actorBlocksPosition(x, z, actor, driving)
