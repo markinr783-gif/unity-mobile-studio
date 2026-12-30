@@ -458,14 +458,18 @@ namespace LastDays
 
         private void DrawCharacterPreview(Rect area, float scale, GUIStyle label)
         {
-            GUI.color = new Color(0.06f, 0.08f, 0.075f, 0.95f);
+            // Portrait-style survivor icon: a compact, readable avatar instead of
+            // the old blocky full-body placeholder.
+            GUI.color = new Color(0.035f, 0.052f, 0.052f, 1f);
             GUI.DrawTexture(area, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            GUI.Label(new Rect(area.x + 8f * scale, area.y + 8f * scale,
-                area.width - 16f * scale, 28f * scale), "ПРЕДПРОСМОТР", label);
+            GUI.color = new Color(0.16f, 0.20f, 0.18f, 1f);
+            GUI.DrawTexture(new Rect(area.x + 7f * scale, area.y + 38f * scale,
+                area.width - 14f * scale, area.height - 46f * scale), Texture2D.whiteTexture);
 
             float cx = area.center.x;
-            float top = area.y + area.height * 0.17f;
+            float headY = area.y + area.height * 0.39f;
+            float headW = Mathf.Min(area.width * 0.43f, 112f * scale);
+            float headH = headW * 1.18f;
             Color[] skin = {
                 new Color(0.78f, 0.62f, 0.50f), new Color(0.56f, 0.43f, 0.34f),
                 new Color(0.35f, 0.25f, 0.20f), new Color(0.48f, 0.43f, 0.32f)
@@ -478,23 +482,50 @@ namespace LastDays
                 new Color(0.28f, 0.34f, 0.20f), new Color(0.15f, 0.25f, 0.34f),
                 new Color(0.36f, 0.22f, 0.15f), new Color(0.35f, 0.37f, 0.35f)
             };
-            Color[] pants = {
-                new Color(0.12f, 0.15f, 0.16f), new Color(0.43f, 0.36f, 0.25f),
-                new Color(0.29f, 0.30f, 0.30f)
-            };
-            GUI.color = hair[hairColorIndex];
-            GUI.DrawTexture(new Rect(cx - 36f * scale, top, 72f * scale, 27f * scale), Texture2D.whiteTexture);
-            GUI.color = skin[skinToneIndex];
-            GUI.DrawTexture(new Rect(cx - 31f * scale, top + 18f * scale, 62f * scale, 70f * scale), Texture2D.whiteTexture);
+
+            // Shoulders and jacket collar.
             GUI.color = jackets[jacketColorIndex];
-            GUI.DrawTexture(new Rect(cx - 74f * scale, top + 90f * scale, 148f * scale, 124f * scale), Texture2D.whiteTexture);
-            GUI.color = pants[pantsColorIndex];
-            GUI.DrawTexture(new Rect(cx - 65f * scale, top + 214f * scale, 57f * scale, 125f * scale), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(cx + 8f * scale, top + 214f * scale, 57f * scale, 125f * scale), Texture2D.whiteTexture);
-            GUI.color = new Color(0.14f, 0.13f, 0.11f, 1f);
-            GUI.DrawTexture(new Rect(cx - 76f * scale, top + 330f * scale, 68f * scale, 22f * scale), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(cx + 8f * scale, top + 330f * scale, 68f * scale, 22f * scale), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx - headW * 0.92f, headY + headH * 0.88f,
+                headW * 1.84f, area.yMax - (headY + headH * 0.88f) - 12f * scale), Texture2D.whiteTexture);
+            GUI.color = new Color(0.09f, 0.12f, 0.11f, 1f);
+            GUI.DrawTexture(new Rect(cx - headW * 0.34f, headY + headH * 0.88f,
+                headW * 0.68f, 12f * scale), Texture2D.whiteTexture);
+
+            // Neck and face.
+            GUI.color = skin[skinToneIndex];
+            GUI.DrawTexture(new Rect(cx - headW * 0.19f, headY + headH * 0.69f,
+                headW * 0.38f, headH * 0.32f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx - headW * 0.5f, headY,
+                headW, headH), Texture2D.whiteTexture);
+
+            // Hair silhouette and fringe.
+            GUI.color = hair[hairColorIndex];
+            GUI.DrawTexture(new Rect(cx - headW * 0.53f, headY - 5f * scale,
+                headW * 1.06f, headH * 0.31f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx - headW * 0.53f, headY + headH * 0.12f,
+                headW * 0.16f, headH * 0.48f), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx + headW * 0.37f, headY + headH * 0.12f,
+                headW * 0.16f, headH * 0.48f), Texture2D.whiteTexture);
+            if (hairStyleIndex == 1)
+                GUI.DrawTexture(new Rect(cx - headW * 0.52f, headY + headH * 0.43f,
+                    headW * 0.18f, headH * 0.53f), Texture2D.whiteTexture);
+            else if (hairStyleIndex == 2)
+                GUI.DrawTexture(new Rect(cx - headW * 0.58f, headY - 13f * scale,
+                    headW * 1.16f, 13f * scale), Texture2D.whiteTexture);
+
+            // Eyes and a subtle mouth mark make the avatar read as a face.
+            GUI.color = new Color(0.10f, 0.09f, 0.08f, 1f);
+            float eyeY = headY + headH * 0.48f;
+            GUI.DrawTexture(new Rect(cx - headW * 0.27f, eyeY, 5f * scale, 3f * scale), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx + headW * 0.20f, eyeY, 5f * scale, 3f * scale), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(cx - 5f * scale, headY + headH * 0.72f,
+                10f * scale, 2f * scale), Texture2D.whiteTexture);
+
             GUI.color = Color.white;
+            GUI.Label(new Rect(area.x + 8f * scale, area.y + 8f * scale,
+                area.width - 16f * scale, 28f * scale), "ПОРТРЕТ ВЫЖИВШЕГО", label);
+            GUI.Label(new Rect(area.x + 8f * scale, area.yMax - 29f * scale,
+                area.width - 16f * scale, 22f * scale), survivorName, label);
         }
 
         private void LoadCharacterProfile()
