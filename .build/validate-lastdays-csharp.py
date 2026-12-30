@@ -423,6 +423,33 @@ print(f"Save ordering and mission reward validation passed: {len(save_version_ch
 
 
 
+
+# Keep the visual pass grounded in runtime-built scene objects, not reference-only artwork.
+world_visual_checks = {
+    "main town generation invokes the atmosphere pass":
+        "BuildTownAtmosphere();" in bootstrap and "private void BuildTownAtmosphere()" in bootstrap,
+    "town streets receive overhead utility cables":
+        "CreateUtilityCable(new Vector3(-8.1f, 5.28f, -7.8f)" in bootstrap
+        and "private void CreateUtilityCable(" in bootstrap,
+    "street decoration cannot block player movement":
+        "if (itemCollider != null) itemCollider.enabled = false;" in bootstrap,
+    "abandoned houses include boarded windows":
+        "Boarded window upper plank" in bootstrap and "Boarded window diagonal plank" in bootstrap,
+    "pharmacy and hospital have readable Russian signs":
+        '"АПТЕКА"' in bootstrap and '"БОЛЬНИЦА"' in bootstrap,
+    "industrial depot and bus station have readable signs":
+        '"ТОПЛИВНЫЙ СКЛАД"' in bootstrap and '"АВТО\\nСТАНЦИЯ"' in bootstrap,
+    "relay station and final checkpoint have landmark signs":
+        '"РАДИОУЗЕЛ"' in bootstrap and '"СЕВЕРНЫЙ КПП • ЭВАКУАЦИЯ"' in bootstrap,
+}
+failed_world_visual_checks = [name for name, passed in world_visual_checks.items() if not passed]
+if failed_world_visual_checks:
+    print("\\nWORLD VISUAL REGRESSION CHECK FAILED:")
+    for name in failed_world_visual_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"World visual validation passed: {len(world_visual_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
