@@ -417,7 +417,19 @@ private data class WorldActor(
     var mesh: FloatArray? = null,
     var paint: Int = 0,
     var style: Int = 0
-)
+) {
+    // Cache horizontal mesh bounds once so collision checks stay cheap on mobile.
+    val collisionHalfExtents: Pair<Float, Float> by lazy(LazyThreadSafetyMode.NONE) {
+        val vertices = mesh ?: return@lazy 0f to 0f
+        var halfWidth = 0f
+        var halfDepth = 0f
+        for (index in vertices.indices step 3) {
+            halfWidth = maxOf(halfWidth, kotlin.math.abs(vertices[index]))
+            halfDepth = maxOf(halfDepth, kotlin.math.abs(vertices[index + 2]))
+        }
+        halfWidth to halfDepth
+    }
+}
 
 private class WorldRenderer : GLSurfaceView.Renderer {
     private val actors = mutableListOf<WorldActor>()
@@ -1696,14 +1708,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             )
             val exitPoint = exitCandidates.firstOrNull { candidate ->
                 actors.none { actor ->
-                    actor !== vehicle && (
-                        (actor.kind == 1 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.68f) ||
-                        (actor.kind == 17 && distance(candidate.first, candidate.second, actor.x, actor.z) < 1.45f) ||
-                        ((actor.kind == 19 || actor.kind == 22 || actor.kind == 24) &&
-                            distance(candidate.first, candidate.second, actor.x, actor.z) < 1.05f) ||
-                        (actor.kind == 21 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.52f) ||
-                        (actor.kind == 23 && distance(candidate.first, candidate.second, actor.x, actor.z) < 0.62f)
-                    )
+                    actor !== vehicle &&
+                        actorBlocksPosition(candidate.first, candidate.second, actor, vehicleMode = false)
                 }
             } ?: return "NO ROOM TO EXIT"
             playerX = exitPoint.first
@@ -1917,15 +1923,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val moveX = dx / inputLength * minOf(inputLength, 1f) * speed
         val moveZ = dz / inputLength * minOf(inputLength, 1f) * speed
         val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
-        fun blockedAt(x: Float, z: Float): Boolean = actors.any {
-            (it.kind == 1 && distance(x, z, it.x, it.z) < if (driving) 1.05f else 0.68f) ||
-            (it.kind == 17 && distance(x, z, it.x, it.z) < if (driving) 1.65f else 1.45f) ||
-            (it.kind == 19 && (!driving || it !== drivingVehicle) &&
-                distance(x, z, it.x, it.z) < if (driving) 1.65f else 0.95f) ||
-            (it.kind == 21 && distance(x, z, it.x, it.z) < if (driving) 0.85f else 0.52f) ||
-            (it.kind == 22 && distance(x, z, it.x, it.z) < if (driving) 1.55f else 1.05f) ||
-            (it.kind == 23 && distance(x, z, it.x, it.z) < if (driving) 0.95f else 0.62f) ||
-            (it.kind == 24 && distance(x, z, it.x, it.z) < if (driving) 1.55f else 1.05f)
+        fun blockedAt(x: Float, z: Float): Boolean = actors.any { actor ->
+            (actor.kind != 19 || !driving || actor !== drivingVehicle) &&
+                actorBlocksPosition(x, z, actor, driving)
         }
         // Resolve axes separately: a wall blocks only the blocked component, allowing the
         // player to slide along it instead of becoming stuck at corners.
@@ -2227,6 +2227,31 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val dx = ax - bx
         val dz = az - bz
         return sqrt(dx * dx + dz * dz)
+    }
+
+    private fun actorBlocksPosition(
+        x: Float,
+        z: Float,
+        actor: WorldActor,
+        vehicleMode: Boolean
+    ): Boolean = when (actor.kind) {
+        1 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.05f else 0.68f
+        17 -> {
+            val (halfWidth, halfDepth) = actor.collisionHalfExtents
+            if (halfWidth > 0.001f && halfDepth > 0.001f) {
+                val clearance = if (vehicleMode) 0.52f else 0.30f
+                kotlin.math.abs(x - actor.x) < halfWidth + clearance &&
+                    kotlin.math.abs(z - actor.z) < halfDepth + clearance
+            } else {
+                distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.65f else 1.45f
+            }
+        }
+        19 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.65f else 0.95f
+        21 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 0.85f else 0.52f
+        22 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.55f else 1.05f
+        23 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 0.95f else 0.62f
+        24 -> distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.55f else 1.05f
+        else -> false
     }
 
     @Synchronized
