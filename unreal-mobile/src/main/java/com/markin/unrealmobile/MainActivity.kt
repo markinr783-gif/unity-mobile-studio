@@ -1950,6 +1950,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun movePlayer(dx: Float, dz: Float): Boolean {
         if (!playing) return false
+        val wasCovering = covering
         if (kotlin.math.abs(dx) + kotlin.math.abs(dz) > 0.001f) covering = false
         val speed = if (driving) 2.0f else if (sprinting) 1.55f else 1.0f
         // Normalize diagonal input so moving diagonally is never faster than moving straight.
@@ -1971,7 +1972,6 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (resolvedX == playerX && resolvedZ == playerZ) return false
         val previousPlayerX = playerX
         val previousPlayerZ = playerZ
-        val wasCovering = covering
         playerX = resolvedX
         playerZ = resolvedZ
         if (!driving) {
