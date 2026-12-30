@@ -1365,6 +1365,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun fireWeapon(): String {
         if (!playing) return "PRESS PLAY FIRST"
+        // Drive-by shooting is not implemented yet; prevent invisible shots and ammo loss in a car.
+        if (driving) return "EXIT VEHICLE TO FIRE"
         val fireNow = System.nanoTime()
         if (magazineAmmo <= 0) return "MAGAZINE EMPTY / PRESS RELOAD"
         if (lastWeaponFireNanos != 0L && fireNow - lastWeaponFireNanos < 380_000_000L) return "WEAPON COOLING DOWN"
