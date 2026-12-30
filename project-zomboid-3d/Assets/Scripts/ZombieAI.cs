@@ -139,8 +139,10 @@ namespace LastDays
                 controller.SimpleMove(Vector3.zero);
             }
 
-            // Investigating a sound never damages the player from a distance.
-            if (playerDistance <= 1.45f && Time.time >= attackTimer &&
+            // Sound investigation may lead an infected around obstacles, but
+            // melee damage is only allowed when the player is currently visible.
+            // This prevents attacks through walls, closed doors and other blockers.
+            if (seesPlayer && playerDistance <= 1.45f && Time.time >= attackTimer &&
                 game.PlayerStats != null)
             {
                 attackTimer = Time.time + 1.65f;
