@@ -708,6 +708,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var actorFrameX = FloatArray(16)
     private var actorFrameZ = FloatArray(16)
     private var actorFrameCount = 0
+    // GL-thread render snapshot; the backing array is reused instead of copying a List every frame.
+    private var renderActorSnapshot = arrayOfNulls<WorldActor>(16)
+    private var renderActorSnapshotCount = 0
+    private var renderSnapshotPlayerX = 0f
+    private var renderSnapshotPlayerZ = 0f
     @Volatile var playing = false
         private set
     @Volatile private var showGrid = true
@@ -3460,21 +3465,32 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (program == 0) return
         GLES20.glUseProgram(program)
         updateWorldAi()
-        // Copy only the actor list, not every actor object, on each frame.
-        // Volatile transforms keep AI/input updates visible while the GL thread draws.
-        val snapshot = synchronized(this) {
-            Triple(actors.toList(), playerX, playerZ)
+        // Copy actor references into a reusable buffer; avoid a new List and Triple each frame.
+        synchronized(this) {
+            if (renderActorSnapshot.size < actors.size) {
+                renderActorSnapshot = arrayOfNulls(maxOf(actors.size, renderActorSnapshot.size * 2))
+            }
+            for (index in actors.indices) renderActorSnapshot[index] = actors[index]
+            for (index in actors.size until renderActorSnapshotCount) renderActorSnapshot[index] = null
+            renderActorSnapshotCount = actors.size
+            renderSnapshotPlayerX = playerX
+            renderSnapshotPlayerZ = playerZ
         }
-        Matrix.setLookAtM(view, 0, snapshot.second, 2.6f, snapshot.third + 6.4f,
-            snapshot.second, 0f, snapshot.third, 0f, 1f, 0f)
+        val snapshotActors = renderActorSnapshot
+        val snapshotCount = renderActorSnapshotCount
+        val snapshotPlayerX = renderSnapshotPlayerX
+        val snapshotPlayerZ = renderSnapshotPlayerZ
+        Matrix.setLookAtM(view, 0, snapshotPlayerX, 2.6f, snapshotPlayerZ + 6.4f,
+            snapshotPlayerX, 0f, snapshotPlayerZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
         Matrix.setIdentityM(model, 0)
         Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
         Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
         if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, floatArrayOf(0.20f, 0.25f, 0.32f, 1f), model)
-        snapshot.first.forEach { actor ->
-            if (driving && actor.kind == 19 && distance(actor.x, actor.z, snapshot.second, snapshot.third) < 0.15f) {
-                return@forEach
+        for (actorIndex in 0 until snapshotCount) {
+            val actor = snapshotActors[actorIndex] ?: continue
+            if (driving && actor.kind == 19 && distance(actor.x, actor.z, snapshotPlayerX, snapshotPlayerZ) < 0.15f) {
+                continue
             }
             Matrix.setIdentityM(itemMatrix, 0)
             when (actor.kind) {
@@ -3510,7 +3526,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     if (showBrad) {
                         val phase = (frameNowNanos / 260_000_000.0 + actor.x * 1.3 + actor.z).toFloat()
                         val guard = if (!prologueComplete && prologueStage == 4) {
-                            snapshot.first.firstOrNull { it.kind == 3 }
+                            run {
+                                var found: WorldActor? = null
+                                for (guardIndex in 0 until snapshotCount) {
+                                    val candidate = snapshotActors[guardIndex] ?: continue
+                                    if (candidate.kind == 3) { found = candidate; break }
+                                }
+                                found
+                            }
                         } else null
                         val isGrabbedMichael = !prologueComplete && prologueStage == 4 &&
                             actor.style == 6 && guard != null &&
@@ -3714,23 +3737,23 @@ private class WorldRenderer : GLSurfaceView.Renderer {
 
         if (driving) {
             Matrix.setIdentityM(itemMatrix, 0)
-            Matrix.translateM(itemMatrix, 0, snapshot.second, -0.34f, snapshot.third)
+            Matrix.translateM(itemMatrix, 0, snapshotPlayerX, -0.34f, snapshotPlayerZ)
             Matrix.scaleM(itemMatrix, 0, 0.92f, 0.34f, 1.45f)
             draw(cube, GLES20.GL_TRIANGLES, 36, carPaintColor(drivingVehicle?.paint ?: 0), combine(itemMatrix))
             Matrix.setIdentityM(itemMatrix, 0)
-            Matrix.translateM(itemMatrix, 0, snapshot.second, -0.02f, snapshot.third - 0.12f)
+            Matrix.translateM(itemMatrix, 0, snapshotPlayerX, -0.02f, snapshotPlayerZ - 0.12f)
             Matrix.scaleM(itemMatrix, 0, 0.48f, 0.34f, 0.62f)
             draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.20f, 0.48f, 0.58f, 1f), combine(itemMatrix))
             for (wheelX in listOf(-0.76f, 0.76f)) for (wheelZ in listOf(-0.92f, 0.92f)) {
                 Matrix.setIdentityM(itemMatrix, 0)
-                Matrix.translateM(itemMatrix, 0, snapshot.second + wheelX, -0.48f, snapshot.third + wheelZ)
+                Matrix.translateM(itemMatrix, 0, snapshotPlayerX + wheelX, -0.48f, snapshotPlayerZ + wheelZ)
                 Matrix.scaleM(itemMatrix, 0, 0.22f, 0.22f, 0.22f)
                 draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(0.055f, 0.06f, 0.07f, 1f), combine(itemMatrix))
             }
         } else {
             val playerMoving = playing && frameNowNanos - lastPlayerMoveNanos < 520_000_000L
             val playerPhase = (frameNowNanos / (if (sprinting) 78_000_000L else 118_000_000L)).toFloat()
-            drawHumanoid(snapshot.second, snapshot.third, selectedHeroStyle(), playerPhase, playerMoving, true, covering)
+            drawHumanoid(snapshotPlayerX, snapshotPlayerZ, selectedHeroStyle(), playerPhase, playerMoving, true, covering)
         }
     }
 
