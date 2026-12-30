@@ -971,6 +971,27 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         }
     }
 
+    private data class ObjTransform(
+        val scale: Float,
+        val crx: Float, val srx: Float,
+        val cry: Float, val sry: Float,
+        val crz: Float, val srz: Float,
+        val tx: Float, val ty: Float, val tz: Float
+    )
+
+    private fun objTransform(item: SceneObject): ObjTransform {
+        val rx = Math.toRadians(item.rotX.toDouble())
+        val ry = Math.toRadians(item.rotY.toDouble())
+        val rz = Math.toRadians(item.rotZ.toDouble())
+        return ObjTransform(
+            item.scale,
+            cos(rx).toFloat(), sin(rx).toFloat(),
+            cos(ry).toFloat(), sin(ry).toFloat(),
+            cos(rz).toFloat(), sin(rz).toFloat(),
+            item.x, item.y, item.z
+        )
+    }
+
     @Synchronized
     fun toObj(): String {
         val out = StringBuilder("# Blender Mobile OBJ export\n")
@@ -984,11 +1005,12 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             require(mesh.all { it.isFinite() }) {
                 "Object " + (index + 1) + ": invalid vertex coordinates"
             }
+            val transform = objTransform(item)
             var i = 0
             while (i < mesh.size) {
-                appendObjVertex(out, mesh[i], mesh[i + 1], mesh[i + 2], item, index)
-                appendObjVertex(out, mesh[i + 3], mesh[i + 4], mesh[i + 5], item, index)
-                appendObjVertex(out, mesh[i + 6], mesh[i + 7], mesh[i + 8], item, index)
+                appendObjVertex(out, mesh[i], mesh[i + 1], mesh[i + 2], transform, index)
+                appendObjVertex(out, mesh[i + 3], mesh[i + 4], mesh[i + 5], transform, index)
+                appendObjVertex(out, mesh[i + 6], mesh[i + 7], mesh[i + 8], transform, index)
                 out.append("f ").append(nextIndex).append(' ')
                     .append(nextIndex + 1).append(' ').append(nextIndex + 2).append('\n')
                 nextIndex += 3
@@ -1236,27 +1258,21 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         px: Float,
         py: Float,
         pz: Float,
-        item: SceneObject,
+        transform: ObjTransform,
         objectIndex: Int
     ) {
-        var x = px * item.scale
-        var y = py * item.scale
-        var z = pz * item.scale
-        val rx = Math.toRadians(item.rotX.toDouble())
-        val ry = Math.toRadians(item.rotY.toDouble())
-        val rz = Math.toRadians(item.rotZ.toDouble())
-        val crx = cos(rx).toFloat(); val srx = sin(rx).toFloat()
-        val cry = cos(ry).toFloat(); val sry = sin(ry).toFloat()
-        val crz = cos(rz).toFloat(); val srz = sin(rz).toFloat()
-        val rotatedY = y * crx - z * srx
-        val rotatedZ = y * srx + z * crx
+        var x = px * transform.scale
+        var y = py * transform.scale
+        var z = pz * transform.scale
+        val rotatedY = y * transform.crx - z * transform.srx
+        val rotatedZ = y * transform.srx + z * transform.crx
         y = rotatedY; z = rotatedZ
-        val rotatedX = x * cry + z * sry
-        val finalZ = -x * sry + z * cry
+        val rotatedX = x * transform.cry + z * transform.sry
+        val finalZ = -x * transform.sry + z * transform.cry
         x = rotatedX; z = finalZ
-        val finalX = x * crz - y * srz + item.x
-        val finalY = x * srz + y * crz + item.y
-        val worldZ = z + item.z
+        val finalX = x * transform.crz - y * transform.srz + transform.tx
+        val finalY = x * transform.srz + y * transform.crz + transform.ty
+        val worldZ = z + transform.tz
         require(finalX.isFinite() && finalY.isFinite() && worldZ.isFinite()) {
             "Object " + (objectIndex + 1) + ": transform produced invalid coordinates"
         }
