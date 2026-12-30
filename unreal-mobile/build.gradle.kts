@@ -9,8 +9,8 @@ android {
         applicationId = "com.markin.badthefauto.city"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.15.2"
+        versionCode = 24
+        versionName = "0.15.3"
     }
     signingConfigs {
         create("stableDebug") {
