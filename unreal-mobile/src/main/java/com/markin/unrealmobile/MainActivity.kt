@@ -1360,7 +1360,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val blocked = actors.any { obstacle ->
                 obstacle !== ignoredTarget && obstacle !== ignoredVehicle &&
                     when (obstacle.kind) {
-                        1, 6, 7, 8, 11, 12, 17, 19, 21, 22, 23, 24, 34 ->
+                        1, 4, 6, 7, 8, 11, 12, 17, 19, 21, 22, 23, 24, 34 ->
                             actorBlocksPosition(sampleX, sampleZ, obstacle, false)
                         else -> false
                     }
@@ -1967,13 +1967,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         if (!playing || driving) return "COVER IS UNAVAILABLE"
         if (covering) { covering = false; return "LEFT COVER" }
         val nearbyCover = actors.any { actor ->
-            val supportedCover = actor.kind in setOf(1, 6, 7, 8, 12, 17, 19, 22, 34)
+            val supportedCover = actor.kind in setOf(1, 4, 6, 7, 8, 12, 17, 19, 22, 34)
             if (!supportedCover) {
                 false
             } else {
                 // Bank meshes may be stored as world-offset boxes around actor origin;
                 // measure to the nearest point on the actual box, not its origin.
-                val distanceToCover = if (actor.kind in setOf(6, 7, 8, 12, 17)) {
+                val distanceToCover = if (actor.kind in setOf(4, 6, 7, 8, 12, 17)) {
                     val bounds = actor.collisionBounds
                     if (bounds != null) {
                         val nearestX = playerX.coerceIn(actor.x + bounds[0], actor.x + bounds[1])
@@ -2480,7 +2480,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 distance(x, z, actor.x, actor.z) < if (vehicleMode) 1.65f else 1.15f
             }
         }
-        17 -> {
+        4, 17 -> {
             val (halfWidth, halfDepth) = actor.collisionHalfExtents
             if (halfWidth > 0.001f && halfDepth > 0.001f) {
                 val clearance = if (vehicleMode) 0.52f else 0.30f
