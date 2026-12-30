@@ -1841,7 +1841,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     fun vehicleActionText(): String {
         if (!playing) return "START PLAY FIRST"
         if (driving) {
-            val vehicle = drivingVehicle
+            val vehicle = drivingVehicle ?: return "VEHICLE STATE INVALID / CANNOT EXIT"
             val worldLimit = if (cityWorld && !prologueComplete) 18.0f else 15.2f
             val exitCandidates = listOf(
                 (playerX + 1.25f).coerceIn(-worldLimit, worldLimit) to playerZ,
@@ -1850,10 +1850,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 playerX to (playerZ - 1.25f).coerceIn(-worldLimit, worldLimit)
             )
             val exitPoint = exitCandidates.firstOrNull { candidate ->
-                actors.none { actor ->
-                    actor !== vehicle &&
-                        actorBlocksPosition(candidate.first, candidate.second, actor, vehicleMode = false)
-                }
+                // At the world boundary a clamped side-step can collapse back to the
+                // vehicle centre. Reject it, otherwise the player exits inside the car
+                // and collision resolution can trap them there.
+                distance(candidate.first, candidate.second, vehicle.x, vehicle.z) >= 1.0f &&
+                    actors.none { actor ->
+                        actor !== vehicle &&
+                            actorBlocksPosition(candidate.first, candidate.second, actor, vehicleMode = false)
+                    }
             } ?: return "NO ROOM TO EXIT"
             playerX = exitPoint.first
             playerZ = exitPoint.second
