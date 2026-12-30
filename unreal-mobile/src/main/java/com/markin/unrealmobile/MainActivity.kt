@@ -1,10 +1,5 @@
 package com.markin.unrealmobile
 
-private const val MAX_SAVED_LEVEL_BYTES = 32_000_000
-private const val MAX_WORLD_ACTORS = 4_096
-private const val MAX_ACTOR_MESH_FLOATS = 300_000
-private const val MAX_TOTAL_MESH_FLOATS = 900_000
-
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -34,6 +29,11 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.sqrt
 import kotlin.math.sin
 import kotlin.math.cos
+
+private const val MAX_SAVED_LEVEL_BYTES = 32_000_000
+private const val MAX_WORLD_ACTORS = 4_096
+private const val MAX_ACTOR_MESH_FLOATS = 300_000
+private const val MAX_TOTAL_MESH_FLOATS = 900_000
 
 class MainActivity : Activity() {
     private lateinit var title: TextView
