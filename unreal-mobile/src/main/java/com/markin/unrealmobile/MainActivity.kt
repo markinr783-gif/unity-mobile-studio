@@ -713,6 +713,18 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var renderActorSnapshotCount = 0
     private var renderSnapshotPlayerX = 0f
     private var renderSnapshotPlayerZ = 0f
+    private val renderGridColor = floatArrayOf(0.20f, 0.25f, 0.32f, 1f)
+    private val trafficLightHousingColor = floatArrayOf(0.045f, 0.052f, 0.060f, 1f)
+    private val trafficLightBulbColors = arrayOf(
+        floatArrayOf(1.0f, 0.10f, 0.07f, 1f),
+        floatArrayOf(1.0f, 0.62f, 0.08f, 1f),
+        floatArrayOf(0.12f, 0.92f, 0.28f, 1f)
+    )
+    private val trafficLightDimBulbColors = arrayOf(
+        floatArrayOf(0.23f, 0.055f, 0.045f, 1f),
+        floatArrayOf(0.24f, 0.15f, 0.035f, 1f),
+        floatArrayOf(0.035f, 0.22f, 0.075f, 1f)
+    )
     @Volatile var playing = false
         private set
     @Volatile private var showGrid = true
@@ -3486,7 +3498,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         Matrix.setIdentityM(model, 0)
         Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
         Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
-        if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, floatArrayOf(0.20f, 0.25f, 0.32f, 1f), model)
+        if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, renderGridColor, model)
         for (actorIndex in 0 until snapshotCount) {
             val actor = snapshotActors[actorIndex] ?: continue
             if (driving && actor.kind == 19 && distance(actor.x, actor.z, snapshotPlayerX, snapshotPlayerZ) < 0.15f) {
@@ -3549,23 +3561,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 37 -> {
                     val verticalGreen = (frameNowNanos / 14_000_000_000L) % 2L == 0L
                     val signalGreen = if (actor.style == 0) verticalGreen else !verticalGreen
-                    val housing = floatArrayOf(0.045f, 0.052f, 0.060f, 1f)
                     Matrix.setIdentityM(itemMatrix, 0)
                     Matrix.translateM(itemMatrix, 0, actor.x + 0.36f, 0.77f, actor.z + 0.02f)
                     Matrix.scaleM(itemMatrix, 0, 0.15f, 0.36f, 0.11f)
-                    draw(cube, GLES20.GL_TRIANGLES, 36, housing, combine(itemMatrix))
-                    val bulbColors = listOf(
-                        floatArrayOf(1.0f, 0.10f, 0.07f, 1f),
-                        floatArrayOf(1.0f, 0.62f, 0.08f, 1f),
-                        floatArrayOf(0.12f, 0.92f, 0.28f, 1f)
-                    )
+                    draw(cube, GLES20.GL_TRIANGLES, 36, trafficLightHousingColor, combine(itemMatrix))
                     for (bulb in 0..2) {
                         val active = if (signalGreen) bulb == 2 else bulb == 0
-                        val color = if (active) bulbColors[bulb] else when (bulb) {
-                            0 -> floatArrayOf(0.23f, 0.055f, 0.045f, 1f)
-                            1 -> floatArrayOf(0.24f, 0.15f, 0.035f, 1f)
-                            else -> floatArrayOf(0.035f, 0.22f, 0.075f, 1f)
-                        }
+                        val color = if (active) trafficLightBulbColors[bulb]
+                            else trafficLightDimBulbColors[bulb]
                         Matrix.setIdentityM(itemMatrix, 0)
                         Matrix.translateM(itemMatrix, 0, actor.x + 0.36f, 0.96f - bulb * 0.19f, actor.z + 0.145f)
                         Matrix.scaleM(itemMatrix, 0, 0.065f, 0.065f, 0.045f)
@@ -3744,7 +3747,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             Matrix.translateM(itemMatrix, 0, snapshotPlayerX, -0.02f, snapshotPlayerZ - 0.12f)
             Matrix.scaleM(itemMatrix, 0, 0.48f, 0.34f, 0.62f)
             draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.20f, 0.48f, 0.58f, 1f), combine(itemMatrix))
-            for (wheelX in listOf(-0.76f, 0.76f)) for (wheelZ in listOf(-0.92f, 0.92f)) {
+            for (wheelIndex in 0 until 4) {
+                val wheelX = if (wheelIndex < 2) -0.76f else 0.76f
+                val wheelZ = if (wheelIndex % 2 == 0) -0.92f else 0.92f
                 Matrix.setIdentityM(itemMatrix, 0)
                 Matrix.translateM(itemMatrix, 0, snapshotPlayerX + wheelX, -0.48f, snapshotPlayerZ + wheelZ)
                 Matrix.scaleM(itemMatrix, 0, 0.22f, 0.22f, 0.22f)
