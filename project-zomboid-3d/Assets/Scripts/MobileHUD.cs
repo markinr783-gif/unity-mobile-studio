@@ -28,6 +28,7 @@ namespace LastDays
         private bool menuVisible;
         private bool characterEditorVisible;
         private bool settingsVisible;
+        private string startFailureMessage = "";
         private bool minimapVisible = true;
         private bool inventoryVisible;
         private int graphicsPreset = 1;
@@ -414,12 +415,21 @@ namespace LastDays
                 width * 0.27f, height * 0.56f), scale, label);
             GUI.Label(new Rect(panel.x + 30f * scale, panel.y + height - 93f * scale,
                 width - 60f * scale, 26f * scale), "Внешность сохранится и будет применена к игровому персонажу.", label);
+            if (!string.IsNullOrEmpty(startFailureMessage))
+            {
+                GUIStyle errorStyle = new GUIStyle(label);
+                errorStyle.normal.textColor = new Color(1f, 0.48f, 0.36f, 1f);
+                errorStyle.wordWrap = true;
+                GUI.Label(new Rect(panel.x + 30f * scale, panel.y + height - 128f * scale,
+                    width - 60f * scale, 34f * scale), startFailureMessage, errorStyle);
+            }
 
             float backWidth = width * 0.26f;
             float startWidth = width * 0.37f;
             float buttonY = panel.y + height - 58f * scale;
             if (GUI.Button(new Rect(panel.x + 28f * scale, buttonY, backWidth, 42f * scale), "НАЗАД", action))
             {
+                startFailureMessage = "";
                 characterEditorVisible = false;
                 return;
             }
@@ -427,7 +437,6 @@ namespace LastDays
                 startWidth, 42f * scale), "НАЧАТЬ ВЫЖИВАНИЕ", action))
             {
                 SaveCharacterProfile();
-                characterEditorVisible = false;
                 StartGame(false);
                 return;
             }
@@ -727,13 +736,33 @@ namespace LastDays
                 string reason = bootstrap == null
                     ? "Контроллер игры не создан."
                     : (string.IsNullOrEmpty(bootstrap.WorldStartupError) ? "Игровой мир ещё не готов." : bootstrap.WorldStartupError);
+                startFailureMessage = "ОШИБКА ЗАПУСКА: " + reason;
                 SetMessage("НЕ УДАЛОСЬ ЗАПУСТИТЬ ИГРУ\\n" + reason);
                 Debug.LogError("[LastDays] Start request rejected: " + reason);
+                characterEditorVisible = true;
+                menuVisible = true;
+                Time.timeScale = 0f;
                 return;
             }
-            SaveCharacterProfile();
-            GameBootstrap.Instance?.ApplyCharacterAppearance();
-            GameBootstrap.Instance?.StartNewGame(freeRoam);
+
+            try
+            {
+                SaveCharacterProfile();
+                bootstrap.ApplyCharacterAppearance();
+                bootstrap.StartNewGame(freeRoam);
+            }
+            catch (System.Exception exception)
+            {
+                startFailureMessage = "ОШИБКА: " + exception.GetType().Name + " — " + exception.Message;
+                Debug.LogError("[LastDays] New game startup failed: " + exception);
+                characterEditorVisible = true;
+                menuVisible = true;
+                Time.timeScale = 0f;
+                SetMessage(startFailureMessage);
+                return;
+            }
+
+            startFailureMessage = "";
             ResetTouchInput();
             menuVisible = false;
             characterEditorVisible = false;
