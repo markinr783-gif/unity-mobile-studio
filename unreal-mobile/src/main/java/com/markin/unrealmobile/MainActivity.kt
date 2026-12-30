@@ -2361,6 +2361,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         .minByOrNull { distance(playerX, playerZ, it.x, it.z) }
                     if (car != null && distance(playerX, playerZ, car.x, car.z) < 2.8f) {
                         prologueStage = 5
+                        // The escape is Michael's driving chapter. If Trevor was selected,
+                        // leave him as the teammate at the previous protagonist's location.
+                        if (selectedHero != 0) {
+                            actors.firstOrNull { it.kind == 27 && it.style == 6 }?.style = 7
+                        }
                         selectedHero = 0
                         return "КОМАНДА ДОБРАЛАСЬ ДО МАШИНЫ. МАЙКЛ САДИТСЯ ЗА РУЛЬ.\n\nЗАДАНИЕ: НАЖМИ DRIVE, ЧТОБЫ НАЧАТЬ ПОГОНЮ."
                     }
