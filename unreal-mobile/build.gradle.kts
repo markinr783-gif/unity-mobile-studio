@@ -9,8 +9,8 @@ android {
         applicationId = "com.markin.badthefauto.city"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.15.1"
+        versionCode = 23
+        versionName = "0.15.2"
     }
     signingConfigs {
         create("stableDebug") {
@@ -23,6 +23,14 @@ android {
     buildTypes {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("stableDebug")
+        }
+        getByName("release") {
+            // Release output is deliberately unsigned until a private production
+            // signing key is supplied through GitHub Actions secrets.
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
     compileOptions {
