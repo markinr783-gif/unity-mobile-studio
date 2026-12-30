@@ -479,6 +479,41 @@ if failed_isometric_camera_checks:
     sys.exit(1)
 print(f"Isometric camera validation passed: {len(isometric_camera_checks)} checks.")
 
+# Keep recently added isometric interior dressing present and non-blocking.
+interior_detail_checks = {
+    "hospital treatment bays have paired privacy curtains":
+        "CreatePrivacyCurtain(\"Hospital bed bay \" + i + \" north curtain\"" in bootstrap
+        and "CreatePrivacyCurtain(\"Hospital bed bay \" + i + \" south curtain\"" in bootstrap,
+    "privacy curtain builder creates folded fabric and a rail":
+        "private void CreatePrivacyCurtain(" in bootstrap
+        and "fabric fold " in bootstrap and "ceiling rail" in bootstrap and "lower hem" in bootstrap,
+    "hospital beds have IV stands and fluid bags":
+        "Hospital IV stand pole " in bootstrap and "Hospital IV fluid bag " in bootstrap,
+    "pharmacy shelves contain individual medicine cartons and bottles":
+        "Pharmacy west shelf carton " in bootstrap
+        and "Pharmacy east shelf carton " in bootstrap
+        and "Pharmacy rear medicine bottle " in bootstrap,
+    "pharmacy checkout contains supply boxes":
+        "Pharmacy checkout supply box " in bootstrap,
+    "starter house has layered rug and wall picture":
+        "Starter house woven floor rug" in bootstrap
+        and "Starter house rug border" in bootstrap
+        and "Starter house framed wall picture" in bootstrap,
+    "starter house has floor lamp and potted plant":
+        "Starter house floor lamp stem" in bootstrap
+        and "Starter house potted plant" in bootstrap,
+    "new curtain and room decorations use non-blocking helper":
+        "if (itemCollider != null) itemCollider.enabled = false;" in bootstrap
+        and "CreateDecoration(PrimitiveType.Cube, label + \" fabric fold \" + i" in bootstrap,
+}
+failed_interior_detail_checks = [name for name, passed in interior_detail_checks.items() if not passed]
+if failed_interior_detail_checks:
+    print("\nINTERIOR DETAIL REGRESSION CHECK FAILED:")
+    for name in failed_interior_detail_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Interior detail validation passed: {len(interior_detail_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
