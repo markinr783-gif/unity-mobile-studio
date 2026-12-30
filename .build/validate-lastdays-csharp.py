@@ -306,6 +306,27 @@ if failed_noise_checks:
     sys.exit(1)
 print(f"Sound stimulus validation passed: {len(noise_checks)} checks.")
 
+# Walking should create faint local footsteps while sneaking remains quiet.
+movement_noise_path = SOURCE_ROOT / "PlayerController.cs"
+movement_noise = movement_noise_path.read_text(encoding="utf-8")
+footstep_checks = {
+    "ordinary movement emits periodic quiet footsteps":
+        "nextWalkNoiseAt = Time.time + 1.15f;" in movement_noise
+        and "EmitNoise(transform.position, 5.5f, 0.45f)" in movement_noise,
+    "sneaking suppresses ordinary footsteps":
+        "else if (!IsSneaking && !wantsSprint && input.sqrMagnitude > 0.05f" in movement_noise,
+    "sprinting retains its louder separate sound":
+        "EmitNoise(transform.position, 15f, 2.8f)" in movement_noise,
+}
+failed_footstep_checks = [name for name, passed in footstep_checks.items() if not passed]
+if failed_footstep_checks:
+    print("\\nFOOTSTEP STEALTH VALIDATION FAILED:")
+    for name in failed_footstep_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Footstep stealth validation passed: {len(footstep_checks)} checks.")
+
+
 
 # Guard survivor inventory and statistics restoration against corrupt values.
 stats_path = SOURCE_ROOT / "SurvivalStats.cs"
