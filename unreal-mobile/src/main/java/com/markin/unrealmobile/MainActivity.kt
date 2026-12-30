@@ -2321,6 +2321,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = savedPlayerZ.toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 }).coerceIn(0, 100_000)
             cityWorld = root.optString("worldMode", "custom") == "city"
+            health = root.optInt("health", 100).coerceIn(1, 100)
+            wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
+            score = root.optInt("score", 0).coerceIn(0, 1_000_000)
+            medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
+            sprinting = root.optBoolean("sprinting", false)
+            bright = root.optBoolean("bright", true)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 8)
+            prologueComplete = root.optBoolean("prologueComplete", false)
             if (cityWorld && prologueComplete) {
                 // Older city saves stored two traffic cars without route IDs. Give the
                 // second car its opposing route and add any missing cross-street streams.
@@ -2344,14 +2352,6 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
             }
-            health = root.optInt("health", 100).coerceIn(1, 100)
-            wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
-            score = root.optInt("score", 0).coerceIn(0, 1_000_000)
-            medkitInventory = root.optInt("medkits", 0).coerceIn(0, 9)
-            sprinting = root.optBoolean("sprinting", false)
-            bright = root.optBoolean("bright", true)
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 8)
-            prologueComplete = root.optBoolean("prologueComplete", false)
             prologueStage = root.optInt("prologueStage", 0).coerceIn(0, 15)
             chargePlaced = root.optBoolean("chargePlaced", false)
             trevorReturning = root.optBoolean("trevorReturning", false)
