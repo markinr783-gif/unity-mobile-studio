@@ -18,17 +18,17 @@ if '.put("storyVersion", 11)' not in text:
     errors.append("Story save version marker is missing or unexpectedly changed.")
 
 # storyText() must explicitly describe every supported post-prologue stage.
-story = re.search(r'fun storyText\\(\\).*?return when \\(missionStage\\) \\{(.*?)\\n        \\}', text, re.S)
+story = re.search(r'fun storyText\(\).*?return when \(missionStage\) \{(.*?)\n        \}', text, re.S)
 if not story:
     errors.append("Could not locate the missionStage branch in storyText().")
 else:
-    stages = {int(n) for n in re.findall(r'^\\s*(\\d+)\\s*->', story.group(1), re.M)}
+    stages = {int(n) for n in re.findall(r'^\s*(\d+)\s*->', story.group(1), re.M)}
     missing = sorted(set(range(13)) - stages)
     if missing:
         errors.append(f"storyText() has no explicit description for mission stages: {missing}")
 
 # Never add a remaining-police counter to combat UI.
-if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\\s*:?\\s*\\d+', text, re.I):
+if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")
 
 # Optional pickups must remain independent from campaign progression.
