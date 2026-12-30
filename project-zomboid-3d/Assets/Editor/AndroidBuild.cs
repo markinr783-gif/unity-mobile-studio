@@ -37,6 +37,11 @@ namespace LastDays.Editor
 
             Directory.CreateDirectory(outputDirectory);
 
+            // Never let a previous successful APK survive a failed build and
+            // accidentally get uploaded as if it were produced by this run.
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+
             bool switchedToAndroid = EditorUserBuildSettings.SwitchActiveBuildTarget(
                 BuildTargetGroup.Android,
                 BuildTarget.Android);
@@ -51,9 +56,18 @@ namespace LastDays.Editor
                 ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
+            PlayerSettings.Android.useAPKExpansionFiles = false;
 
-            // Keep the project's configured target SDK; it is deliberately not
-            // silently raised here because that can require a newer Unity toolchain.
+            string applicationId = PlayerSettings.GetApplicationIdentifier(BuildTargetGroup.Android);
+            if (string.IsNullOrWhiteSpace(applicationId) ||
+                applicationId.IndexOf('.') <= 0 ||
+                applicationId.EndsWith(".", StringComparison.Ordinal))
+                throw new BuildFailedException("Android application identifier is missing or invalid: " + applicationId);
+
+            if (PlayerSettings.Android.bundleVersionCode < 1)
+                throw new BuildFailedException("Android version code must be a positive integer.");
+
             PlayerSettings.Android.useCustomKeystore = false;
             PlayerSettings.bundleVersion = string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion)
                 ? "0.1.0"
@@ -74,12 +88,17 @@ namespace LastDays.Editor
             {
                 throw new BuildFailedException(
                     "Android APK build failed. Result: " + summary.result +
-                    ", errors: " + summary.totalErrors);
+                    ", errors: " + summary.totalErrors +
+                    ", warnings: " + summary.totalWarnings);
             }
+
+            var apkInfo = new FileInfo(outputPath);
+            if (apkInfo.Length <= 0)
+                throw new BuildFailedException("Unity reported success but the generated APK is empty.");
 
             Debug.Log(
                 "[LastDays] Android APK created: " + outputPath +
-                " (" + summary.totalSize + " bytes).");
+                " (" + apkInfo.Length + " bytes, " + summary.totalWarnings + " warnings).");
         }
     }
 }
