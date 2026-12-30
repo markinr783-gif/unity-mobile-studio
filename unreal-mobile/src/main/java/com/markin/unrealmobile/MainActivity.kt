@@ -1414,11 +1414,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             val direction = if (index % 2 == 0) 1f else -1f
             val laneX = if (index % 2 == 0) -1.05f else 1.05f
             car.x += (laneX - car.x) * (dt * 2.5f).coerceIn(0f, 1f)
-            val vehicleAhead = trafficCars.any { other ->
-                other !== car && kotlin.math.abs(other.x - car.x) < 0.72f &&
-                    (other.z - car.z) * direction > 0f &&
-                    kotlin.math.abs(other.z - car.z) < 3.2f
-            }
+            val vehicleAhead = trafficCars
+                .filter { other ->
+                    other !== car && kotlin.math.abs(other.x - car.x) < 0.72f &&
+                        (other.z - car.z) * direction > 0f
+                }
+                .minByOrNull { kotlin.math.abs(it.z - car.z) }
+            val gapAhead = vehicleAhead?.let { kotlin.math.abs(it.z - car.z) }
             val cruiseSpeed = if (index % 2 == 0) 1.45f else 1.25f
             // The same 14-second phase is used by the rendered signal heads below.
             val verticalGreen = (now / 14_000_000_000L) % 2L == 0L
@@ -1428,15 +1430,21 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 car.z in 2.30f..3.72f
             }
             val stoppedBySignal = !verticalGreen && insideRedApproach
+            // Keep a full car-length gap, including when the lead vehicle is waiting
+            // at a red light. This avoids traffic stacking into one another.
+            val followingTooClose = gapAhead != null && gapAhead < 1.65f
             val speed = when {
-                stoppedBySignal -> 0f
-                vehicleAhead -> cruiseSpeed * 0.35f
+                stoppedBySignal || followingTooClose -> 0f
+                gapAhead != null && gapAhead < 3.2f -> cruiseSpeed * 0.28f
                 else -> cruiseSpeed
             }
             if (stoppedBySignal) {
                 car.z = if (direction > 0f) -3.55f else 3.55f
             } else {
                 car.z += direction * dt * speed
+                if (vehicleAhead != null && gapAhead != null && gapAhead < 1.65f) {
+                    car.z = vehicleAhead.z - direction * 1.65f
+                }
             }
             if (car.z > 15.0f) car.z = -15.0f
             if (car.z < -15.0f) car.z = 15.0f
