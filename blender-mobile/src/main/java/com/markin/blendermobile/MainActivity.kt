@@ -352,6 +352,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         const val MAX_SCENE_OBJECTS = 500
         const val MAX_MESH_FLOATS = 900_000
         const val MAX_TOTAL_MESH_FLOATS = 1_800_000
+        const val MAX_OBJ_CHARS = 24_000_000
     }
 
     private val objects = mutableListOf<SceneObject>()
@@ -1033,6 +1034,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
                 appendObjVertex(out, mesh[i + 6], mesh[i + 7], mesh[i + 8], transform, index)
                 out.append("f ").append(nextIndex).append(' ')
                     .append(nextIndex + 1).append(' ').append(nextIndex + 2).append('\n')
+                require(out.length <= MAX_OBJ_CHARS) {
+                    "OBJ-файл превышает безопасный лимит размера"
+                }
                 nextIndex += 3
                 i += 9
             }
@@ -1298,6 +1302,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         }
         out.append("v ").append(finalX).append(' ')
             .append(finalY).append(' ').append(worldZ).append('\n')
+        require(out.length <= MAX_OBJ_CHARS) {
+            "OBJ-файл превышает безопасный лимит размера"
+        }
     }
 
     private fun planeVertices(): FloatArray = floatArrayOf(
