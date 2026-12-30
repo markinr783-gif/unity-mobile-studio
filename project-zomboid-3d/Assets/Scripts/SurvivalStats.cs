@@ -53,13 +53,22 @@ namespace LastDays
             staminaRecoveryAt = 0f;
         }
 
+        private static float ClampFinite(float value, float fallback)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+                return fallback;
+            return Mathf.Clamp(value, 0f, 100f);
+        }
+
         public void Restore(float health, float hunger, float thirst, float stamina,
             int food, int water, int medkits, int ammo)
         {
-            Health = Mathf.Clamp(health, 0f, 100f);
-            Hunger = Mathf.Clamp(hunger, 0f, 100f);
-            Thirst = Mathf.Clamp(thirst, 0f, 100f);
-            Stamina = Mathf.Clamp(stamina, 0f, 100f);
+            // Keep this public restore boundary safe even when called outside the
+            // validated save-game loader (for example by future migration code).
+            Health = ClampFinite(health, 100f);
+            Hunger = ClampFinite(hunger, 100f);
+            Thirst = ClampFinite(thirst, 100f);
+            Stamina = ClampFinite(stamina, 100f);
             FoodItems = Mathf.Clamp(food, 0, 99);
             WaterBottles = Mathf.Clamp(water, 0, 99);
             Medkits = Mathf.Clamp(medkits, 0, 99);
