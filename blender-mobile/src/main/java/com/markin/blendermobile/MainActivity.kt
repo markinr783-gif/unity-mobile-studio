@@ -986,16 +986,9 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
             }
             var i = 0
             while (i < mesh.size) {
-                val v0 = transformVertex(mesh[i], mesh[i + 1], mesh[i + 2], item)
-                val v1 = transformVertex(mesh[i + 3], mesh[i + 4], mesh[i + 5], item)
-                val v2 = transformVertex(mesh[i + 6], mesh[i + 7], mesh[i + 8], item)
-                require(v0.all { it.isFinite() } && v1.all { it.isFinite() } && v2.all { it.isFinite() }) {
-                    "Object " + (index + 1) + ": transform produced invalid coordinates"
-                }
-                for (vertex in arrayOf(v0, v1, v2)) {
-                    out.append("v ").append(vertex[0]).append(' ')
-                        .append(vertex[1]).append(' ').append(vertex[2]).append('\n')
-                }
+                appendObjVertex(out, mesh[i], mesh[i + 1], mesh[i + 2], item, index)
+                appendObjVertex(out, mesh[i + 3], mesh[i + 4], mesh[i + 5], item, index)
+                appendObjVertex(out, mesh[i + 6], mesh[i + 7], mesh[i + 8], item, index)
                 out.append("f ").append(nextIndex).append(' ')
                     .append(nextIndex + 1).append(' ').append(nextIndex + 2).append('\n')
                 nextIndex += 3
@@ -1238,7 +1231,14 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         return out.toFloatArray()
     }
 
-    private fun transformVertex(px: Float, py: Float, pz: Float, item: SceneObject): FloatArray {
+    private fun appendObjVertex(
+        out: StringBuilder,
+        px: Float,
+        py: Float,
+        pz: Float,
+        item: SceneObject,
+        objectIndex: Int
+    ) {
         var x = px * item.scale
         var y = py * item.scale
         var z = pz * item.scale
@@ -1248,15 +1248,20 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         val crx = cos(rx).toFloat(); val srx = sin(rx).toFloat()
         val cry = cos(ry).toFloat(); val sry = sin(ry).toFloat()
         val crz = cos(rz).toFloat(); val srz = sin(rz).toFloat()
-        var ny = y * crx - z * srx
-        var nz = y * srx + z * crx
-        y = ny; z = nz
-        var nx = x * cry + z * sry
-        nz = -x * sry + z * cry
-        x = nx; z = nz
-        nx = x * crz - y * srz
-        ny = x * srz + y * crz
-        return floatArrayOf(nx + item.x, ny + item.y, z + item.z)
+        val rotatedY = y * crx - z * srx
+        val rotatedZ = y * srx + z * crx
+        y = rotatedY; z = rotatedZ
+        val rotatedX = x * cry + z * sry
+        val finalZ = -x * sry + z * cry
+        x = rotatedX; z = finalZ
+        val finalX = x * crz - y * srz + item.x
+        val finalY = x * srz + y * crz + item.y
+        val worldZ = z + item.z
+        require(finalX.isFinite() && finalY.isFinite() && worldZ.isFinite()) {
+            "Object " + (objectIndex + 1) + ": transform produced invalid coordinates"
+        }
+        out.append("v ").append(finalX).append(' ')
+            .append(finalY).append(' ').append(worldZ).append('\n')
     }
 
     private fun planeVertices(): FloatArray = floatArrayOf(
