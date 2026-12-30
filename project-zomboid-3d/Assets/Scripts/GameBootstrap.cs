@@ -26,6 +26,7 @@ namespace LastDays
         public Vector3 IndustrialDepotEntrancePosition { get; private set; }
         public Vector3 BusStationPosition { get; private set; }
         public Vector3 RelayStationPosition { get; private set; }
+        public Vector3 FinalCheckpointPosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
 
         public void EmitNoise(Vector3 position, float radius, float duration)
@@ -84,6 +85,11 @@ namespace LastDays
         private bool relaySignalRecovered;
         private bool relayCoordinatesFound;
         private bool relayMissionCompleted;
+        private bool finalCheckpointReached;
+        private bool finalGeneratorRestored;
+        private bool finalSignalFired;
+        private bool finalGateOpened;
+        private bool campaignCompleted;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -142,6 +148,7 @@ namespace LastDays
                 BuildIndustrialDistrict();
                 BuildBusStation();
                 BuildRelayStation();
+                BuildFinalCheckpoint();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -228,7 +235,7 @@ namespace LastDays
         private void BuildWorld()
         {
             Material ground = Mat(new Color(0.22f, 0.27f, 0.20f));
-            CreatePrimitive(PrimitiveType.Plane, "Overgrown asphalt ground", new Vector3(0, -0.12f, 0), new Vector3(14, 1, 14), ground, worldRoot);
+            CreatePrimitive(PrimitiveType.Plane, "Overgrown asphalt ground", new Vector3(0, -0.12f, 0), new Vector3(14, 1, 22), ground, worldRoot);
             Material road = Mat(new Color(0.12f, 0.13f, 0.14f));
             CreatePrimitive(PrimitiveType.Cube, "Main road", new Vector3(0, -0.02f, 0), new Vector3(13f, 0.08f, 7f), road, worldRoot);
             BuildStreetDetails();
@@ -516,7 +523,7 @@ namespace LastDays
         {
             foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
             persistentWorldKeys.Clear();
-            for (int i = 0; i < 43; i++)
+            for (int i = 0; i < 46; i++)
                 PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
             PlayerPrefs.Save();
         }
@@ -591,6 +598,10 @@ namespace LastDays
             CreateInfected(new Vector3(42f, 1f, -17f), 40);
             CreateInfected(new Vector3(56f, 1f, -17f), 41);
             CreateInfected(new Vector3(49f, 1f, -13f), 42);
+            // Final checkpoint perimeter guards use persistent IDs 43–45.
+            CreateInfected(new Vector3(-16f, 1f, 84f), 43);
+            CreateInfected(new Vector3(16f, 1f, 87f), 44);
+            CreateInfected(new Vector3(0f, 1f, 101f), 45);
         }
 
         private void CreateInfected(Vector3 position, int variant)
@@ -598,7 +609,7 @@ namespace LastDays
             if (PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             zombie.transform.SetParent(worldActorsRoot, false);
-            zombie.name = variant >= 38 ? "Relay station infected" : (variant >= 33 ? "Bus station infected" : (variant >= 28 ? "Industrial infected" : (variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected"))))));
+            zombie.name = variant >= 43 ? "Northern checkpoint infected" : (variant >= 38 ? "Relay station infected" : (variant >= 33 ? "Bus station infected" : (variant >= 28 ? "Industrial infected" : (variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected")))))));
             zombie.transform.position = position;
             zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
             zombie.GetComponent<CapsuleCollider>().enabled = false;
@@ -788,6 +799,11 @@ namespace LastDays
             relaySignalRecovered = false;
             relayCoordinatesFound = false;
             relayMissionCompleted = false;
+            finalCheckpointReached = false;
+            finalGeneratorRestored = false;
+            finalSignalFired = false;
+            finalGateOpened = false;
+            campaignCompleted = false;
             recentNoisePosition = Vector3.zero;
             recentNoiseRadius = 0f;
             recentNoiseUntil = 0f;
@@ -830,7 +846,7 @@ namespace LastDays
         {
             if (!sessionStarted || Player == null || PlayerStats == null || PlayerStats.Health <= 0f) return;
             Vector3 p = Player.transform.position;
-            PlayerPrefs.SetInt("LastDays.SaveVersion", 1);
+            PlayerPrefs.SetInt("LastDays.SaveVersion", 2);
             PlayerPrefs.SetFloat("LastDays.SaveX", p.x);
             PlayerPrefs.SetFloat("LastDays.SaveY", p.y);
             PlayerPrefs.SetFloat("LastDays.SaveZ", p.z);
@@ -880,6 +896,11 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveRelaySignalRecovered", relaySignalRecovered ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveRelayCoordinatesFound", relayCoordinatesFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveRelayMissionCompleted", relayMissionCompleted ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveFinalCheckpointReached", finalCheckpointReached ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveFinalGeneratorRestored", finalGeneratorRestored ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveFinalSignalFired", finalSignalFired ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveFinalGateOpened", finalGateOpened ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveCampaignCompleted", campaignCompleted ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -939,6 +960,11 @@ namespace LastDays
             relaySignalRecovered = PlayerPrefs.GetInt("LastDays.SaveRelaySignalRecovered", 0) != 0;
             relayCoordinatesFound = PlayerPrefs.GetInt("LastDays.SaveRelayCoordinatesFound", 0) != 0;
             relayMissionCompleted = PlayerPrefs.GetInt("LastDays.SaveRelayMissionCompleted", 0) != 0;
+            finalCheckpointReached = PlayerPrefs.GetInt("LastDays.SaveFinalCheckpointReached", 0) != 0;
+            finalGeneratorRestored = PlayerPrefs.GetInt("LastDays.SaveFinalGeneratorRestored", 0) != 0;
+            finalSignalFired = PlayerPrefs.GetInt("LastDays.SaveFinalSignalFired", 0) != 0;
+            finalGateOpened = PlayerPrefs.GetInt("LastDays.SaveFinalGateOpened", 0) != 0;
+            campaignCompleted = PlayerPrefs.GetInt("LastDays.SaveCampaignCompleted", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -1465,6 +1491,77 @@ namespace LastDays
             zone.AddComponent<RelayStationTrigger>();
         }
 
+        private void BuildFinalCheckpoint()
+        {
+            Vector3 p = new Vector3(0f, 0f, 86f);
+            FinalCheckpointPosition = new Vector3(0f, 1.2f, 78f);
+
+            Material concrete = Mat(new Color(0.35f, 0.37f, 0.36f));
+            Material darkConcrete = Mat(new Color(0.20f, 0.23f, 0.23f));
+            Material metal = Mat(new Color(0.22f, 0.27f, 0.29f));
+            Material warning = Mat(new Color(0.78f, 0.35f, 0.10f));
+            Material glass = Mat(new Color(0.10f, 0.22f, 0.24f));
+
+            CreatePrimitive(PrimitiveType.Cube, "Northern checkpoint concrete apron",
+                p + new Vector3(0f, 0.03f, 0f), new Vector3(28f, 0.16f, 22f), darkConcrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Northern checkpoint west wall",
+                p + new Vector3(-14f, 2f, 0f), new Vector3(0.35f, 4f, 22f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Northern checkpoint east wall",
+                p + new Vector3(14f, 2f, 0f), new Vector3(0.35f, 4f, 22f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Northern checkpoint rear wall",
+                p + new Vector3(0f, 2f, 11f), new Vector3(28f, 4f, 0.35f), concrete, worldRoot);
+
+            // Leave a wide, unobstructed central opening for touch-controlled movement.
+            CreatePrimitive(PrimitiveType.Cube, "Checkpoint front west barricade",
+                p + new Vector3(-10f, 1.8f, -11f), new Vector3(8f, 3.6f, 0.35f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Checkpoint front east barricade",
+                p + new Vector3(10f, 1.8f, -11f), new Vector3(8f, 3.6f, 0.35f), concrete, worldRoot);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 towerPosition = p + new Vector3(side * 11.6f, 3.2f, -9.5f);
+                CreatePrimitive(PrimitiveType.Cube, "Checkpoint guard tower",
+                    towerPosition, new Vector3(3f, 6.4f, 3f), metal, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Checkpoint tower window",
+                    towerPosition + new Vector3(-side * 1.55f, 0.8f, 0f),
+                    new Vector3(0.08f, 1.1f, 1.25f), glass, worldRoot);
+                CreatePrimitive(PrimitiveType.Cube, "Checkpoint warning stripe",
+                    towerPosition + new Vector3(0f, -1.65f, -1.56f),
+                    new Vector3(2.6f, 0.18f, 0.08f), warning, worldRoot);
+            }
+
+            CreatePrimitive(PrimitiveType.Cube, "Checkpoint command shelter",
+                p + new Vector3(8.7f, 1.6f, 5.5f), new Vector3(8f, 3.2f, 7f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Checkpoint shelter window",
+                p + new Vector3(4.65f, 2.1f, 5.5f), new Vector3(0.08f, 1.1f, 2.2f), glass, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Checkpoint gate arm",
+                p + new Vector3(0f, 1.45f, -11.3f), new Vector3(7.5f, 0.18f, 0.18f), warning, worldRoot)
+                .GetComponent<Collider>().enabled = false;
+
+            GameObject beaconObject = new GameObject("Northern checkpoint beacon light");
+            beaconObject.transform.SetParent(worldRoot, true);
+            beaconObject.transform.position = p + new Vector3(0f, 5.2f, 2f);
+            Light beacon = beaconObject.AddComponent<Light>();
+            beacon.type = LightType.Point;
+            beacon.range = 18f;
+            beacon.intensity = 0.85f;
+            beacon.color = new Color(0.92f, 0.48f, 0.20f);
+            beacon.shadows = LightShadows.None;
+            beacon.enabled = false;
+            beaconObject.AddComponent<FinalCheckpointBeacon>().Initialize(beacon);
+
+            GameObject zone = new GameObject("Northern checkpoint arrival trigger");
+            zone.transform.SetParent(worldRoot, true);
+            zone.transform.position = FinalCheckpointPosition;
+            SphereCollider trigger = zone.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 5.5f;
+            Rigidbody body = zone.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            zone.AddComponent<FinalCheckpointTrigger>();
+        }
+
         private void BuildSearchableContainers()
         {
             EnsureRuntimeRoots();
@@ -1510,6 +1607,10 @@ namespace LastDays
             CreateSearchableContainer("Рубильник питания ретранслятора", new Vector3(44f, 0.55f, -15f), PickupType.Ammo, new Color(0.30f, 0.37f, 0.35f), "relay_power_switch");
             CreateSearchableContainer("Буфер входящего сигнала", new Vector3(54f, 0.55f, -11f), PickupType.Ammo, new Color(0.22f, 0.35f, 0.39f), "relay_signal_buffer");
             CreateSearchableContainer("Журнал частот и координат", new Vector3(52f, 0.55f, -6f), PickupType.Ammo, new Color(0.40f, 0.37f, 0.28f), "relay_frequency_log");
+            // Chapter ten: restore checkpoint power, fire the beacon and open the gate.
+            CreateSearchableContainer("Предохранитель генератора КПП", new Vector3(-8f, 0.55f, 85f), PickupType.Ammo, new Color(0.30f, 0.36f, 0.34f), "final_generator_fuse");
+            CreateSearchableContainer("Ящик сигнальной ракеты", new Vector3(8f, 0.55f, 85f), PickupType.Ammo, new Color(0.56f, 0.25f, 0.14f), "final_signal_flare");
+            CreateSearchableContainer("Пульт въездных ворот", new Vector3(0f, 0.55f, 78f), PickupType.Ammo, new Color(0.28f, 0.34f, 0.35f), "final_gate_control");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1757,6 +1858,17 @@ namespace LastDays
             SaveGame();
         }
 
+        public void ReachFinalCheckpoint()
+        {
+            if (!relayMissionCompleted || finalCheckpointReached || campaignCompleted || IsFreeRoam) return;
+            finalCheckpointReached = true;
+            CurrentObjective = "ГЛАВА 10 • Восстановите питание северного КПП.";
+            hud?.SetMessage("Северный КПП найден. Ворота обесточены, а внутри ещё кто-то подаёт сигналы.");
+            hud?.SetSubtitle("МАРК: Это последний рубеж. Запусти генератор, подай сигнальную ракету и открой ворота. Мы уже близко.", 10f);
+            Debug.Log("[LastDays] Chapter 10 started: restore checkpoint power and open the evacuation gate.");
+            SaveGame();
+        }
+
         public void ReachBusStation()
         {
             if (!industrialMissionCompleted || busMissionStarted || busMissionCompleted) return;
@@ -1887,7 +1999,15 @@ namespace LastDays
 
         public bool CanSearchCampObjective(string missionKey)
         {
-            if (!schoolCampReached || relayMissionCompleted || string.IsNullOrEmpty(missionKey)) return false;
+            if (!schoolCampReached || string.IsNullOrEmpty(missionKey)) return false;
+            if (relayMissionCompleted)
+            {
+                if (!finalCheckpointReached || campaignCompleted) return false;
+                if (missionKey == "final_generator_fuse") return !finalGeneratorRestored;
+                if (missionKey == "final_signal_flare") return finalGeneratorRestored && !finalSignalFired;
+                if (missionKey == "final_gate_control") return finalSignalFired && !finalGateOpened;
+                return false;
+            }
             if (missionKey == "camp_gate_part") return !campReturned && campGatePartsFound < 2;
             if (missionKey == "sasha_backpack") return !campReturned && campGatePartsFound >= 2 && !sashaClueFound;
             if (missionKey == "pharmacy_supply") return campReturned && !pharmacyReturned && !pharmacySupplyFound;
@@ -1922,7 +2042,7 @@ namespace LastDays
         {
             target = Vector3.zero;
             label = "";
-            if (!schoolCampReached || relayMissionCompleted) return false;
+            if (!schoolCampReached || campaignCompleted) return false;
 
             if (!campReturned)
             {
@@ -2158,9 +2278,37 @@ namespace LastDays
                 label = "ЖУРНАЛ ЧАСТОТ И КООРДИНАТ";
                 return true;
             }
-            target = SchoolCampPosition;
-            label = "ВЕРНИТЕСЬ К МАРКУ С КООРДИНАТАМИ ЛЕНЫ";
-            return true;
+            if (!relayMissionCompleted)
+            {
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ К МАРКУ С КООРДИНАТАМИ ЛЕНЫ";
+                return true;
+            }
+            if (!finalCheckpointReached)
+            {
+                target = FinalCheckpointPosition;
+                label = "СЕВЕРНЫЙ КПП • ТОЧКА ЭВАКУАЦИИ";
+                return true;
+            }
+            if (!finalGeneratorRestored)
+            {
+                target = new Vector3(-8f, 0.55f, 85f);
+                label = "ПРЕДОХРАНИТЕЛЬ ГЕНЕРАТОРА КПП";
+                return true;
+            }
+            if (!finalSignalFired)
+            {
+                target = new Vector3(8f, 0.55f, 85f);
+                label = "СИГНАЛЬНАЯ РАКЕТА";
+                return true;
+            }
+            if (!finalGateOpened)
+            {
+                target = new Vector3(0f, 0.55f, 78f);
+                label = "ПУЛЬТ ВЪЕЗДНЫХ ВОРОТ";
+                return true;
+            }
+            return false;
         }
 
         public void CompleteCampObjective(string missionKey)
@@ -2310,6 +2458,30 @@ namespace LastDays
                 CurrentObjective = "ГЛАВА 9 • Найдите журнал частот и координат.";
                 hud?.SetMessage("Сигнал Лены восстановлен, но координаты зашифрованы в журнале частот.");
                 hud?.SetSubtitle("ЛЕНА: ...северный маршрут... маяк у КПП... Алекс, не верь старым эвакуационным указателям.", 9f);
+            }
+            else if (missionKey == "final_generator_fuse")
+            {
+                finalGeneratorRestored = true;
+                CurrentObjective = "ГЛАВА 10 • Найдите сигнальную ракету на КПП.";
+                hud?.SetMessage("Генератор запущен. На вышке загорелся аварийный маяк.");
+                hud?.SetSubtitle("АЛЕКС: Питание вернулось. Теперь нужно дать Лене понять, что мы добрались.", 8f);
+            }
+            else if (missionKey == "final_signal_flare")
+            {
+                finalSignalFired = true;
+                EmitNoise(new Vector3(0f, 1f, 86f), 65f, 8f);
+                CurrentObjective = "ГЛАВА 10 • Откройте въездные ворота северного КПП.";
+                hud?.SetMessage("Сигнальная ракета поднялась над КПП. Из-за ворот ответили тремя вспышками.");
+                hud?.SetSubtitle("ЛЕНА ПО РАЦИИ: Я вижу огонь! Мы у северного ограждения. Открывайте ворота!", 9f);
+            }
+            else if (missionKey == "final_gate_control")
+            {
+                finalGateOpened = true;
+                campaignCompleted = true;
+                CurrentObjective = "КАМПАНИЯ ЗАВЕРШЕНА • Выжившие добрались до безопасной зоны.";
+                hud?.SetMessage("Ворота открыты. Лена и остальные выжившие добрались до КПП.");
+                hud?.SetSubtitle("ЛЕНА: Алекс... Ты всё-таки нашёл меня. Теперь мы можем начать всё заново.", 12f);
+                Debug.Log("[LastDays] Main campaign completed at the northern checkpoint.");
             }
             else if (missionKey == "relay_frequency_log")
             {
