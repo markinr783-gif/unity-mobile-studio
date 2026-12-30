@@ -109,6 +109,10 @@ namespace LastDays
             if (GameBootstrap.Instance == null || GameBootstrap.Instance.IsGameOver) return;
             if (controller == null || !controller.enabled) return;
 
+            // Android may deliver one unusually large deltaTime after the app
+            // resumes from the background. Cap physics movement so the survivor
+            // cannot jump through walls or across the map on the first frame back.
+            float movementDelta = Mathf.Clamp(Time.deltaTime, 0f, 0.05f);
             Vector2 look = MobileHUD.ConsumeLookDelta();
             if (!IsIsometric)
             {
@@ -169,14 +173,14 @@ namespace LastDays
 
             if (direction.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Time.deltaTime);
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), turnSpeed * movementDelta);
             }
 
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
-            verticalVelocity += Physics.gravity.y * Time.deltaTime;
+            verticalVelocity += Physics.gravity.y * movementDelta;
             Vector3 velocity = direction * speed;
             velocity.y = verticalVelocity;
-            CollisionFlags flags = controller.Move(velocity * Time.deltaTime);
+            CollisionFlags flags = controller.Move(velocity * movementDelta);
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f)
                 verticalVelocity = 0f;
 
