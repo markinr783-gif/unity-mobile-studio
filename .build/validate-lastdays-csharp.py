@@ -832,3 +832,19 @@ if failed_resume_checks:
         print(f"  - {name}")
     sys.exit(1)
 print(f"Android resume movement validation passed: {len(resume_movement_checks)} checks.")
+
+# Main menu background keeps the original scene visible and adds low-cost cinematic grading.
+menu_background_checks = {
+    "menu background retains its sunset haze layer": "0.82f, 0.34f, 0.16f, 0.075f" in mobile_hud,
+    "menu background uses layered dusk gradient": "const int duskBands = 12;" in mobile_hud,
+    "menu background darkens the lower frame": "Screen.height - (i + 1) * bandHeight" in mobile_hud,
+    "menu background has left and right edge falloff": "Screen.width * 0.88f" in mobile_hud,
+    "menu background restores GUI color after grading": "GUI.color = Color.white;\\n        }\\n\\n        private void DrawGameplayOverlay" in mobile_hud,
+}
+failed_menu_background_checks = [name for name, passed in menu_background_checks.items() if not passed]
+if failed_menu_background_checks:
+    print("\\nMENU BACKGROUND VALIDATION FAILED:")
+    for name in failed_menu_background_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Menu background validation passed: {len(menu_background_checks)} checks.")
