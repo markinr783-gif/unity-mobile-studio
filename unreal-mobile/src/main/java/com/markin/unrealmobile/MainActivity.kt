@@ -1809,7 +1809,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nФранклин должен найти три копии файлов.\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
             5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nВсе носители собраны. Вернись к Ламару, чтобы завершить дело.\n\nЗАДАНИЕ: нажми TALK."
             6 -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин и Ламар выяснили, что автомобиль был связан с чужой сделкой. За работу заплачено, но файлы указывают на автомастерскую.\n\nЗАДАНИЕ: продолжение скоро."
-            7 -> "МИССИЯ 3 — СЛЕДЫ В МАСТЕРСКОЙ\n\nЛамар передал Франклину координаты мастерской. Нужно добраться туда и проверить автомобиль по найденным данным.\n\nЗАДАНИЕ: сядь в машину и доедь до гаража."
+            7 -> "МИССИЯ 3 — СЛЕДЫ В МАСТЕРСКОЙ\\n\\nЛамар передал Франклину координаты мастерской. Над въездом горит жёлтый маяк — он отмечает нужный гараж.\\n\\nЗАДАНИЕ: подъедь к жёлтому маяку на машине и нажми GARAGE, чтобы проверить автомобиль."
             else -> "МИССИЯ 3 ЗАВЕРШЕНА — НОВЫЙ СЛЕД\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Франклин получил оплату и новую зацепку."
         }
     }
@@ -1842,7 +1842,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 4 -> "FIND DATA DRIVES $score/$coinTarget"
                 5 -> "RETURN TO LAMAR"
                 6 -> "CHAPTER 1 COMPLETE"
-                7 -> "DRIVE TO THE GARAGE"
+                7 -> "FOLLOW THE YELLOW BEACON / PRESS GARAGE"
                 else -> "MISSION 3 COMPLETE"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
@@ -2661,6 +2661,26 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         else -> floatArrayOf(0.18f, 0.64f, 0.78f, 1f)
                     }
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
+                    // A pulsing beacon makes the active story destination visible from the street.
+                    if (actor.kind == 26 && missionStage == 7) {
+                        val pulse = (sin(frameNowNanos / 260_000_000.0).toFloat() + 1f) * 0.5f
+                        Matrix.setIdentityM(itemMatrix, 0)
+                        Matrix.translateM(itemMatrix, 0, actor.x, 0.86f, actor.z)
+                        Matrix.scaleM(itemMatrix, 0, 0.075f, 0.82f, 0.075f)
+                        draw(cube, GLES20.GL_TRIANGLES, 36,
+                            floatArrayOf(1f, 0.66f, 0.12f, 1f), combine(itemMatrix))
+                        Matrix.setIdentityM(itemMatrix, 0)
+                        Matrix.translateM(itemMatrix, 0, actor.x, 1.62f + pulse * 0.20f, actor.z)
+                        Matrix.scaleM(itemMatrix, 0, 0.27f + pulse * 0.05f, 0.27f + pulse * 0.05f,
+                            0.27f + pulse * 0.05f)
+                        draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
+                            floatArrayOf(1f, 0.78f, 0.18f, 1f), combine(itemMatrix))
+                        Matrix.setIdentityM(itemMatrix, 0)
+                        Matrix.translateM(itemMatrix, 0, actor.x, 0.48f, actor.z)
+                        Matrix.scaleM(itemMatrix, 0, 0.58f, 0.045f, 0.58f)
+                        draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
+                            floatArrayOf(0.95f, 0.52f, 0.08f, 1f), combine(itemMatrix))
+                    }
                     if (actor.kind == 19 || actor.kind == 22) {
                         // Low-poly vehicle details are drawn in actor-local space so
                         // wheels and lights stay attached while the vehicle moves.
