@@ -6,6 +6,9 @@ on:
       - feature/project-zomboid-android
     paths:
       - "project-zomboid-3d/Assets/Scripts/**/*.cs"
+      - "project-zomboid-3d/Assets/Editor/**/*.cs"
+      - "project-zomboid-3d/ProjectSettings/ProjectSettings.asset"
+      - ".github/workflows/last-days-android-apk.yml"
       - ".build/validate-lastdays-csharp.py"
       - ".github/workflows/validate-lastdays-csharp.yml"
   pull_request:
@@ -13,6 +16,9 @@ on:
       - feature/project-zomboid-android
     paths:
       - "project-zomboid-3d/Assets/Scripts/**/*.cs"
+      - "project-zomboid-3d/Assets/Editor/**/*.cs"
+      - "project-zomboid-3d/ProjectSettings/ProjectSettings.asset"
+      - ".github/workflows/last-days-android-apk.yml"
       - ".build/validate-lastdays-csharp.py"
       - ".github/workflows/validate-lastdays-csharp.yml"
   workflow_dispatch:
