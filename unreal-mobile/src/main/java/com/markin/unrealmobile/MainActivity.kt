@@ -482,6 +482,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var wantedLevel = 0
     private var lastAiUpdateNanos = 0L
     private var lastPoliceImpactNanos = 0L
+    private var lastEnemyContactNanos = 0L
     private var lastProloguePoliceShotNanos = 0L
     private var wantedEscapeStartNanos = 0L
     private var medkitInventory = 0
@@ -619,6 +620,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         wantedLevel = 0
         lastAiUpdateNanos = 0L
         lastPoliceImpactNanos = 0L
+        lastEnemyContactNanos = 0L
         coinTarget = 3
         playing = false
     }
@@ -941,6 +943,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         lastPlayerMoveNanos = 0L
         lastAiUpdateNanos = 0L
         lastPoliceImpactNanos = 0L
+        lastEnemyContactNanos = 0L
         lastProloguePoliceShotNanos = 0L
         wantedEscapeStartNanos = 0L
 
@@ -1966,6 +1969,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val resolvedX = if (targetX != playerX && !blockedAt(targetX, playerZ)) targetX else playerX
         val resolvedZ = if (targetZ != playerZ && !blockedAt(resolvedX, targetZ)) targetZ else playerZ
         if (resolvedX == playerX && resolvedZ == playerZ) return false
+        val previousPlayerX = playerX
+        val previousPlayerZ = playerZ
+        val wasCovering = covering
         playerX = resolvedX
         playerZ = resolvedZ
         if (!driving) {
@@ -1991,16 +1997,26 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             return true
         }
         // The rail crossing is completed by the moving train collision in updateWorldAi().
-        // Foot enemies can interrupt a player on foot; a moving car must not
-        // teleport back to the spawn point just because it overlaps an enemy.
+        // Contact with a foot enemy should stop the movement and apply a brief,
+        // cooldown-limited hit instead of teleporting the player to the city spawn.
         val enemyHit = !driving && actors.any {
             it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 0.62f
         }
         if (enemyHit) {
-            playerX = 0f
-            playerZ = 5.2f
-            driving = false
-            drivingVehicle = null
+            playerX = previousPlayerX
+            playerZ = previousPlayerZ
+            val hitNow = System.nanoTime()
+            val policeFirefight = !prologueComplete && prologueStage in listOf(8, 14)
+            if (!policeFirefight && hitNow - lastEnemyContactNanos >= 1_000_000_000L) {
+                lastEnemyContactNanos = hitNow
+                val damage = if (wasCovering) 4 else 8
+                health = (health - damage).coerceAtLeast(0)
+                if (health == 0) {
+                    // Preserve the encounter checkpoint and give the player room to recover.
+                    health = 65
+                    lastEnemyContactNanos = hitNow
+                }
+            }
             return true
         }
         val found = actors.filter { it.kind == 2 && distance(playerX, playerZ, it.x, it.z) < 0.58f }
