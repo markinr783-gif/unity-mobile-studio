@@ -1182,6 +1182,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             prologueStage = 0
             prologueComplete = false
             selectedHero = 0
+        } else {
+            // The Los Santos chapter opens with Franklin; the other protagonists
+            // are placed at separate safe locations for real character switching.
+            selectedHero = 1
         }
         bankPart(5, bankBox(0f, -0.66f, 0f, 36f, 0.08f, 36f))
         bankPart(14,
@@ -1322,6 +1326,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             actors.add(WorldActor(27, -1.55f, 5.05f, style = 7))
         } else {
             actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
+            actors.add(WorldActor(27, -10.5f, -10.5f, style = 6))
+            actors.add(WorldActor(27, 10.5f, 10.5f, style = 7))
         }
 
         playerX = 0.15f
@@ -1606,7 +1612,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 // Spawn Trevor just outside the wreck so the new collision bounds cannot trap him.
                 playerX = -1.35f
                 playerZ = -10.3f
-                actors.removeAll { it.kind == 22 || it.kind == 3 || (it.kind == 27 && it.style == 6) }
+                actors.removeAll {
+                    it.kind == 22 || it.kind == 3 ||
+                        (it.kind == 27 && (it.style == 6 || it.style == 7))
+                }
                 actors.removeAll { it.kind == 33 || it.kind == 34 || it.kind == 35 }
                 // Visible wreckage remains at the crash site while Trevor fights the police.
                 val wreck = mergeCityMeshes(
@@ -2314,6 +2323,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     if (!actors.any { it.kind == 3 } && michael != null &&
                         distance(playerX, playerZ, michael.x, michael.z) < 2.6f) {
                         prologueStage = 13
+                        // The released Michael becomes the controlled character; remove
+                        // the temporary NPC body instead of leaving a duplicate at the bank.
+                        playerX = michael.x
+                        playerZ = michael.z
+                        actors.remove(michael)
                         selectedHero = 0
                         actors.add(WorldActor(6, 0f, 5.35f, bankBox(0f, 0.05f, 0f, 2.4f, 0.9f, 0.16f)))
                         return "МАЙКЛ: \"К выходу!\" / БРЭД: \"Я поставлю заряд на наружные ворота.\" БРЭД БЕЖИТ К ВОРОТАМ, МАЙКЛ И ТРЕВОР ПРИКРЫВАЮТ ЕГО."
@@ -2467,23 +2481,50 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             "Franklin Clinton" to 1,
             "Trevor Philips" to 2
         )
-        prologueStage in 8..14 -> arrayOf(
+        prologueStage in setOf(8, 13, 14, 15) -> arrayOf(
             "Michael De Santa" to 0,
             "Trevor Philips" to 2
         )
+        selectedHero == 2 -> arrayOf("Trevor Philips" to 2)
         else -> arrayOf("Michael De Santa" to 0)
     }
 
     @Synchronized
     fun selectHero(hero: Int): String {
         if (!cityWorld) return "OPEN CITY WORLD FIRST"
-        if (!prologueComplete && !(hero == 0 || (hero == 2 && prologueStage in 8..14))) return "FRANKLIN IS NOT AVAILABLE YET. DURING THE SHOOTOUT, SWITCH BETWEEN MICHAEL AND TREVOR."
-        selectedHero = hero.coerceIn(0, 2)
-        return "PLAYING AS " + when (selectedHero) {
-            0 -> "MICHAEL"
-            1 -> "FRANKLIN"
-            else -> "TREVOR"
+        if (hero !in 0..2) return "UNKNOWN HERO"
+        if (hero == selectedHero) return "ALREADY PLAYING AS " + heroName()
+        if (driving) return "EXIT VEHICLE BEFORE SWITCHING HEROES"
+
+        val allowed = prologueComplete ||
+            (prologueStage in setOf(8, 13, 14, 15) && hero in setOf(0, 2))
+        if (!allowed) return "HERO SWITCHING IS NOT AVAILABLE IN THIS STORY SCENE"
+
+        val targetStyle = when (hero) {
+            0 -> 6 // Michael
+            1 -> 8 // Franklin
+            else -> 7 // Trevor
         }
+        val target = actors.asSequence()
+            .filter { it.kind == 27 && it.style == targetStyle }
+            .minByOrNull { distance(playerX, playerZ, it.x, it.z) }
+            ?: return "THIS CHARACTER IS NOT AVAILABLE IN THE CURRENT SCENE"
+
+        // Exchange the player position with the chosen protagonist's world position.
+        // This keeps both heroes in the world and makes switching reversible.
+        val oldX = playerX
+        val oldZ = playerZ
+        playerX = target.x
+        playerZ = target.z
+        target.x = oldX
+        target.z = oldZ
+        target.style = selectedHeroStyle()
+        selectedHero = hero
+        covering = false
+        sprinting = false
+        lastPlayerDirectionX = 0f
+        lastPlayerDirectionZ = 0f
+        return "PLAYING AS " + heroName()
     }
 
     private fun selectedHeroStyle(): Int = when (selectedHero) {
@@ -2763,8 +2804,20 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             if (cityWorld && prologueComplete) {
                 // Remove Brad from older saves; he only appears in the North Yankton prologue.
                 actors.removeAll { it.kind == 27 && it.style == 9 }
-                if (missionStage in 3..5 && actors.none { it.kind == 27 && it.style == 10 }) {
+                if (actors.none { it.kind == 27 && it.style == 10 }) {
                     actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
+                }
+                // Restore missing inactive protagonists in older saves without moving
+                // the currently controlled hero or overwriting saved character locations.
+                val heroDefaults = listOf(
+                    Triple(0, 6, -10.5f to -10.5f),
+                    Triple(1, 8, 0.15f to 5.2f),
+                    Triple(2, 7, 10.5f to 10.5f)
+                )
+                heroDefaults.filter { it.first != selectedHero }.forEach { (hero, style, position) ->
+                    if (actors.none { it.kind == 27 && it.style == style }) {
+                        actors.add(WorldActor(27, position.first, position.second, style = style))
+                    }
                 }
             }
             wantedEscapeStartNanos = 0L
