@@ -681,10 +681,10 @@ namespace LastDays
                     new Vector3(x, 0.027f, z), new Vector3(0.48f, 0.012f, 0.32f), asphaltDamage);
                 CreateDecoration(PrimitiveType.Cube, "Road crack branch A " + i,
                     new Vector3(x + 0.42f, 0.034f, z + 0.10f), new Vector3(0.72f, 0.012f, 0.025f), asphaltDamage).transform.rotation =
-                    Quaternion.Euler(0f, 0f, 11f);
+                    Quaternion.Euler(0f, 11f, 0f);
                 CreateDecoration(PrimitiveType.Cube, "Road crack branch B " + i,
                     new Vector3(x + 0.62f, 0.034f, z - 0.18f), new Vector3(0.42f, 0.012f, 0.022f), asphaltDamage).transform.rotation =
-                    Quaternion.Euler(0f, 0f, -24f);
+                    Quaternion.Euler(0f, -24f, 0f);
             }
             CreateDecoration(PrimitiveType.Cylinder, "Storm drain recessed frame",
                 new Vector3(5.35f, 0.028f, -2.75f), new Vector3(0.62f, 0.014f, 0.42f), drainMetal);
