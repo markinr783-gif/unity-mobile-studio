@@ -917,3 +917,27 @@ if failed_infected_melee_checks:
         print(f"  - {name}")
     sys.exit(1)
 print(f"Infected melee line-of-sight validation passed: {len(infected_melee_checks)} checks.")
+
+
+# Android look-pad input must recover if a touch pointer is lost without PointerUp.
+look_pad_start = mobile_hud.index("public sealed class LookPad")
+look_pad = mobile_hud[look_pad_start:]
+look_pad_checks = {
+    "look pad polls active Android touch pointers":
+        "private void Update()" in look_pad and "Input.GetTouch(i)" in look_pad,
+    "look pad ignores editor mouse pointer IDs":
+        "if (activePointerId < 0) return;" in look_pad,
+    "look pad resets after touch end or cancellation":
+        "TouchPhase.Ended || touch.phase == TouchPhase.Canceled" in look_pad,
+    "look pad resets if active touch disappears":
+        look_pad.count("ResetPointer();") >= 5,
+    "look pad clears stale look delta on reset":
+        "MobileHUD.ResetLookInput();" in look_pad[look_pad.index("private void ResetPointer"):],
+}
+failed_look_pad_checks = [name for name, passed in look_pad_checks.items() if not passed]
+if failed_look_pad_checks:
+    print("\\nMOBILE LOOK PAD RECOVERY VALIDATION FAILED:")
+    for name in failed_look_pad_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Mobile look pad recovery validation passed: {len(look_pad_checks)} checks.")
