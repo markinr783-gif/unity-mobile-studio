@@ -1106,10 +1106,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             addStreetPlanter(planterX, planterZ)
         }
 
-        addCityCar(-0.88f, -4.2f)
-        addCityCar(0.88f, 4.2f)
-        addCityCar(-4.2f, 0.88f)
-        addCityCar(4.2f, -0.88f)
+        addCityCar(-1.82f, -4.2f)
+        addCityCar(1.82f, 4.2f)
+        addCityCar(-4.2f, 1.82f)
+        addCityCar(4.2f, -1.82f)
         addCityCar(-12.0f, 0.9f)
         addCityCar(12.0f, -0.9f)
         addCityCar(-0.9f, 12.0f)
@@ -1154,7 +1154,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         addCivilian(2.55f, -4.15f, 3f)
         actors.add(WorldActor(3, -0.95f, 1.25f, style = 5))
         actors.add(WorldActor(3, 1.15f, -1.15f, style = 5))
-        addPoliceCar(-0.8f, -6.3f)
+        addPoliceCar(-1.85f, -6.3f)
         addCivilian(-12.4f, 1.1f, 1f)
         addCivilian(12.4f, -1.1f, 2f)
         addCivilian(1.1f, 12.4f, 3f)
@@ -1167,7 +1167,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
         }
 
-        playerX = 0f
+        playerX = 0.15f
         playerZ = 5.2f
         score = 0
         medkitInventory = 0
