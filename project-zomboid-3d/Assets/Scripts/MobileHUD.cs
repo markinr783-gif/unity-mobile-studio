@@ -796,19 +796,35 @@ namespace LastDays
 
         private System.Collections.IEnumerator CompleteStartGame(GameBootstrap bootstrap, bool freeRoam)
         {
+            System.Exception failure = null;
             try
             {
                 // Finish rebuilding the survivor rig before resetting the world
                 // and starting the prologue. Previously both operations ran in
                 // parallel and could invalidate the player's cached animation rig.
                 bootstrap.ApplyCharacterAppearance();
-                int waitFrames = 0;
-                while (bootstrap.AppearanceRebuildPending && waitFrames < 120)
-                {
-                    waitFrames++;
-                    yield return null;
-                }
+            }
+            catch (System.Exception exception)
+            {
+                failure = exception;
+            }
 
+            if (failure != null)
+            {
+                startInProgress = false;
+                ShowStartFailure(failure);
+                yield break;
+            }
+
+            int waitFrames = 0;
+            while (bootstrap.AppearanceRebuildPending && waitFrames < 120)
+            {
+                waitFrames++;
+                yield return null;
+            }
+
+            try
+            {
                 if (bootstrap.AppearanceRebuildPending)
                     throw new System.TimeoutException("Не удалось подготовить модель персонажа за отведённое время.");
 
