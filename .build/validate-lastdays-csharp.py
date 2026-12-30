@@ -545,6 +545,42 @@ if failed_wall_reveal_checks:
     sys.exit(1)
 print(f"Isometric wall reveal validation passed: {len(wall_reveal_checks)} checks.")
 
+# Character readability and mobile visibility polling are guarded against regressions.
+survivor_visual = method_segment(bootstrap, "private void BuildSurvivorVisual", "public void ApplyCharacterAppearance")
+infected_visual = method_segment(bootstrap, "private void BuildInfectedVisual", "private GameObject CreateCharacterPart")
+visibility_component = method_segment(bootstrap, "public sealed class IsometricRoofVisibility", "public sealed class")
+character_readability_checks = {
+    "survivor has readable face details":
+        "Survivor eye" in survivor_visual and "Survivor pupil" in survivor_visual and "Survivor mouth" in survivor_visual,
+    "survivor outfit has chest pockets and centre seam":
+        "Survivor jacket chest pocket left" in survivor_visual
+        and "Survivor jacket chest pocket right" in survivor_visual
+        and "Survivor jacket centre seam" in survivor_visual,
+    "survivor backpack straps and utility belt are present":
+        "Survivor backpack shoulder strap left" in survivor_visual
+        and "Survivor backpack shoulder strap right" in survivor_visual
+        and "Survivor utility belt" in survivor_visual,
+    "infected have distinct facial and torn clothing details":
+        "Infected dark eye" in infected_visual
+        and "Infected facial wound" in infected_visual
+        and "Infected torn shirt patch" in infected_visual,
+    "visibility checks use a bounded refresh interval":
+        "VisibilityRefreshInterval = 0.10f" in visibility_component
+        and "Time.time < nextVisibilityCheckAt" in visibility_component,
+    "visibility refresh is rescheduled instead of running every frame":
+        "nextVisibilityCheckAt = Time.time + VisibilityRefreshInterval;" in visibility_component,
+    "hidden walls and roofs restore renderer visibility outside the hide radius":
+        "bool shouldBeVisible = !shouldHide;" in visibility_component
+        and "if (roofRenderer.enabled != shouldBeVisible)" in visibility_component,
+}
+failed_character_readability_checks = [name for name, passed in character_readability_checks.items() if not passed]
+if failed_character_readability_checks:
+    print("\nCHARACTER / VISIBILITY REGRESSION CHECK FAILED:")
+    for name in failed_character_readability_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Character and visibility validation passed: {len(character_readability_checks)} checks.")
+
 # Detect duplicate method signatures inside each declared type. The C# compiler
 # reports these as CS0111; checking the syntax tree here prevents a repeat of
 # the duplicate DrawMenuBackground regression that previously stopped Android builds.
