@@ -2321,6 +2321,29 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = savedPlayerZ.toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 }).coerceIn(0, 100_000)
             cityWorld = root.optString("worldMode", "custom") == "city"
+            if (cityWorld && prologueComplete) {
+                // Older city saves stored two traffic cars without route IDs. Give the
+                // second car its opposing route and add any missing cross-street streams.
+                val savedTraffic = actors.filter { it.kind == 24 }
+                if (savedTraffic.size == 2 && savedTraffic.all { it.style == 0 }) {
+                    savedTraffic[1].style = 1
+                }
+                val trafficMesh = savedTraffic.firstOrNull { it.mesh != null }?.mesh
+                if (trafficMesh != null) {
+                    val routesPresent = savedTraffic.map { it.style }.toMutableSet()
+                    val routeStarts = listOf(
+                        Triple(0, -1.05f, -7.0f),
+                        Triple(1, 1.05f, 7.0f),
+                        Triple(2, -7.0f, 1.05f),
+                        Triple(3, 7.0f, -1.05f)
+                    )
+                    routeStarts.forEach { (route, startX, startZ) ->
+                        if (route !in routesPresent) {
+                            actors.add(WorldActor(24, startX, startZ, trafficMesh.copyOf(), style = route))
+                        }
+                    }
+                }
+            }
             health = root.optInt("health", 100).coerceIn(1, 100)
             wantedLevel = root.optInt("wantedLevel", 0).coerceIn(0, 5)
             score = root.optInt("score", 0).coerceIn(0, 1_000_000)
