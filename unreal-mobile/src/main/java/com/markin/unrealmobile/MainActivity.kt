@@ -3254,6 +3254,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else 25f
             missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)
             prologueComplete = root.optBoolean("prologueComplete", false)
+            if (cityWorld && prologueComplete && missionStage in 9..11 &&
+                actors.none { it.kind == 27 && it.style == 4 }) {
+                // Older saves could already be delivering when the terminal receiver was introduced.
+                actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
+            }
             if (cityWorld && prologueComplete && missionStage == 10 &&
                 actors.none { it.kind == 19 && it.style == 10 }) {
                 // Older saves stored all vehicles without a mission marker.
