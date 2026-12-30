@@ -289,8 +289,9 @@ survivor_save_checks = {
         all(f'PlayerPrefs.GetInt("LastDays.Save{key}", 0)' in bootstrap
             for key in ("Food", "Water", "Medkits", "Ammo")),
     "restored inventory quantities are bounded":
-        all(f'{name} = Mathf.Clamp({name}, 0, 99);' in stats
-            for name in ("FoodItems", "WaterBottles", "Medkits", "AmmoBoxes")),
+        all(f'{field} = Mathf.Clamp({source}, 0, 99);' in stats
+            for field, source in (("FoodItems", "food"), ("WaterBottles", "water"),
+                                  ("Medkits", "medkits"), ("AmmoBoxes", "ammo"))),
     "restored survival meters are bounded":
         all(f'{name} = Mathf.Clamp({name.lower()}, 0f, 100f);' in stats
             for name in ("Health", "Hunger", "Thirst", "Stamina")),
