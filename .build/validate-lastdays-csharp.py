@@ -877,5 +877,21 @@ if failed_street_detail_checks:
     for name in failed_street_detail_checks:
         print(f"  - {name}")
     sys.exit(1)
+
 print(f"Street detail validation passed: {len(street_detail_checks)} checks.")
+
+# Tree trunks remain solid obstacles, but foliage must not block survivors or infected.
+tree_collision_checks = {
+    "tree trunks retain physical collision": 'CreatePrimitive(PrimitiveType.Cylinder, "Tree trunk"' in bootstrap,
+    "tree canopies are decorative and non-blocking": 'CreateDecoration(PrimitiveType.Sphere, "Tree canopy"' in bootstrap,
+    "tree canopy no longer uses a solid primitive collider": 'CreatePrimitive(PrimitiveType.Sphere, "Tree canopy"' not in bootstrap,
+}
+failed_tree_collision_checks = [name for name, passed in tree_collision_checks.items() if not passed]
+if failed_tree_collision_checks:
+    print("\\nTREE COLLISION VALIDATION FAILED:")
+    for name in failed_tree_collision_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Tree collision validation passed: {len(tree_collision_checks)} checks.")
+
 
