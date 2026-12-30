@@ -404,6 +404,25 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun readObjFileLimited(uri: android.net.Uri, maxBytes: Int = 2_000_000): String? {
+        val input = contentResolver.openInputStream(uri) ?: return null
+        return input.use { stream ->
+            val output = java.io.ByteArrayOutputStream(minOf(maxBytes, 8_192))
+            val buffer = ByteArray(8_192)
+            var totalBytes = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                // Stop while streaming; never load an oversized OBJ into phone memory.
+                if (totalBytes > maxBytes - count) return@use null
+                output.write(buffer, 0, count)
+                totalBytes += count
+            }
+            output.toString(Charsets.UTF_8.name())
+        }
+    }
+
     @Deprecated("Use of the document picker result callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -411,9 +430,13 @@ class MainActivity : Activity() {
             val uri = data?.data
             if (uri != null) {
                 try {
-                    val source = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
-                    val imported = renderer.importObj(source)
-                    Toast.makeText(this, if (imported) "3D model imported into the level" else "Could not read this OBJ model", Toast.LENGTH_LONG).show()
+                    val source = readObjFileLimited(uri)
+                    if (source == null) {
+                        Toast.makeText(this, "OBJ file is unavailable or exceeds the 2 MB limit", Toast.LENGTH_LONG).show()
+                    } else {
+                        val imported = renderer.importObj(source)
+                        Toast.makeText(this, if (imported) "3D model imported into the level" else "Could not read this OBJ model", Toast.LENGTH_LONG).show()
+                    }
                     title.text = "BAD THEF AUTO\n" + renderer.statusText()
                 } catch (error: Exception) {
                     Toast.makeText(this, "Import failed: " + error.message, Toast.LENGTH_LONG).show()
