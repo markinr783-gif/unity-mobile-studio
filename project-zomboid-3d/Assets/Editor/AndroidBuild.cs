@@ -54,6 +54,15 @@ namespace LastDays.Editor
             PlayerSettings.SetScriptingBackend(
                 BuildTargetGroup.Android,
                 ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetIl2CppCompilerConfiguration(
+                BuildTargetGroup.Android,
+                Il2CppCompilerConfiguration.Release);
+            // Low stripping is a conservative size optimization until all
+            // reflection-driven gameplay systems have explicit preservation rules.
+            PlayerSettings.SetManagedStrippingLevel(
+                BuildTargetGroup.Android,
+                ManagedStrippingLevel.Low);
+            PlayerSettings.stripEngineCode = true;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
