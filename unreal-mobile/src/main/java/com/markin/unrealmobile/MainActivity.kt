@@ -415,7 +415,7 @@ private data class WorldActor(
     var x: Float,
     var z: Float,
     var mesh: FloatArray? = null,
-    var paint: Int = 0,
+    @Volatile var paint: Int = 0,
     var style: Int = 0
 ) {
     // Cache horizontal mesh bounds once so collision checks stay cheap on mobile.
@@ -445,9 +445,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var playerX = 0f
     private var playerZ = 1.8f
     private var score = 0
-    private var cityWorld = false
+    @Volatile private var cityWorld = false
     @Volatile private var driving = false
-    private var drivingVehicle: WorldActor? = null
+    @Volatile private var drivingVehicle: WorldActor? = null
     private var coinTarget = 0
     private var health = 100
     private var wantedLevel = 0
@@ -456,24 +456,24 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var lastProloguePoliceShotNanos = 0L
     private var wantedEscapeStartNanos = 0L
     private var medkitInventory = 0
-    private var sprinting = false
-    private var covering = false
-    private var missionStage = 0
-    private var prologueStage = 0
-    private var prologueComplete = false
+    @Volatile private var sprinting = false
+    @Volatile private var covering = false
+    @Volatile private var missionStage = 0
+    @Volatile private var prologueStage = 0
+    @Volatile private var prologueComplete = false
     private var chargePlaced = false
     private var trevorReturning = false
     private var ambushStartNanos = 0L
     private var ambushResolved = false
     @Volatile private var selectedHero = 0 // The campaign opens with Michael.
-    private var lastPlayerMoveNanos = 0L
+    @Volatile private var lastPlayerMoveNanos = 0L
     private var lastPlayerDirectionX = 0f
     private var lastPlayerDirectionZ = 0f
-    private var lastShotNanos = 0L
-    private var lastShotX = 0f
-    private var lastShotZ = 0f
-    private var lastShotStartX = 0f
-    private var lastShotStartZ = 0f
+    @Volatile private var lastShotNanos = 0L
+    @Volatile private var lastShotX = 0f
+    @Volatile private var lastShotZ = 0f
+    @Volatile private var lastShotStartX = 0f
+    @Volatile private var lastShotStartZ = 0f
     private var lastWeaponFireNanos = 0L
     private var magazineAmmo = 12
     private var reserveAmmo = 60
