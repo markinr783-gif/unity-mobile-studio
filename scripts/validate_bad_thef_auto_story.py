@@ -35,77 +35,90 @@ if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLIC
 if "City pickups after the prologue are optional cash bonuses only." not in text:
     errors.append("The optional-pickup/story-progression guard comment is missing.")
 
-# Validate the bundled OBJ before Gradle packages it. This catches malformed
-# indices, NaN/Infinity coordinates, empty groups and geometry-limit regressions.
+# Validate the bundled OBJ against the renderer's actual parser limits.
 asset = Path("unreal-mobile/src/main/assets/city_expansion.obj")
 if not asset.is_file():
     errors.append("The bundled city_expansion.obj asset is missing.")
 else:
-    vertex_count = 0
     group_count = 0
+    group_vertex_count = 0
     group_faces = 0
     group_float_count = 0
+    total_float_count = 0
     max_group_floats = 0
     total_faces = 0
     for line_number, raw in enumerate(asset.read_text(encoding="utf-8").splitlines(), 1):
-        parts = raw.split()
+        line = raw.strip()
+        parts = line.split()
         if not parts or parts[0].startswith("#"):
             continue
         if parts[0] == "o":
             if group_count and group_faces == 0:
                 errors.append(f"OBJ group before line {line_number} contains no faces.")
             max_group_floats = max(max_group_floats, group_float_count)
+            total_float_count += group_float_count
             group_count += 1
+            group_vertex_count = 0
             group_faces = 0
             group_float_count = 0
-            group_fields = raw.strip()[2:].split("|")
-            if len(group_fields) not in (4, 5):
+            fields = line[2:].split("|")
+            if len(fields) not in (4, 5):
                 errors.append(f"Malformed positioned OBJ group at line {line_number}.")
             else:
                 try:
-                    position = [float(value) for value in group_fields[1:4]]
-                    if not all(math.isfinite(value) for value in position):
-                        errors.append(f"Non-finite OBJ group position at line {line_number}.")
-                    if len(group_fields) == 5 and not group_fields[4].isdigit():
-                        errors.append(f"Invalid OBJ group version at line {line_number}.")
+                    x, z = float(fields[1]), float(fields[2])
+                    kind = int(fields[3])
+                    version = int(fields[4]) if len(fields) == 5 else 1
+                    if not (math.isfinite(x) and math.isfinite(z) and abs(x) <= 40 and abs(z) <= 40):
+                        errors.append(f"Invalid OBJ group position at line {line_number}.")
+                    if kind not in (17, 18, 26) or version not in (1, 2, 3):
+                        errors.append(f"Unsupported OBJ group kind/version at line {line_number}.")
                 except ValueError:
-                    errors.append(f"Non-numeric OBJ group position at line {line_number}.")
+                    errors.append(f"Non-numeric OBJ group metadata at line {line_number}.")
         elif parts[0] == "v":
-            if len(parts) != 4:
+            if len(parts) < 4:
                 errors.append(f"Malformed vertex at OBJ line {line_number}.")
                 continue
             try:
-                coords = [float(value) for value in parts[1:]]
-                if not all(math.isfinite(value) for value in coords):
-                    errors.append(f"Non-finite vertex coordinate at OBJ line {line_number}.")
+                x, y, z = [float(value) for value in parts[1:4]]
+                if not all(math.isfinite(value) for value in (x, y, z)) or abs(x) > 8 or not -2 <= y <= 9 or abs(z) > 8:
+                    errors.append(f"Invalid vertex coordinate at OBJ line {line_number}.")
             except ValueError:
                 errors.append(f"Non-numeric vertex coordinate at OBJ line {line_number}.")
-            vertex_count += 1
+            group_vertex_count += 1
+            if group_vertex_count > 12_000:
+                errors.append(f"OBJ group exceeds 12000 vertices at line {line_number}.")
         elif parts[0] == "f":
-            if len(parts) < 4:
-                errors.append(f"Face with fewer than three vertices at OBJ line {line_number}.")
+            if not 3 <= len(parts) - 1 <= 16:
+                errors.append(f"Face vertex count is outside 3..16 at OBJ line {line_number}.")
                 continue
+            valid = True
             for token in parts[1:]:
                 try:
-                    index = int(token.split("/", 1)[0])
-                    if index <= 0 or index > vertex_count:
-                        errors.append(f"Invalid face index at OBJ line {line_number}.")
+                    raw_index = int(token.split("/", 1)[0])
+                    resolved = raw_index - 1 if raw_index > 0 else group_vertex_count + raw_index
+                    if resolved < 0 or resolved >= group_vertex_count:
+                        valid = False
                         break
                 except ValueError:
-                    errors.append(f"Invalid face index at OBJ line {line_number}.")
+                    valid = False
                     break
-            face_float_count = (len(parts) - 3) * 9
-            group_float_count += face_float_count
+            if not valid:
+                errors.append(f"Invalid local face index at OBJ line {line_number}.")
+            group_float_count += (len(parts) - 3) * 9
             group_faces += 1
             total_faces += 1
     max_group_floats = max(max_group_floats, group_float_count)
+    total_float_count += group_float_count
     if not 1 <= group_count <= 64:
         errors.append(f"City OBJ has {group_count} groups; renderer supports 1..64.")
     if group_count and group_faces == 0:
         errors.append("The final OBJ group contains no faces.")
     if max_group_floats > 300_000:
         errors.append(f"City OBJ group expands to {max_group_floats} floats; limit is 300000.")
-    if vertex_count == 0 or total_faces == 0:
+    if total_float_count > 300_000:
+        errors.append(f"City OBJ expands to {total_float_count} floats; total renderer limit is 300000.")
+    if total_faces == 0:
         errors.append("City OBJ contains no usable geometry.")
 
 if errors:
