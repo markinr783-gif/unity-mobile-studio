@@ -71,8 +71,23 @@ mission_requirements = {
         and "industrialMissionCompleted = false;" in bootstrap,
     "chapter seven search is not blocked by the chapter six completion flag":
         "if (!schoolCampReached || undergroundMissionReturned) return false;" not in bootstrap,
-    "mission tracker remains active until chapter seven is completed":
-        "if (!schoolCampReached || industrialMissionCompleted) return false;" in bootstrap,
+    "mission tracker remains active until bus chapter is completed":
+        "if (!schoolCampReached || busMissionCompleted) return false;" in bootstrap,
+    "bus station is built with the world": "BuildBusStation();" in bootstrap and "private void BuildBusStation()" in bootstrap,
+    "bus station trigger starts chapter eight": "ReachBusStation()" in bootstrap and "BusStationTrigger" in bootstrap,
+    "battery and two engine parts are searchable": bootstrap.count('CreateSearchableContainer("Деталь двигателя') == 2
+        and '"bus_battery"' in bootstrap and '"bus_engine_part"' in bootstrap,
+    "route sheet is gated behind engine repair": '"bus_route_map"' in bootstrap and "busEnginePartsFound >= 2" in bootstrap,
+    "bus chapter returns to camp and completes": "busMissionCompleted = true;" in bootstrap
+        and "busRouteMapFound && !busMissionCompleted" in bootstrap,
+    "bus chapter state is saved and loaded": all(
+        bootstrap.count(f'"LastDays.Save{key}"') >= 2
+        for key in ("BusMissionStarted", "BusBatteryFound", "BusEnginePartsFound", "BusRouteMapFound", "BusMissionCompleted")
+    ),
+    "bus chapter state resets on new game": "busMissionStarted = false;" in bootstrap
+        and "busEnginePartsFound = 0;" in bootstrap and "busMissionCompleted = false;" in bootstrap,
+    "persistent infected IDs include the bus station": "for (int i = 0; i < 38; i++)" in bootstrap
+        and "CreateInfected(new Vector3(49f, 1f, 78f), 37);" in bootstrap,
 }
 failed_requirements = [name for name, passed in mission_requirements.items() if not passed]
 if failed_requirements:
