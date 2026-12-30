@@ -25,6 +25,7 @@ namespace LastDays
         private float attackCooldown;
         private float attackAnimationTimer;
         private float nextSprintNoiseAt;
+        private float nextWalkNoiseAt;
         private int movementFingerId = int.MinValue;
         private Vector2 movementFingerOrigin;
         private Transform leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot;
@@ -127,6 +128,13 @@ namespace LastDays
             {
                 nextSprintNoiseAt = Time.time + 0.9f;
                 GameBootstrap.Instance.EmitNoise(transform.position, 15f, 2.8f);
+            }
+            else if (!IsSneaking && !wantsSprint && input.sqrMagnitude > 0.05f &&
+                Time.time >= nextWalkNoiseAt)
+            {
+                // Ordinary footsteps are faint and local; sneaking suppresses them.
+                nextWalkNoiseAt = Time.time + 1.15f;
+                GameBootstrap.Instance.EmitNoise(transform.position, 5.5f, 0.45f);
             }
             float speed = wantsSprint ? runSpeed : (IsSneaking ? sneakSpeed : walkSpeed);
 
