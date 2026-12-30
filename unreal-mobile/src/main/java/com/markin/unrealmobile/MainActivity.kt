@@ -133,7 +133,6 @@ class MainActivity : Activity() {
         val toolScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isHorizontalFadingEdgeEnabled = true
-            horizontalFadingEdgeLength = 22
             contentDescription = "Панель действий. Проведите влево или вправо, чтобы увидеть остальные команды"
             addView(tools)
         }
