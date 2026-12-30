@@ -2617,6 +2617,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             } else null
             drivingVehicle = restoredVehicle
             driving = restoredVehicle != null
+            // Older saves could retain sprint after entering a vehicle; migrate that stale state.
+            if (root.optBoolean("driving", false)) sprinting = false
             restoredVehicle?.let { vehicle ->
                 // Keep the player anchored to the saved vehicle so collision checks
                 // do not leave the on-foot character trapped inside its own car.
