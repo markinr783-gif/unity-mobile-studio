@@ -1933,12 +1933,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 else -> "MISSION 3 COMPLETE"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
-                "\\nHP " + health +
+                "\nHP " + health +
                 "  /  HEAT " + (if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel)) +
                 "  /  MED " + medkitInventory +
-                "\\nAMMO " + magazineAmmo + "/12+" + reserveAmmo +
+                "\nAMMO " + magazineAmmo + "/12+" + reserveAmmo +
                 "  /  CASH $" + cash +
-                "\\n" + mission
+                "\n" + mission
         } else {
             "CITY EDITOR  /  " + actors.size + " OBJECTS  /  CITY WORLD BUILDER"
         }
