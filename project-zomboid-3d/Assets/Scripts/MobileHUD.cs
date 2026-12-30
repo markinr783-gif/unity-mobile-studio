@@ -713,32 +713,6 @@ namespace LastDays
             return shadow;
         }
 
-        private void DrawMenuBackground()
-        {
-            GUI.color = new Color(0.018f, 0.028f, 0.035f, 1f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-            GUI.color = new Color(0.12f, 0.17f, 0.17f, 0.55f);
-            GUI.DrawTexture(new Rect(0, Screen.height * 0.52f, Screen.width, Screen.height * 0.48f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.48f, 0.19f, 0.10f, 0.22f);
-            GUI.DrawTexture(new Rect(0, Screen.height * 0.49f, Screen.width, 3f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.76f, 0.34f, 0.18f, 0.22f);
-            GUI.DrawTexture(new Rect(Screen.width * 0.68f, Screen.height * 0.13f, Screen.height * 0.24f, Screen.height * 0.24f), Texture2D.whiteTexture);
-            GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f);
-            float ground = Screen.height * 0.76f;
-            for (int i = 0; i < 16; i++)
-            {
-                float w = Screen.width / 13f;
-                float x = i * w - w * 0.25f;
-                float h = Screen.height * (0.12f + ((i * 37) % 9) * 0.025f);
-                GUI.DrawTexture(new Rect(x, ground - h, w * 0.82f, h), Texture2D.whiteTexture);
-                GUI.color = new Color(0.68f, 0.43f, 0.25f, 0.18f);
-                for (int row = 0; row < 3; row++)
-                    GUI.DrawTexture(new Rect(x + 8f + row * 13f, ground - h + 18f, 4f, 7f), Texture2D.whiteTexture);
-                GUI.color = new Color(0.025f, 0.04f, 0.045f, 0.9f);
-            }
-            GUI.color = Color.white;
-        }
-
         private static Vector2 WorldToMap(Vector3 world, Rect map)
         {
             float x = Mathf.InverseLerp(-60f, 60f, world.x); float z = Mathf.InverseLerp(-60f, 60f, world.z);
