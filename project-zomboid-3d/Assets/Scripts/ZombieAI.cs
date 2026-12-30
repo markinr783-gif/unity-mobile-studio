@@ -19,6 +19,7 @@ namespace LastDays
         private float nextWanderTime;
         private float attackTimer;
         private float alertUntil;
+        private float provokedUntil;
         private float hurtUntil;
         private float staggerUntil;
         private Vector3 knockbackVelocity;
@@ -114,7 +115,8 @@ namespace LastDays
             }
 
             bool hasFreshSoundTarget = Time.time - lastNoiseHeardAt <= 4.5f;
-            bool chasing = seesPlayer || (hasFreshSoundTarget && Time.time < alertUntil);
+            bool chasing = seesPlayer || Time.time < provokedUntil ||
+                (hasFreshSoundTarget && Time.time < alertUntil);
             Vector3 pursuitTarget = seesPlayer ? target.position : lastHeardNoisePosition;
             Vector3 flat = pursuitTarget - transform.position;
             flat.y = 0f;
@@ -363,6 +365,14 @@ namespace LastDays
             if (health <= 0f || amount <= 0f || float.IsNaN(amount) || float.IsInfinity(amount)) return;
             health -= amount;
             alertUntil = Time.time + 8f;
+            if (GameBootstrap.Instance != null && GameBootstrap.Instance.Player != null)
+            {
+                // A melee hit identifies the survivor's last known position.
+                // Keep the infected searching there even when walls block sight.
+                lastHeardNoisePosition = GameBootstrap.Instance.Player.transform.position;
+                lastNoiseHeardAt = Time.time;
+                provokedUntil = Time.time + 8f;
+            }
             hurtUntil = Time.time + 0.14f;
             staggerUntil = Time.time + 0.24f;
             Vector3 hitDirection = transform.position;
