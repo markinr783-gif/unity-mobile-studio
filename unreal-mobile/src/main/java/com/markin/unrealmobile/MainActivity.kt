@@ -1264,10 +1264,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         actors.add(WorldActor(2, 2.35f, -5.7f))
         actors.add(WorldActor(2, -2.35f, 5.7f))
         actors.add(WorldActor(2, 2.35f, 5.7f))
-        actors.add(WorldActor(2, -12.2f, -6.0f))
-        actors.add(WorldActor(2, 12.2f, 6.0f))
-        actors.add(WorldActor(2, -6.0f, 12.2f))
-        actors.add(WorldActor(2, 6.0f, -12.2f))
+        actors.add(WorldActor(2, -11.5f, -8.5f))
+        actors.add(WorldActor(2, 11.5f, 8.5f))
+        actors.add(WorldActor(2, -8.5f, 12.0f))
+        actors.add(WorldActor(2, 8.5f, -12.0f))
 
         // Medical kits are placed around the outer streets for recovery.
         addHealthPickup(0f, -7.3f)
@@ -2404,9 +2404,9 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     score = 0
                     coinTarget = 3
                     actors.removeAll { it.kind == 2 }
-                    actors.add(WorldActor(2, -12.2f, -6.0f))
-                    actors.add(WorldActor(2, 12.2f, 6.0f))
-                    actors.add(WorldActor(2, -6.0f, 12.2f))
+                    actors.add(WorldActor(2, -11.5f, -8.5f))
+                    actors.add(WorldActor(2, 11.5f, 8.5f))
+                    actors.add(WorldActor(2, -8.5f, 12.0f))
                     return "ЛАМАР: \"Сначала разберёмся, что было в этой тачке. Проверь район — там могли остаться копии файлов.\""
                 }
                 missionStage = 7
