@@ -590,8 +590,29 @@ namespace LastDays
                 GUI.color = new Color(0.12f, 0.17f, 0.17f, 0.55f);
                 GUI.DrawTexture(new Rect(0, Screen.height * 0.52f, Screen.width, Screen.height * 0.48f), Texture2D.whiteTexture);
             }
-            GUI.color = new Color(0f, 0f, 0f, 0.45f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width * 0.62f, Screen.height), Texture2D.whiteTexture);
+            // Cinematic atmosphere: warm sunset haze, a layered dusk gradient,
+            // and edge falloff keep the menu artwork readable without hiding it.
+            float horizonY = Screen.height * 0.61f;
+            GUI.color = new Color(0.82f, 0.34f, 0.16f, 0.075f);
+            GUI.DrawTexture(new Rect(0f, horizonY - Screen.height * 0.07f,
+                Screen.width, Screen.height * 0.14f), Texture2D.whiteTexture);
+
+            const int duskBands = 12;
+            for (int i = 0; i < duskBands; i++)
+            {
+                float t = (i + 1f) / duskBands;
+                float bandHeight = Screen.height / (float)duskBands + 1f;
+                GUI.color = new Color(0.008f, 0.014f, 0.018f, 0.018f + t * 0.17f);
+                GUI.DrawTexture(new Rect(0f, Screen.height - (i + 1) * bandHeight,
+                    Screen.width, bandHeight), Texture2D.whiteTexture);
+            }
+
+            GUI.color = new Color(0.01f, 0.018f, 0.024f, 0.28f);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width * 0.12f, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(Screen.width * 0.88f, 0f,
+                Screen.width * 0.12f, Screen.height), Texture2D.whiteTexture);
+            GUI.color = new Color(0f, 0f, 0f, 0.34f);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width * 0.62f, Screen.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
         }
 
