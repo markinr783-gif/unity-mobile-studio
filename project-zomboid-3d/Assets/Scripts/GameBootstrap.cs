@@ -1096,10 +1096,25 @@ namespace LastDays
         {
             if (!sessionStarted || Player == null || PlayerStats == null || PlayerStats.Health <= 0f) return;
             Vector3 p = Player.transform.position;
+            float yaw = Player.transform.eulerAngles.y;
+            // Never overwrite a previously valid checkpoint with transient NaN,
+            // infinity, or out-of-world physics state after a device resume.
+            if (!IsFiniteSaveValue(p.x) || Mathf.Abs(p.x) > 180f ||
+                !IsFiniteSaveValue(p.y) || p.y < -2f || p.y > 20f ||
+                !IsFiniteSaveValue(p.z) || Mathf.Abs(p.z) > 180f ||
+                !IsFiniteSaveValue(yaw) ||
+                !IsFiniteSaveValue(PlayerStats.Health) || PlayerStats.Health <= 0f || PlayerStats.Health > 100f ||
+                !IsFiniteSaveValue(PlayerStats.Hunger) || PlayerStats.Hunger < 0f || PlayerStats.Hunger > 100f ||
+                !IsFiniteSaveValue(PlayerStats.Thirst) || PlayerStats.Thirst < 0f || PlayerStats.Thirst > 100f ||
+                !IsFiniteSaveValue(PlayerStats.Stamina) || PlayerStats.Stamina < 0f || PlayerStats.Stamina > 100f)
+            {
+                Debug.LogWarning("[LastDays] Skipped an invalid runtime save; the previous checkpoint was preserved.");
+                return;
+            }
             PlayerPrefs.SetFloat("LastDays.SaveX", p.x);
             PlayerPrefs.SetFloat("LastDays.SaveY", p.y);
             PlayerPrefs.SetFloat("LastDays.SaveZ", p.z);
-            PlayerPrefs.SetFloat("LastDays.SaveYaw", Player.transform.eulerAngles.y);
+            PlayerPrefs.SetFloat("LastDays.SaveYaw", yaw);
             PlayerPrefs.SetFloat("LastDays.SaveHealth", PlayerStats.Health);
             PlayerPrefs.SetFloat("LastDays.SaveHunger", PlayerStats.Hunger);
             PlayerPrefs.SetFloat("LastDays.SaveThirst", PlayerStats.Thirst);
