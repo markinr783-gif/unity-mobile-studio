@@ -19,6 +19,8 @@ namespace LastDays
         public Vector3 PharmacyPosition { get; private set; }
         public Vector3 HospitalPosition { get; private set; }
         public bool HospitalAccessCardFound => hospitalAccessCardFound;
+        public bool UndergroundAccessUnlocked => undergroundMissionStarted && undergroundPowerRestored && undergroundAccessCardFound;
+        public Vector3 UndergroundEntrancePosition { get; private set; }
         public string CurrentObjective { get; private set; } = "Найдите консервы и воду (0/2).";
 
         public void EmitNoise(Vector3 position, float radius, float duration)
@@ -57,6 +59,11 @@ namespace LastDays
         private bool hospitalRecordsFound;
         private bool lenaTraceFound;
         private bool hospitalMissionReturned;
+        private bool undergroundMissionStarted;
+        private bool undergroundPowerRestored;
+        private bool undergroundAccessCardFound;
+        private bool undergroundLenaRecordingFound;
+        private bool undergroundMissionReturned;
         private bool hasFood;
         private bool hasWater;
         private bool importedPlayerModel;
@@ -111,6 +118,7 @@ namespace LastDays
                 BuildSchoolCamp();
                 BuildPharmacy();
                 BuildHospital();
+                BuildUndergroundTunnel();
                 Camera startupCamera = Camera.main;
                 if (startupCamera == null) startupCamera = FindObjectOfType<Camera>();
                 WorldReady = Player != null && PlayerStats != null &&
@@ -481,7 +489,7 @@ namespace LastDays
         {
             foreach (string key in persistentWorldKeys) PlayerPrefs.DeleteKey(key);
             persistentWorldKeys.Clear();
-            for (int i = 0; i < 25; i++)
+            for (int i = 0; i < 28; i++)
                 PlayerPrefs.DeleteKey("LastDays.KilledZombie." + i);
             PlayerPrefs.Save();
         }
@@ -534,6 +542,10 @@ namespace LastDays
             CreateInfected(new Vector3(-55f, 1f, -45f), 22);
             CreateInfected(new Vector3(-48f, 1f, -25f), 23);
             CreateInfected(new Vector3(-57f, 1f, -33f), 24);
+            // Tunnel entrance guards and one infected deeper in the service passage.
+            CreateInfected(new Vector3(-67f, 1f, -54f), 25);
+            CreateInfected(new Vector3(-43f, 1f, -55f), 26);
+            CreateInfected(new Vector3(-58f, 1f, -66f), 27);
         }
 
         private void CreateInfected(Vector3 position, int variant)
@@ -541,7 +553,7 @@ namespace LastDays
             if (PlayerPrefs.GetInt("LastDays.KilledZombie." + variant, 0) != 0) return;
             GameObject zombie = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             zombie.transform.SetParent(worldActorsRoot, false);
-            zombie.name = variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected");
+            zombie.name = variant >= 25 ? "Tunnel infected" : (variant >= 20 ? "Hospital infected" : (variant >= 16 ? "Pharmacy infected" : (variant >= 14 ? "House infected" : "Infected")));
             zombie.transform.position = position;
             zombie.transform.localScale = new Vector3(0.92f, 1.02f, 0.92f);
             zombie.GetComponent<CapsuleCollider>().enabled = false;
@@ -711,6 +723,11 @@ namespace LastDays
             hospitalRecordsFound = false;
             lenaTraceFound = false;
             hospitalMissionReturned = false;
+            undergroundMissionStarted = false;
+            undergroundPowerRestored = false;
+            undergroundAccessCardFound = false;
+            undergroundLenaRecordingFound = false;
+            undergroundMissionReturned = false;
             recentNoisePosition = Vector3.zero;
             recentNoiseRadius = 0f;
             recentNoiseUntil = 0f;
@@ -783,6 +800,11 @@ namespace LastDays
             PlayerPrefs.SetInt("LastDays.SaveHospitalRecordsFound", hospitalRecordsFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveLenaTraceFound", lenaTraceFound ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveHospitalMissionReturned", hospitalMissionReturned ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveUndergroundMissionStarted", undergroundMissionStarted ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveUndergroundPowerRestored", undergroundPowerRestored ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveUndergroundAccessCardFound", undergroundAccessCardFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveUndergroundLenaRecordingFound", undergroundLenaRecordingFound ? 1 : 0);
+            PlayerPrefs.SetInt("LastDays.SaveUndergroundMissionReturned", undergroundMissionReturned ? 1 : 0);
             PlayerPrefs.SetInt("LastDays.SaveFreeRoam", IsFreeRoam ? 1 : 0);
             PlayerPrefs.SetString("LastDays.SaveObjective", CurrentObjective ?? "");
             PlayerPrefs.Save();
@@ -822,6 +844,11 @@ namespace LastDays
             hospitalRecordsFound = PlayerPrefs.GetInt("LastDays.SaveHospitalRecordsFound", 0) != 0;
             lenaTraceFound = PlayerPrefs.GetInt("LastDays.SaveLenaTraceFound", 0) != 0;
             hospitalMissionReturned = PlayerPrefs.GetInt("LastDays.SaveHospitalMissionReturned", 0) != 0;
+            undergroundMissionStarted = PlayerPrefs.GetInt("LastDays.SaveUndergroundMissionStarted", 0) != 0;
+            undergroundPowerRestored = PlayerPrefs.GetInt("LastDays.SaveUndergroundPowerRestored", 0) != 0;
+            undergroundAccessCardFound = PlayerPrefs.GetInt("LastDays.SaveUndergroundAccessCardFound", 0) != 0;
+            undergroundLenaRecordingFound = PlayerPrefs.GetInt("LastDays.SaveUndergroundLenaRecordingFound", 0) != 0;
+            undergroundMissionReturned = PlayerPrefs.GetInt("LastDays.SaveUndergroundMissionReturned", 0) != 0;
             IsFreeRoam = PlayerPrefs.GetInt("LastDays.SaveFreeRoam", 0) != 0;
             IsGameOver = false;
             sessionStarted = true;
@@ -1067,6 +1094,83 @@ namespace LastDays
                 new Vector3(5.5f, 1.24f, 0.6f), concrete, worldRoot);
         }
 
+        private void BuildUndergroundTunnel()
+        {
+            Vector3 p = new Vector3(-55f, 0f, -60f);
+            UndergroundEntrancePosition = new Vector3(-55f, 1.2f, -50.2f);
+
+            Material concrete = Mat(new Color(0.32f, 0.34f, 0.33f));
+            Material floor = Mat(new Color(0.19f, 0.21f, 0.21f));
+            Material ceiling = Mat(new Color(0.13f, 0.15f, 0.16f));
+            Material pipe = Mat(new Color(0.28f, 0.32f, 0.33f));
+            Material warning = Mat(new Color(0.62f, 0.34f, 0.08f));
+            Material lamp = Mat(new Color(0.74f, 0.66f, 0.42f));
+            Material gateMetal = Mat(new Color(0.18f, 0.21f, 0.22f));
+
+            for (int i = 0; i < 3; i++)
+            {
+                CreatePrimitive(PrimitiveType.Cube, "Tunnel entrance step " + i,
+                    new Vector3(-55f, 0.12f - i * 0.12f, -49.8f - i * 0.85f),
+                    new Vector3(7.5f, 0.24f, 0.9f), concrete, worldRoot);
+            }
+
+            CreatePrimitive(PrimitiveType.Cube, "Underground tunnel floor", p + new Vector3(0f, 0.02f, 0f),
+                new Vector3(16f, 0.18f, 19f), floor, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Underground tunnel west wall", p + new Vector3(-8f, 2.1f, 0f),
+                new Vector3(0.25f, 4.2f, 19f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Underground tunnel east wall", p + new Vector3(8f, 2.1f, 0f),
+                new Vector3(0.25f, 4.2f, 19f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Underground tunnel back wall", p + new Vector3(0f, 2.1f, -9.5f),
+                new Vector3(16f, 4.2f, 0.25f), concrete, worldRoot);
+            GameObject tunnelRoof = CreatePrimitive(PrimitiveType.Cube, "Underground tunnel ceiling", p + new Vector3(0f, 4.25f, 0f),
+                new Vector3(16.2f, 0.35f, 19.2f), ceiling, worldRoot);
+            IsometricRoofVisibility tunnelRoofVisibility = tunnelRoof.AddComponent<IsometricRoofVisibility>();
+            tunnelRoofVisibility.Initialize(13f);
+
+            CreatePrimitive(PrimitiveType.Cylinder, "Tunnel west utility pipe", p + new Vector3(-7.3f, 3.25f, 0f),
+                new Vector3(0.16f, 9.2f, 0.16f), pipe, worldRoot);
+            CreatePrimitive(PrimitiveType.Cylinder, "Tunnel east utility pipe", p + new Vector3(7.3f, 3.25f, 0f),
+                new Vector3(0.16f, 9.2f, 0.16f), pipe, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Tunnel warning stripe west", p + new Vector3(-7.82f, 0.24f, 2.5f),
+                new Vector3(0.08f, 0.12f, 4.5f), warning, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Tunnel warning stripe east", p + new Vector3(7.82f, 0.24f, 2.5f),
+                new Vector3(0.08f, 0.12f, 4.5f), warning, worldRoot);
+
+            for (int i = 0; i < 4; i++)
+            {
+                float z = -52.5f - i * 4.2f;
+                CreatePrimitive(PrimitiveType.Cube, "Tunnel ceiling lamp " + i,
+                    new Vector3(-55f, 4.02f, z), new Vector3(1.7f, 0.12f, 0.42f), lamp, worldRoot);
+            }
+
+            GameObject hinge = new GameObject("Underground access door hinge");
+            hinge.transform.SetParent(worldRoot, true);
+            hinge.transform.position = new Vector3(-62.25f, 0f, -62.2f);
+            GameObject door = CreatePrimitive(PrimitiveType.Cube, "Locked underground service door", Vector3.zero,
+                new Vector3(15.4f, 3.1f, 0.22f), gateMetal, hinge.transform);
+            door.transform.localPosition = new Vector3(7.7f, 1.55f, 0f);
+            UndergroundAccessDoor accessDoor = hinge.AddComponent<UndergroundAccessDoor>();
+            accessDoor.Initialize(door.transform);
+
+            CreatePrimitive(PrimitiveType.Cube, "Underground evidence platform", new Vector3(-55f, 0.08f, -66.5f),
+                new Vector3(12f, 0.12f, 4.2f), concrete, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Tunnel generator housing", new Vector3(-61f, 1.05f, -60.5f),
+                new Vector3(1.8f, 2.1f, 1.4f), pipe, worldRoot);
+            CreatePrimitive(PrimitiveType.Cube, "Tunnel cable junction", new Vector3(-49f, 1.4f, -60.5f),
+                new Vector3(1.2f, 1.7f, 0.65f), warning, worldRoot);
+
+            GameObject zone = new GameObject("Underground tunnel entrance trigger");
+            zone.transform.SetParent(worldRoot, true);
+            zone.transform.position = UndergroundEntrancePosition;
+            SphereCollider trigger = zone.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 3.8f;
+            Rigidbody body = zone.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            zone.AddComponent<UndergroundEntranceTrigger>();
+        }
+
         private void BuildSearchableContainers()
         {
             EnsureRuntimeRoots();
@@ -1096,6 +1200,10 @@ namespace LastDays
             // The records and Lena's trail are only searchable after the staff door opens.
             CreateSearchableContainer("Журнал закрытого крыла", new Vector3(-55f, 0.55f, -37.5f), PickupType.Ammo, new Color(0.38f, 0.34f, 0.25f), "hospital_records");
             CreateSearchableContainer("Следы Лены • рация", new Vector3(-57f, 0.55f, -30.8f), PickupType.Ammo, new Color(0.20f, 0.34f, 0.38f), "lena_trace");
+            // Chapter six: restore tunnel power, recover the service key, then find the final transmission.
+            CreateSearchableContainer("Блок аварийного питания", new Vector3(-59.2f, 0.55f, -58.2f), PickupType.Ammo, new Color(0.35f, 0.38f, 0.32f), "underground_fuse");
+            CreateSearchableContainer("Ключ технического сектора", new Vector3(-50.8f, 0.55f, -58.2f), PickupType.Ammo, new Color(0.22f, 0.36f, 0.40f), "underground_access_card");
+            CreateSearchableContainer("Последняя запись Лены", new Vector3(-55f, 0.55f, -67f), PickupType.Ammo, new Color(0.20f, 0.32f, 0.36f), "underground_lena_recording");
         }
 
         private void CreateSearchableContainer(string label, Vector3 position, PickupType loot, Color color, string missionKey = null)
@@ -1319,6 +1427,17 @@ namespace LastDays
             SaveGame();
         }
 
+        public void ReachUndergroundEntrance()
+        {
+            if (!hospitalMissionReturned || undergroundMissionReturned || undergroundMissionStarted) return;
+            undergroundMissionStarted = true;
+            CurrentObjective = "ГЛАВА 6 • Восстановите аварийное питание и найдите ключ технического сектора.";
+            hud?.SetMessage("Ты спустился в старый подземный тоннель. Впереди мигает аварийный генератор.");
+            hud?.SetSubtitle("АЛЕКС: Здесь темно и сыро. Если Лена прошла этим путём, она оставила следы.", 8f);
+            Debug.Log("[LastDays] Chapter 6 started: restore tunnel power and recover the technical-sector key.");
+            SaveGame();
+        }
+
         public void ReachSchoolCamp()
         {
             if (!schoolCampReached)
@@ -1375,11 +1494,23 @@ namespace LastDays
                 Debug.Log("[LastDays] Chapter 5 completed; underground route discovered.");
                 SaveGame();
             }
+            if (hospitalMissionReturned && undergroundMissionStarted && undergroundPowerRestored &&
+                undergroundAccessCardFound && undergroundLenaRecordingFound && !undergroundMissionReturned)
+            {
+                undergroundMissionReturned = true;
+                CurrentObjective = "ГЛАВА 7 • Найдите склад топлива в промышленном районе.";
+                hud?.SetMessage("Запись Лены сохранена. Ирина отмечает на карте промышленный район.");
+                hud?.SetSubtitle("ИРИНА: Сигнал Лены указывает на старый диспетчерский узел. Но сначала нам понадобится топливо, чтобы добраться туда.", 9f);
+                Debug.Log("[LastDays] Chapter 6 completed; industrial district route unlocked.");
+                SaveGame();
+                return;
+            }
+
         }
 
         public bool CanSearchCampObjective(string missionKey)
         {
-            if (!schoolCampReached || hospitalMissionReturned || string.IsNullOrEmpty(missionKey)) return false;
+            if (!schoolCampReached || undergroundMissionReturned || string.IsNullOrEmpty(missionKey)) return false;
             if (missionKey == "camp_gate_part") return !campReturned && campGatePartsFound < 2;
             if (missionKey == "sasha_backpack") return !campReturned && campGatePartsFound >= 2 && !sashaClueFound;
             if (missionKey == "pharmacy_supply") return campReturned && !pharmacyReturned && !pharmacySupplyFound;
@@ -1388,6 +1519,10 @@ namespace LastDays
             if (missionKey == "hospital_access_card") return pharmacyReturned && !redZoneSecured && redZoneToolsFound >= 2 && !hospitalAccessCardFound;
             if (missionKey == "hospital_records") return redZoneSecured && hospitalAccessCardFound && !hospitalRecordsFound;
             if (missionKey == "lena_trace") return redZoneSecured && hospitalAccessCardFound && hospitalRecordsFound && !lenaTraceFound;
+            if (missionKey == "underground_fuse") return hospitalMissionReturned && undergroundMissionStarted && !undergroundPowerRestored;
+            if (missionKey == "underground_access_card") return hospitalMissionReturned && undergroundMissionStarted && !undergroundAccessCardFound;
+            if (missionKey == "underground_lena_recording") return hospitalMissionReturned && undergroundMissionStarted &&
+                undergroundPowerRestored && undergroundAccessCardFound && !undergroundLenaRecordingFound;
             return false;
         }
 
@@ -1395,7 +1530,7 @@ namespace LastDays
         {
             target = Vector3.zero;
             label = "";
-            if (!schoolCampReached || hospitalMissionReturned) return false;
+            if (!schoolCampReached || undergroundMissionReturned) return false;
 
             if (!campReturned)
             {
@@ -1480,6 +1615,36 @@ namespace LastDays
                 label = "СЛЕДЫ ЛЕНЫ";
                 return true;
             }
+            if (!hospitalMissionReturned)
+            {
+                target = SchoolCampPosition;
+                label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
+                return true;
+            }
+            if (!undergroundMissionStarted)
+            {
+                target = UndergroundEntrancePosition;
+                label = "ВХОД В ПОДЗЕМНЫЙ ТОННЕЛЬ";
+                return true;
+            }
+            if (!undergroundPowerRestored)
+            {
+                target = new Vector3(-59.2f, 0.55f, -58.2f);
+                label = "БЛОК АВАРИЙНОГО ПИТАНИЯ";
+                return true;
+            }
+            if (!undergroundAccessCardFound)
+            {
+                target = new Vector3(-50.8f, 0.55f, -58.2f);
+                label = "КЛЮЧ ТЕХНИЧЕСКОГО СЕКТОРА";
+                return true;
+            }
+            if (!undergroundLenaRecordingFound)
+            {
+                target = new Vector3(-55f, 0.55f, -67f);
+                label = "ЗАПИСЬ ЛЕНЫ";
+                return true;
+            }
             target = SchoolCampPosition;
             label = "ВЕРНИТЕСЬ В ЛАГЕРЬ";
             return true;
@@ -1556,6 +1721,26 @@ namespace LastDays
                 hud?.SetMessage("В рации осталась запись Лены с координатами подземного перехода.");
                 hud?.SetSubtitle("ЛЕНА: Алекс, если ты это слышишь — я ушла через технический тоннель. Ищи вход под старым корпусом.", 9f);
             }
+            else if (missionKey == "underground_fuse")
+            {
+                undergroundPowerRestored = true;
+                CurrentObjective = "ГЛАВА 6 • Найдите ключ технического сектора у двери генераторной.";
+                hud?.SetMessage("Аварийное питание восстановлено. Система доступа снова работает.");
+                hud?.SetSubtitle("АЛЕКС: Свет вернулся. Теперь можно запитать магнитный замок технической двери.", 7f);
+            }
+            else if (missionKey == "underground_access_card")
+            {
+                undergroundAccessCardFound = true;
+                CurrentObjective = "ГЛАВА 6 • Пройдите через открывшуюся дверь и найдите запись Лены.";
+                hud?.SetMessage("Ключ технического сектора найден. Внутренний замок разблокирован.");
+            }
+            else if (missionKey == "underground_lena_recording")
+            {
+                undergroundLenaRecordingFound = true;
+                CurrentObjective = "ГЛАВА 6 • Вернитесь в лагерь и передайте запись Марку.";
+                hud?.SetMessage("Ты нашёл последнюю запись Лены. На ней слышны координаты эвакуационного тоннеля.");
+                hud?.SetSubtitle("ЛЕНА: Алекс, я прошла глубже в тоннель. Не доверяй Ветрову. Ищи старый диспетчерский узел.", 10f);
+            }
             SaveGame();
         }
 
@@ -1577,6 +1762,48 @@ namespace LastDays
     /// inside that building, keeping the player and nearby infected readable
     /// from the isometric camera without removing roofs across the whole town.
     /// </summary>
+    public sealed class UndergroundEntranceTrigger : MonoBehaviour
+    {
+        private void OnTriggerEnter(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachUndergroundEntrance();
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            if (other.GetComponent<PlayerController>() != null)
+                GameBootstrap.Instance?.ReachUndergroundEntrance();
+        }
+    }
+
+    public sealed class UndergroundAccessDoor : MonoBehaviour
+    {
+        private Transform movingDoor;
+        private Quaternion closedRotation;
+        private Quaternion openRotation;
+        private bool initialized;
+
+        public void Initialize(Transform door)
+        {
+            movingDoor = door;
+            if (movingDoor == null) return;
+            closedRotation = movingDoor.localRotation;
+            openRotation = closedRotation * Quaternion.Euler(0f, 92f, 0f);
+            initialized = true;
+        }
+
+        private void Update()
+        {
+            if (!initialized || movingDoor == null) return;
+            GameBootstrap game = GameBootstrap.Instance;
+            bool unlocked = game != null && game.UndergroundAccessUnlocked;
+            Quaternion target = unlocked ? openRotation : closedRotation;
+            movingDoor.localRotation = Quaternion.Slerp(
+                movingDoor.localRotation, target, 1f - Mathf.Exp(-3.2f * Time.deltaTime));
+        }
+    }
+
     public sealed class HospitalAccessDoor : MonoBehaviour
     {
         private Transform movingDoor;
