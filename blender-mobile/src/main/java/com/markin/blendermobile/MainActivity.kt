@@ -914,6 +914,7 @@ private class BlenderRenderer : GLSurfaceView.Renderer {
         return floatArrayOf(x, y, z)
     }
 
+    @Synchronized
     fun sceneSummary(): String = objects.size.toString() + " OBJECTS"
 
     @Synchronized
