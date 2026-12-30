@@ -535,7 +535,7 @@ wall_reveal_checks = {
         "private GameObject CreateIsometricOccluder(" in bootstrap
         and "visibility.Initialize(hideRadius);" in bootstrap,
     "walls only hide in isometric view and restore when the player leaves":
-        "player.IsIsometric" in bootstrap and "roofRenderer.enabled = !shouldHide;" in bootstrap,
+        "player.IsIsometric" in bootstrap and "bool shouldBeVisible = !shouldHide;" in bootstrap and "roofRenderer.enabled = shouldBeVisible;" in bootstrap,
 }
 failed_wall_reveal_checks = [name for name, passed in wall_reveal_checks.items() if not passed]
 if failed_wall_reveal_checks:
