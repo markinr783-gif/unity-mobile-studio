@@ -10,6 +10,7 @@ namespace LastDays
         public bool IsGameOver { get; private set; }
         public bool IsFreeRoam { get; private set; }
         public bool WorldReady { get; private set; }
+        public bool AppearanceRebuildPending => appearanceRebuildPending;
         public string WorldStartupError { get; private set; }
         public int Kills => kills;
         public bool RadioUnlocked => hasFood && hasWater && !radioReached;
