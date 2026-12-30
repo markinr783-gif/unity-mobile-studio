@@ -285,7 +285,7 @@ obstacle_steering_checks = {
         "progress.sqrMagnitude < 0.025f && chasing && distance > 1.8f" in zombie,
     "stalled infected briefly use lateral recovery steering":
         "stuckUntil = Time.time + 0.65f;" in zombie
-        and "Quaternion.Euler(0f, turn, 0f) * flat.normalized" in zombie,
+        and "Quaternion.Euler(0f, turn, 0f) * desiredDirection" in zombie,
 }
 failed_obstacle_checks = [name for name, passed in obstacle_steering_checks.items() if not passed]
 if failed_obstacle_checks:
