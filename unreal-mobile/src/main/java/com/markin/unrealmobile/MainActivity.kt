@@ -2092,11 +2092,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         val previousPlayerZ = playerZ
         playerX = resolvedX
         playerZ = resolvedZ
+        // Track the actual movement heading on foot and in vehicles. Police pursuit
+        // prediction uses this vector, so it must follow the car rather than stale foot input.
+        val directionLength = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
+        lastPlayerDirectionX = dx / directionLength
+        lastPlayerDirectionZ = dz / directionLength
         if (!driving) {
             lastPlayerMoveNanos = System.nanoTime()
-            val directionLength = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
-            lastPlayerDirectionX = dx / directionLength
-            lastPlayerDirectionZ = dz / directionLength
         }
         if (driving) {
             drivingVehicle?.x = playerX
