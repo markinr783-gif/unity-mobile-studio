@@ -183,6 +183,17 @@ startup_checks = {
     "failed startup keeps the menu available":
         "characterEditorVisible = true;" in hud and "menuVisible = true;" in hud
         and "Time.timeScale = 0f;" in hud,
+    "save restoration rejects unsupported or incomplete save versions":
+        'PlayerPrefs.GetInt("LastDays.SaveVersion", 0) == 2' in bootstrap,
+    "save restoration rejects non-finite player stats":
+        "IsFiniteSaveValue(health)" in bootstrap and "IsFiniteSaveValue(hunger)" in bootstrap
+        and "IsFiniteSaveValue(thirst)" in bootstrap and "IsFiniteSaveValue(stamina)" in bootstrap,
+    "save restoration rejects invalid player coordinates":
+        "Mathf.Abs(x) <= 180f" in bootstrap and "Mathf.Abs(z) <= 180f" in bootstrap
+        and "y >= -2f && y <= 20f" in bootstrap,
+    "invalid save is discarded before restoring the player":
+        "if (!HasValidSavedPlayerState())" in bootstrap
+        and bootstrap.index("if (!HasValidSavedPlayerState())") < bootstrap.index('Player.transform.position = new Vector3(', bootstrap.index("public bool LoadSavedGame()")),
     "melee target selection checks line of sight": "if (!HasMeleeLineOfSight(zombie)) continue;" in player,
     "melee line of sight ignores triggers and rejects intervening colliders":
         "QueryTriggerInteraction.Ignore" in player
