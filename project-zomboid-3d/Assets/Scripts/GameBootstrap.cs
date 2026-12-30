@@ -2025,13 +2025,62 @@ namespace LastDays
                 new Vector3(6f, 4.4f, 0.2f), schoolWall, worldRoot, 10f);
             CreatePrimitive(PrimitiveType.Cube, "School entrance lintel", school + new Vector3(0f, 4f, -6f),
                 new Vector3(6f, 0.8f, 0.2f), schoolWall, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "School roof", school + new Vector3(0f, 4.55f, 0f),
-                new Vector3(18.8f, 0.35f, 12.8f), roof, worldRoot);
+            CreateIsometricOccluder(PrimitiveType.Cube, "School roof", school + new Vector3(0f, 4.55f, 0f),
+                new Vector3(18.8f, 0.35f, 12.8f), roof, worldRoot, 10.5f);
 
-            CreatePrimitive(PrimitiveType.Cube, "Survivor tent west", new Vector3(-7f, 1.05f, 47f),
-                new Vector3(4.8f, 2.1f, 4.2f), tentFabric, worldRoot);
-            CreatePrimitive(PrimitiveType.Cube, "Survivor tent east", new Vector3(7f, 1.05f, 47f),
-                new Vector3(4.8f, 2.1f, 4.2f), tentFabric, worldRoot);
+            // The school is a temporary shelter: cots line both sides while the centre aisle stays open.
+            Material cotFrame = Mat(new Color(0.20f, 0.23f, 0.22f));
+            Material cotMattress = Mat(new Color(0.47f, 0.45f, 0.38f));
+            Material cotBlanket = Mat(new Color(0.25f, 0.34f, 0.29f));
+            Material cotPillow = Mat(new Color(0.66f, 0.64f, 0.55f));
+            Material lockerPaint = Mat(new Color(0.27f, 0.31f, 0.29f));
+            Material supplyCrate = Mat(new Color(0.36f, 0.27f, 0.17f));
+            Material noticeBoard = Mat(new Color(0.40f, 0.34f, 0.25f));
+            for (int row = 0; row < 3; row++)
+            {
+                float z = 54.8f + row * 3.65f;
+                BuildCampCot(new Vector3(-5.25f, 0f, z), true, row, cotFrame, cotMattress, cotBlanket, cotPillow);
+                BuildCampCot(new Vector3(5.25f, 0f, z), false, row, cotFrame, cotMattress, cotBlanket, cotPillow);
+            }
+
+            // Storage stays against the rear wall, clear of the entrance and centre walkway.
+            CreateDecoration(PrimitiveType.Cube, "School shelter supply locker west",
+                school + new Vector3(-7.35f, 1.05f, 4.15f), new Vector3(1.35f, 2.1f, 1.0f), lockerPaint);
+            CreateDecoration(PrimitiveType.Cube, "School shelter supply locker east",
+                school + new Vector3(7.35f, 1.05f, 4.15f), new Vector3(1.35f, 2.1f, 1.0f), lockerPaint);
+            CreateDecoration(PrimitiveType.Cube, "School shelter briefing table",
+                school + new Vector3(0f, 0.55f, 4.25f), new Vector3(2.9f, 0.14f, 1.25f), wood);
+            for (int i = 0; i < 3; i++)
+            {
+                CreateDecoration(PrimitiveType.Cube, "School ration crate " + i,
+                    school + new Vector3(-0.75f + i * 0.75f, 0.86f, 4.2f),
+                    new Vector3(0.58f, 0.48f, 0.55f), supplyCrate);
+            }
+
+            // Posters and a hand-marked evacuation board dress the back wall.
+            CreateDecoration(PrimitiveType.Cube, "School shelter evacuation notice board",
+                school + new Vector3(0f, 2.85f, 5.84f), new Vector3(3.8f, 1.65f, 0.10f), noticeBoard);
+            CreateDecoration(PrimitiveType.Cube, "School shelter evacuation map sheet",
+                school + new Vector3(0f, 2.88f, 5.77f), new Vector3(3.35f, 1.30f, 0.04f), cotPillow);
+            AddWorldLabel("School shelter evacuation map label", "ПУНКТ СБОРА\nЭВАКУАЦИЯ",
+                school + new Vector3(0f, 2.88f, 5.73f), 0.055f,
+                new Color(0.16f, 0.18f, 0.16f), new Vector3(0f, 180f, 0f));
+
+            // A single warm emergency lamp lights the common room without adding many mobile lights.
+            GameObject shelterLampObject = new GameObject("School shelter warm ceiling lamp");
+            shelterLampObject.transform.SetParent(worldRoot, true);
+            shelterLampObject.transform.position = school + new Vector3(0f, 3.55f, 0.8f);
+            Light shelterLamp = shelterLampObject.AddComponent<Light>();
+            shelterLamp.type = LightType.Point;
+            shelterLamp.range = 10f;
+            shelterLamp.intensity = 0.42f;
+            shelterLamp.color = new Color(1f, 0.78f, 0.55f);
+            shelterLamp.shadows = LightShadows.None;
+
+            BuildSurvivorTent(new Vector3(-7f, 0f, 47f), tentFabric,
+                Mat(new Color(0.18f, 0.24f, 0.19f)), wood, "West survivor tent");
+            BuildSurvivorTent(new Vector3(7f, 0f, 47f), tentFabric,
+                Mat(new Color(0.20f, 0.26f, 0.21f)), wood, "East survivor tent");
             CreatePrimitive(PrimitiveType.Cube, "Camp barricade west", new Vector3(-11f, 0.65f, 51f),
                 new Vector3(4.5f, 1.3f, 0.3f), wood, worldRoot);
             CreatePrimitive(PrimitiveType.Cube, "Camp barricade east", new Vector3(11f, 0.65f, 51f),
@@ -2066,6 +2115,67 @@ namespace LastDays
             body.isKinematic = true;
             body.useGravity = false;
             zone.AddComponent<SchoolCampTrigger>();
+        }
+
+        private void BuildCampCot(Vector3 center, bool faceLeft, int index, Material frame,
+            Material mattress, Material blanket, Material pillow)
+        {
+            string label = "School shelter cot " + index + (faceLeft ? " west" : " east");
+            CreateDecoration(PrimitiveType.Cube, label + " frame",
+                center + new Vector3(0f, 0.27f, 0f), new Vector3(2.75f, 0.18f, 1.22f), frame);
+            CreateDecoration(PrimitiveType.Cube, label + " mattress",
+                center + new Vector3(0f, 0.43f, 0f), new Vector3(2.58f, 0.18f, 1.12f), mattress);
+            CreateDecoration(PrimitiveType.Cube, label + " blanket",
+                center + new Vector3(faceLeft ? 0.25f : -0.25f, 0.55f, 0f),
+                new Vector3(1.55f, 0.08f, 1.08f), blanket);
+            CreateDecoration(PrimitiveType.Cube, label + " pillow",
+                center + new Vector3(faceLeft ? -0.92f : 0.92f, 0.56f, 0f),
+                new Vector3(0.48f, 0.15f, 0.78f), pillow);
+
+            for (int x = -1; x <= 1; x += 2)
+            {
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    CreateDecoration(PrimitiveType.Cylinder, label + " leg",
+                        center + new Vector3(x * 1.18f, 0.13f, z * 0.48f),
+                        new Vector3(0.055f, 0.13f, 0.055f), frame);
+                }
+            }
+        }
+
+        private void BuildSurvivorTent(Vector3 center, Material canvas, Material shadowCanvas,
+            Material supportMaterial, string label)
+        {
+            CreateDecoration(PrimitiveType.Cube, label + " ground mat",
+                center + new Vector3(0f, 0.09f, 0f), new Vector3(4.45f, 0.12f, 3.85f), shadowCanvas);
+
+            GameObject leftRoof = CreateDecoration(PrimitiveType.Cube, label + " left sloping canvas",
+                center + new Vector3(-1.05f, 1.28f, 0f), new Vector3(3.0f, 0.14f, 4.0f), canvas);
+            leftRoof.transform.rotation = Quaternion.Euler(0f, 0f, 35f);
+            GameObject rightRoof = CreateDecoration(PrimitiveType.Cube, label + " right sloping canvas",
+                center + new Vector3(1.05f, 1.28f, 0f), new Vector3(3.0f, 0.14f, 4.0f), shadowCanvas);
+            rightRoof.transform.rotation = Quaternion.Euler(0f, 0f, -35f);
+
+            // Leave a clear entrance opening at the front of the A-frame tent.
+            CreateDecoration(PrimitiveType.Cube, label + " rear canvas panel",
+                center + new Vector3(0f, 0.92f, 1.9f), new Vector3(4.1f, 1.62f, 0.12f), shadowCanvas);
+            CreateDecoration(PrimitiveType.Cube, label + " front left entrance flap",
+                center + new Vector3(-1.55f, 0.78f, -1.9f), new Vector3(1.45f, 1.35f, 0.10f), canvas);
+            CreateDecoration(PrimitiveType.Cube, label + " front right entrance flap",
+                center + new Vector3(1.55f, 0.78f, -1.9f), new Vector3(1.45f, 1.35f, 0.10f), canvas);
+
+            for (int z = -1; z <= 1; z += 2)
+            {
+                CreateDecoration(PrimitiveType.Cylinder, label + " ridge support",
+                    center + new Vector3(0f, 1.08f, z * 1.78f),
+                    new Vector3(0.075f, 1.08f, 0.075f), supportMaterial);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    CreateDecoration(PrimitiveType.Cylinder, label + " corner stake",
+                        center + new Vector3(side * 1.9f, 0.38f, z * 1.72f),
+                        new Vector3(0.045f, 0.38f, 0.045f), supportMaterial);
+                }
+            }
         }
 
         private GameObject CreateIsometricOccluder(PrimitiveType type, string name, Vector3 position,
