@@ -51,6 +51,7 @@ namespace LastDays
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            SanitizeInfectedSettings();
             // The root capsule renderer is intentionally hidden; the visible
             // infected body is built from child renderers at runtime.
             visualRenderers = GetComponentsInChildren<Renderer>(true);
@@ -88,6 +89,21 @@ namespace LastDays
             CacheInfectedRig();
             Transform ring = transform.Find("Isometric Threat Ring");
             if (ring != null) threatRingRenderer = ring.GetComponent<Renderer>();
+        }
+
+        // Serialized prefab values can be corrupted or overridden by scripts.
+        // Keep core AI values finite and bounded before any physics or damage work.
+        private void SanitizeInfectedSettings()
+        {
+            health = SafeFiniteClamp(health, 1f, 500f, 70f);
+            moveSpeed = SafeFiniteClamp(moveSpeed, 0.1f, 5f, 1.35f);
+            detectionRange = SafeFiniteClamp(detectionRange, 1f, 60f, 19f);
+        }
+
+        private static float SafeFiniteClamp(float value, float min, float max, float fallback)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value)) return fallback;
+            return Mathf.Clamp(value, min, max);
         }
 
         private void Update()
