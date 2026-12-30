@@ -3484,6 +3484,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 // bad index can connect unrelated vertices and create broken geometry.
                 if (faceTokens.size < 3) return false
                 for (token in faceTokens) {
+                    // Valid OBJ corner forms: v, v/vt, v//vn, and v/vt/vn.
+                    // Validate the complete token, not just its vertex prefix.
+                    if (!token.matches(Regex("-?\\d+(?:/-?\\d+(?:/-?\\d+)?|//-?\\d+)?"))) {
+                        return false
+                    }
                     val indexText = token.substringBefore('/')
                     val rawIndex = indexText.toIntOrNull() ?: return false
                     if (rawIndex == 0) return false
