@@ -1105,25 +1105,41 @@ namespace LastDays
         public void OnPointerUp(PointerEventData eventData)
         {
             if (eventData.pointerId == activePointerId)
-                activePointerId = int.MinValue;
+                ResetPointer();
         }
-        private void OnDisable()
+
+        private void Update()
         {
-            activePointerId = int.MinValue;
-            MobileHUD.ResetLookInput();
+            // Recover if Android drops PointerUp when a finger disappears or the
+            // system briefly interrupts touch delivery. Keep mouse input in Editor.
+            if (activePointerId < 0) return;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                if (touch.fingerId != activePointerId) continue;
+                if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                    ResetPointer();
+                return;
+            }
+            ResetPointer();
         }
+
+        private void OnDisable() { ResetPointer(); }
 
         private void OnApplicationPause(bool paused)
         {
-            if (!paused) return;
-            activePointerId = int.MinValue;
-            MobileHUD.ResetLookInput();
+            if (paused) ResetPointer();
         }
 
         private void OnApplicationFocus(bool hasFocus)
         {
-            if (hasFocus) return;
+            if (!hasFocus) ResetPointer();
+        }
+
+        private void ResetPointer()
+        {
             activePointerId = int.MinValue;
+            last = Vector2.zero;
             MobileHUD.ResetLookInput();
         }
     }
