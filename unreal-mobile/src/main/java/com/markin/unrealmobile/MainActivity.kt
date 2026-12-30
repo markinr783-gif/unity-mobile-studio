@@ -55,10 +55,10 @@ class MainActivity : Activity() {
         }
         title = TextView(this).apply {
             setTextColor(Color.WHITE)
-            textSize = 11.5f
-            maxLines = 3
-            setLineSpacing(1f, 1.05f)
-            setPadding(12, 7, 12, 7)
+            textSize = 10f
+            maxLines = 6
+            setLineSpacing(0f, 1.0f)
+            setPadding(12, 6, 12, 6)
             setBackgroundColor(Color.rgb(18, 24, 34))
         }
         root.addView(title)
@@ -1933,11 +1933,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 else -> "MISSION 3 COMPLETE"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
-                "  /  HP " + health +
+                "\\nHP " + health +
                 "  /  HEAT " + (if (wantedLevel == 0) "CLEAR" else "★".repeat(wantedLevel)) +
                 "  /  MED " + medkitInventory +
-                "  /  AMMO " + magazineAmmo + "/12+" + reserveAmmo +
-                "  /  CASH $" + cash + "  /  " + mission
+                "\\nAMMO " + magazineAmmo + "/12+" + reserveAmmo +
+                "  /  CASH $" + cash +
+                "\\n" + mission
         } else {
             "CITY EDITOR  /  " + actors.size + " OBJECTS  /  CITY WORLD BUILDER"
         }
