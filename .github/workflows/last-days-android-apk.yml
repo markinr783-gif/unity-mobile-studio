@@ -53,6 +53,33 @@ jobs:
           file "$APK"
           ls -lh "$APK"
 
+      - name: Inspect APK archive and ARM64 payload
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          apk = Path("project-zomboid-3d/Build/Android/LastDays-Android.apk")
+          if not apk.is_file() or apk.stat().st_size == 0:
+              raise SystemExit("APK is missing or empty")
+          with zipfile.ZipFile(apk) as archive:
+              names = set(archive.namelist())
+              bad_entry = archive.testzip()
+              if bad_entry:
+                  raise SystemExit(f"Corrupt APK archive entry: {bad_entry}")
+              if "AndroidManifest.xml" not in names:
+                  raise SystemExit("APK has no AndroidManifest.xml")
+              required = {
+                  "lib/arm64-v8a/libil2cpp.so",
+                  "lib/arm64-v8a/libunity.so",
+              }
+              missing = sorted(required - names)
+              if missing:
+                  raise SystemExit("Missing ARM64 native libraries: " + ", ".join(missing))
+          print(f"APK archive is valid: {apk.stat().st_size} bytes; ARM64 IL2CPP payload found.")
+          PY
+
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
