@@ -10,10 +10,11 @@ namespace LastDays
         [SerializeField] private float sneakSpeed = 1.65f;
         [SerializeField] private float turnSpeed = 14f;
         [Header("Isometric Camera")]
-        [SerializeField, Range(25f, 60f)] private float isometricPitch = 42f;
+        [SerializeField] private bool startInIsometricView = true;
+        [SerializeField, Range(25f, 65f)] private float isometricPitch = 52f;
         [SerializeField, Range(0f, 360f)] private float isometricYaw = 45f;
-        [SerializeField, Range(6f, 20f)] private float isometricDistance = 15f;
-        [SerializeField, Range(7f, 16f)] private float isometricZoom = 11f;
+        [SerializeField, Range(6f, 20f)] private float isometricDistance = 17f;
+        [SerializeField, Range(7f, 16f)] private float isometricZoom = 11.5f;
         [SerializeField, Range(0.02f, 0.3f)] private float cameraFollowSmoothTime = 0.09f;
         private Vector3 cameraFollowVelocity;
         private bool cameraPoseInitialized;
@@ -64,6 +65,11 @@ namespace LastDays
 
         private void Start()
         {
+            // The illustrated survival presentation uses a 3/4 isometric view by default.
+            // Players can still switch to the classic third-person camera from the HUD.
+            IsIsometric = startInIsometricView;
+            cameraPoseInitialized = false;
+            cameraFollowVelocity = Vector3.zero;
             ResolveCamera();
             if (playerCamera != null)
             {
