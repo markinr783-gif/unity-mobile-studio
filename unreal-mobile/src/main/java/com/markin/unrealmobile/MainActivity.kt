@@ -2557,7 +2557,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             9 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
             10 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: УЙТИ ОТ ПАТРУЛЯ\n\nКоробка в фургоне. Полиция ищет машину после сообщения об угоне.\n\nЗАДАНИЕ: доберись до автобусного терминала на фургоне."
             11 -> "МИССИЯ 4 — ПЕРЕДАЧА ГРУЗА\n\nТы добрался до терминала. Получатель ждёт возле бокового входа.\n\nЗАДАНИЕ: выйди из машины и поговори с получателем."
-            else -> "МИССИЯ 4 ЗАВЕРШЕНА — НОВЫЙ МАРШРУТ\n\nДоставка прошла успешно. Ламар получил оплату, а Франклин узнал о ещё одном маршруте через город."
+            12 -> "МИССИЯ 4 ЗАВЕРШЕНА — ПОГОВОРИ С ЛАМАРОМ\n\nДоставка прошла успешно. Ламар знает, кому принадлежит северный маршрут."
+            13 -> "МИССИЯ 5 — МОТЕЛЬНЫЙ СЛЕД\n\nУ мотеля на южной стороне города охрана. Внутри оставили журнал встреч и платежей.\n\nЗАДАНИЕ: устрани охрану и забери документы."
+            14 -> "МИССИЯ 5 — ДОСТАВИТЬ ДОКУМЕНТЫ\n\nПапка у тебя. Контакт ждёт у закусочной на северной улице.\n\nЗАДАНИЕ: доберись до закусочной на машине."
+            15 -> "МИССИЯ 5 — ПЕРЕДАЧА ДОКУМЕНТОВ\n\nТы у закусочной. Передай папку контакту лично.\n\nЗАДАНИЕ: выйди из машины и поговори с ним."
+            else -> "МИССИЯ 5 ЗАВЕРШЕНА — СЛЕД ВЕДЁТ К АВТОСАЛОНУ"
         }
     }
 
@@ -2595,7 +2599,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 9 -> "NIGHT DELIVERY: PICK UP THE SEALED PACKAGE"
                 10 -> "NIGHT DELIVERY: DRIVE THE VAN TO THE BUS TERMINAL"
                 11 -> "NIGHT DELIVERY: EXIT THE VAN AND MEET THE RECEIVER"
-                else -> "NIGHT DELIVERY COMPLETE"
+                12 -> "NIGHT DELIVERY COMPLETE / TALK TO LAMAR"
+                13 -> "MOTEL: CLEAR SECURITY AND RECOVER THE LOGBOOK"
+                14 -> "DRIVE TO THE DINER WITH THE DOCUMENTS"
+                15 -> "MEET THE CONTACT OUTSIDE THE DINER"
+                else -> "MOTEL INVESTIGATION COMPLETE"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
                 "\nHP " + health +
@@ -2656,6 +2664,12 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             drivingVehicle?.style == 10 &&
             distance(playerX, playerZ, 27.0f, -8.0f) < 3.2f) {
             missionStage = 11
+            wantedLevel = 0
+            return true
+        }
+        if (cityWorld && prologueComplete && missionStage == 14 && driving &&
+            distance(playerX, playerZ, 0.0f, 22.8f) < 3.2f) {
+            missionStage = 15
             wantedLevel = 0
             return true
         }
@@ -2887,6 +2901,33 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
+        if (missionStage == 13) {
+            if (actors.any { it.kind == 3 && it.style == 10 }) {
+                return "У МОТЕЛЯ ОХРАНА. УБЕРИ ДВУХ ОХРАННИКОВ, ЗАТЕМ ЗАБЕРИ ДОКУМЕНТЫ."
+            }
+            val evidence = actors.firstOrNull { it.kind == 4 && it.style == 11 }
+            if (evidence != null && !driving && distance(playerX, playerZ, evidence.x, evidence.z) < 1.9f) {
+                actors.remove(evidence)
+                actors.add(WorldActor(27, 1.4f, 22.8f, style = 4))
+                missionStage = 14
+                return "ДОКУМЕНТЫ НАЙДЕНЫ. ФРЭНКЛИН: \"Это не список постояльцев. Здесь номера машин и суммы. Отвезу копию человеку у закусочной.\" / ЗАДАНИЕ: ДОБЕРИСЬ ДО ЗАКУСОЧНОЙ НА МАШИНЕ."
+            }
+            return "ПРОВЕРЬ МОТЕЛЬ ПОСЛЕ ПЕРЕСТРЕЛКИ И ЗАБЕРИ ПАПКУ С ДОКУМЕНТАМИ."
+        }
+        if (missionStage == 14) {
+            return if (driving) "ОТВЕЗИ ДОКУМЕНТЫ К ЗАКУСОЧНОЙ НА СЕВЕРНОЙ УЛИЦЕ." else "СЯДЬ В МАШИНУ И ДОБЕРИСЬ ДО ЗАКУСОЧНОЙ."
+        }
+        if (missionStage == 15) {
+            if (driving) return "ОСТАНОВИСЬ У ЗАКУСОЧНОЙ И ВЫЙДИ ИЗ МАШИНЫ."
+            val contact = actors.firstOrNull { it.kind == 27 && it.style == 4 }
+            if (contact != null && distance(playerX, playerZ, contact.x, contact.z) < 2.6f) {
+                actors.remove(contact)
+                missionStage = 16
+                cash += 1_500
+                return "КОНТАКТ: \"Эти записи ведут к автосалону на западе. Не свети копию — тебя уже ищут.\" / МИССИЯ 5 ЗАВЕРШЕНА / CASH +1500"
+            }
+            return "НАЙДИ КОНТАКТ У ЗАКУСОЧНОЙ И ПЕРЕДАЙ ДОКУМЕНТЫ."
+        }
         if (missionStage == 9) {
             if (driving) return "ВЫЙДИ ИЗ МАШИНЫ, ЧТОБЫ ЗАБРАТЬ КОРОБКУ."
             val cargo = actors.firstOrNull { it.kind == 4 && it.style == 10 }
@@ -2926,7 +2967,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 return "ЛАМАР: \"Йо, Фрэнк! Пошли за тачкой.\" / ФРАНКЛИН: \"Давай быстро и без шума.\""
             }
         }
-        if (missionStage == 3 || missionStage == 5 || missionStage == 6 || missionStage == 8) {
+        if (missionStage == 3 || missionStage == 5 || missionStage == 6 || missionStage == 8 || missionStage == 12) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.25f) {
                 when (missionStage) {
@@ -2968,6 +3009,19 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4, style = 10))
                         actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
                         return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / МИССИЯ 4 — НОЧНАЯ ДОСТАВКА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
+                    }
+                    12 -> {
+                        missionStage = 13
+                        val evidenceMesh = mergeCityMeshes(
+                            bankBox(0f, -0.20f, 0f, 0.46f, 0.28f, 0.34f),
+                            bankBox(0f, 0.11f, 0f, 0.48f, 0.035f, 0.36f),
+                            bankBox(-0.20f, -0.18f, 0.36f, 0.035f, 0.24f, 0.025f),
+                            bankBox(0.20f, -0.18f, 0.36f, 0.035f, 0.24f, 0.025f)
+                        )
+                        actors.add(WorldActor(4, 0f, -24.5f, evidenceMesh, style = 11))
+                        actors.add(WorldActor(3, -1.35f, -23.2f, style = 10))
+                        actors.add(WorldActor(3, 1.35f, -23.2f, style = 10))
+                        return "ЛАМАР: \"Мне нужен журнал из мотеля. Там записывали встречи с людьми из автосалона. Двое охранников не дадут просто так войти. Забери документы и передай их моему контакту у закусочной.\" / МИССИЯ 5 — МОТЕЛЬНЫЙ СЛЕД / ЗАДАНИЕ: УБЕРИ ОХРАНУ И ЗАБЕРИ ПАПКУ."
                     }
                 }
             }
@@ -3139,7 +3193,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             .put("trevorReturning", trevorReturning)
             .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
-.put("storyVersion", 8)
+.put("storyVersion", 9)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("magazineAmmo", magazineAmmo)
@@ -3252,12 +3306,16 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             angleY = if (savedCameraY.isFinite() && kotlin.math.abs(savedCameraY) <= 36_000.0) {
                 savedCameraY.toFloat() % 360f
             } else 25f
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 16)
             prologueComplete = root.optBoolean("prologueComplete", false)
             if (cityWorld && prologueComplete && missionStage in 9..11 &&
                 actors.none { it.kind == 27 && it.style == 4 }) {
                 // Older saves could already be delivering when the terminal receiver was introduced.
                 actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
+            } else if (cityWorld && prologueComplete && missionStage in 14..15 &&
+                actors.none { it.kind == 27 && it.style == 4 }) {
+                // Restore the diner contact if an older save missed the mission hand-off actor.
+                actors.add(WorldActor(27, 1.4f, 22.8f, style = 4))
             }
             if (cityWorld && prologueComplete && missionStage == 10 &&
                 actors.none { it.kind == 19 && it.style == 10 }) {
@@ -3842,7 +3900,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 objectiveX = 27.0f
                 objectiveZ = -8.0f
             }
-            11 -> {
+            11, 15 -> {
                 for (index in 0 until snapshotCount) {
                     val objective = snapshotActors[index] ?: continue
                     if (objective.kind == 27 && objective.style == 4) {
@@ -3851,6 +3909,20 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         break
                     }
                 }
+            }
+            13 -> {
+                for (index in 0 until snapshotCount) {
+                    val objective = snapshotActors[index] ?: continue
+                    if (objective.kind == 4 && objective.style == 11) {
+                        objectiveX = objective.x
+                        objectiveZ = objective.z
+                        break
+                    }
+                }
+            }
+            14 -> {
+                objectiveX = 0.0f
+                objectiveZ = 22.8f
             }
         }
         if (objectiveX.isFinite() && objectiveZ.isFinite()) {
