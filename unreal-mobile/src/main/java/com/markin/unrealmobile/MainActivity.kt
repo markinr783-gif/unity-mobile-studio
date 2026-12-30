@@ -441,11 +441,11 @@ class MainActivity : Activity() {
 
 private data class WorldActor(
     val kind: Int,
-    var x: Float,
-    var z: Float,
+    @Volatile var x: Float,
+    @Volatile var z: Float,
     var mesh: FloatArray? = null,
     @Volatile var paint: Int = 0,
-    var style: Int = 0
+    @Volatile var style: Int = 0
 ) {
     // Cache horizontal mesh bounds once so collision checks stay cheap on mobile.
     val collisionHalfExtents: Pair<Float, Float> by lazy(LazyThreadSafetyMode.NONE) {
@@ -2733,8 +2733,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
         updateWorldAi()
+        // Copy only the actor list, not every actor object, on each frame.
+        // Volatile transforms keep AI/input updates visible while the GL thread draws.
         val snapshot = synchronized(this) {
-            Triple(actors.map { it.copy(mesh = it.mesh) }, playerX, playerZ)
+            Triple(actors.toList(), playerX, playerZ)
         }
         Matrix.setLookAtM(view, 0, snapshot.second, 2.6f, snapshot.third + 6.4f,
             snapshot.second, 0f, snapshot.third, 0f, 1f, 0f)
