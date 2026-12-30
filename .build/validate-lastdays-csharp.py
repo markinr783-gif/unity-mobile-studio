@@ -6,11 +6,12 @@ import tree_sitter_c_sharp
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ROOT = ROOT / "project-zomboid-3d" / "Assets" / "Scripts"
+EDITOR_ROOT = ROOT / "project-zomboid-3d" / "Assets" / "Editor"
 
 language = Language(tree_sitter_c_sharp.language())
 parser = Parser(language)
 
-files = sorted(SOURCE_ROOT.rglob("*.cs"))
+files = sorted(set(SOURCE_ROOT.rglob("*.cs")) | set(EDITOR_ROOT.rglob("*.cs")) )
 if not files:
     print(f"No C# source files found under {SOURCE_ROOT}")
     sys.exit(1)
@@ -972,3 +973,23 @@ if failed_look_pad_checks:
         print(f"  - {name}")
     sys.exit(1)
 print(f"Mobile look pad recovery validation passed: {len(look_pad_checks)} checks.")
+
+# Android release configuration must stay reproducible and explicit.
+android_build_path = EDITOR_ROOT / "AndroidBuild.cs"
+android_build = android_build_path.read_text(encoding="utf-8")
+android_build_checks = {
+    "CI build uses the enabled Unity build scenes": "EditorBuildSettings.scenes" in android_build and "scene.enabled" in android_build,
+    "CI build fails on missing scene assets": "File.Exists(scene)" in android_build,
+    "Android output is a standalone APK": '"/LastDays-Android.apk"' in android_build and "buildAppBundle = false" in android_build,
+    "Android scripting backend is IL2CPP": "ScriptingImplementation.IL2CPP" in android_build,
+    "Android package targets ARM64": "AndroidArchitecture.ARM64" in android_build,
+    "Android minimum SDK remains API 26": "AndroidApiLevel26" in android_build,
+    "build fails if Unity reports errors": "summary.result != BuildResult.Succeeded" in android_build,
+}
+failed_android_build_checks = [name for name, passed in android_build_checks.items() if not passed]
+if failed_android_build_checks:
+    print("\\nANDROID APK BUILD CONFIGURATION VALIDATION FAILED:")
+    for name in failed_android_build_checks:
+        print(f"  - {name}")
+    sys.exit(1)
+print(f"Android APK build configuration validation passed: {len(android_build_checks)} checks.")
