@@ -660,6 +660,47 @@ namespace LastDays
                 }
             }
 
+            // Faded pedestrian crossing: worn paint, not bright clean stripes.
+            Material crossingPaint = Mat(new Color(0.58f, 0.57f, 0.49f));
+            for (int stripe = 0; stripe < 7; stripe++)
+            {
+                float x = -3.0f + stripe * 1.0f;
+                CreateDecoration(PrimitiveType.Cube, "Worn pedestrian crossing stripe " + stripe,
+                    new Vector3(x, 0.031f, 0f), new Vector3(0.52f, 0.018f, 5.35f), crossingPaint);
+            }
+
+            // Shallow potholes, branching cracks and a recessed storm drain.
+            Material asphaltDamage = Mat(new Color(0.075f, 0.082f, 0.082f));
+            Material wetAsphalt = Mat(new Color(0.10f, 0.14f, 0.15f));
+            Material drainMetal = Mat(new Color(0.22f, 0.24f, 0.23f));
+            for (int i = 0; i < 4; i++)
+            {
+                float x = -5.0f + i * 3.15f;
+                float z = i % 2 == 0 ? -2.15f : 2.05f;
+                CreateDecoration(PrimitiveType.Cylinder, "Road pothole " + i,
+                    new Vector3(x, 0.027f, z), new Vector3(0.48f, 0.012f, 0.32f), asphaltDamage);
+                CreateDecoration(PrimitiveType.Cube, "Road crack branch A " + i,
+                    new Vector3(x + 0.42f, 0.034f, z + 0.10f), new Vector3(0.72f, 0.012f, 0.025f), asphaltDamage).transform.rotation =
+                    Quaternion.Euler(0f, 0f, 11f);
+                CreateDecoration(PrimitiveType.Cube, "Road crack branch B " + i,
+                    new Vector3(x + 0.62f, 0.034f, z - 0.18f), new Vector3(0.42f, 0.012f, 0.022f), asphaltDamage).transform.rotation =
+                    Quaternion.Euler(0f, 0f, -24f);
+            }
+            CreateDecoration(PrimitiveType.Cylinder, "Storm drain recessed frame",
+                new Vector3(5.35f, 0.028f, -2.75f), new Vector3(0.62f, 0.014f, 0.42f), drainMetal);
+            for (int slot = 0; slot < 5; slot++)
+                CreateDecoration(PrimitiveType.Cube, "Storm drain slot " + slot,
+                    new Vector3(5.35f, 0.044f, -3.08f + slot * 0.16f), new Vector3(0.48f, 0.012f, 0.035f), asphaltDamage);
+
+            // Thin rainwater patches catch the muted afternoon light beside the kerb.
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -5.6f + i * 5.0f;
+                CreateDecoration(PrimitiveType.Cylinder, "Roadside rain puddle " + i,
+                    new Vector3(x, 0.027f, i % 2 == 0 ? 3.05f : -3.02f),
+                    new Vector3(0.72f, 0.008f, 0.30f), wetAsphalt);
+            }
+
             // Roadside clutter gives the street a lived-in, abandoned feel.
             Material rust = Mat(new Color(0.30f, 0.19f, 0.13f));
             Material bin = Mat(new Color(0.19f, 0.25f, 0.22f));
