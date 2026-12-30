@@ -725,6 +725,13 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         floatArrayOf(0.24f, 0.15f, 0.035f, 1f),
         floatArrayOf(0.035f, 0.22f, 0.075f, 1f)
     )
+    private val vehicleRubberColor = floatArrayOf(0.035f, 0.04f, 0.045f, 1f)
+    private val vehicleGlassColor = floatArrayOf(0.10f, 0.24f, 0.31f, 1f)
+    private val vehicleLampColor = floatArrayOf(1f, 0.88f, 0.54f, 1f)
+    private val policeRedBeaconColor = floatArrayOf(1f, 0.08f, 0.06f, 1f)
+    private val policeBlueBeaconColor = floatArrayOf(0.08f, 0.28f, 1f, 1f)
+    private val playerVehicleGlassColor = floatArrayOf(0.20f, 0.48f, 0.58f, 1f)
+    private val playerVehicleTireColor = floatArrayOf(0.055f, 0.06f, 0.07f, 1f)
     @Volatile var playing = false
         private set
     @Volatile private var showGrid = true
@@ -3649,9 +3656,6 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                             3 -> -90f
                             else -> 0f
                         } else 0f
-                        val rubber = floatArrayOf(0.035f, 0.04f, 0.045f, 1f)
-                        val glass = floatArrayOf(0.10f, 0.24f, 0.31f, 1f)
-                        val lamp = floatArrayOf(1f, 0.88f, 0.54f, 1f)
                         fun drawVehicleDetail(
                             px: Float, py: Float, pz: Float,
                             sx: Float, sy: Float, sz: Float,
@@ -3666,34 +3670,33 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                             val count = if (round) sphere.capacity() / 3 else 36
                             draw(mesh, GLES20.GL_TRIANGLES, count, color, combine(itemMatrix))
                         }
-                        for (wheelX in listOf(-0.37f, 0.37f)) {
-                            for (wheelZ in listOf(-0.76f, 0.76f)) {
-                                drawVehicleDetail(wheelX, -0.36f, wheelZ,
-                                    0.14f, 0.14f, 0.11f, rubber, true)
-                            }
+                        for (wheelIndex in 0 until 4) {
+                            val wheelX = if (wheelIndex < 2) -0.37f else 0.37f
+                            val wheelZ = if (wheelIndex % 2 == 0) -0.76f else 0.76f
+                            drawVehicleDetail(wheelX, -0.36f, wheelZ,
+                                0.14f, 0.14f, 0.11f, vehicleRubberColor, true)
                         }
                         // Front lamps and a broad windshield turn with horizontal traffic.
-                        for (lampX in listOf(-0.25f, 0.25f)) {
+                        for (lampIndex in 0 until 2) {
+                            val lampX = if (lampIndex == 0) -0.25f else 0.25f
                             drawVehicleDetail(lampX, -0.20f, 1.245f,
-                                0.085f, 0.065f, 0.035f, lamp, true)
+                                0.085f, 0.065f, 0.035f, vehicleLampColor, true)
                         }
                         drawVehicleDetail(0f, 0.03f, 0.205f,
-                            0.32f, 0.15f, 0.025f, glass, false)
+                            0.32f, 0.15f, 0.025f, vehicleGlassColor, false)
                     }
                     if (actor.kind == 22) {
                         // Alternating red/blue roof beacons make active pursuit readable.
                         val redPhase = (frameNowNanos / 220_000_000L) % 2L == 0L
-                        val beaconPositions = listOf(
-                            Triple(-0.22f, 0.25f, floatArrayOf(1f, 0.08f, 0.06f, 1f)),
-                            Triple(0.22f, 0.25f, floatArrayOf(0.08f, 0.28f, 1f, 1f))
-                        )
-                        beaconPositions.forEachIndexed { beaconIndex, beacon ->
+                        for (beaconIndex in 0 until 2) {
                             val active = if (beaconIndex == 0) redPhase else !redPhase
                             if (active) {
+                                val beaconX = if (beaconIndex == 0) -0.22f else 0.22f
+                                val beaconColor = if (beaconIndex == 0) policeRedBeaconColor else policeBlueBeaconColor
                                 Matrix.setIdentityM(itemMatrix, 0)
-                                Matrix.translateM(itemMatrix, 0, actor.x + beacon.first, beacon.second, actor.z - 0.12f)
+                                Matrix.translateM(itemMatrix, 0, actor.x + beaconX, 0.25f, actor.z - 0.12f)
                                 Matrix.scaleM(itemMatrix, 0, 0.105f, 0.055f, 0.09f)
-                                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, beacon.third, combine(itemMatrix))
+                                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, beaconColor, combine(itemMatrix))
                             }
                         }
                     }
@@ -3746,14 +3749,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             Matrix.setIdentityM(itemMatrix, 0)
             Matrix.translateM(itemMatrix, 0, snapshotPlayerX, -0.02f, snapshotPlayerZ - 0.12f)
             Matrix.scaleM(itemMatrix, 0, 0.48f, 0.34f, 0.62f)
-            draw(cube, GLES20.GL_TRIANGLES, 36, floatArrayOf(0.20f, 0.48f, 0.58f, 1f), combine(itemMatrix))
+            draw(cube, GLES20.GL_TRIANGLES, 36, playerVehicleGlassColor, combine(itemMatrix))
             for (wheelIndex in 0 until 4) {
                 val wheelX = if (wheelIndex < 2) -0.76f else 0.76f
                 val wheelZ = if (wheelIndex % 2 == 0) -0.92f else 0.92f
                 Matrix.setIdentityM(itemMatrix, 0)
                 Matrix.translateM(itemMatrix, 0, snapshotPlayerX + wheelX, -0.48f, snapshotPlayerZ + wheelZ)
                 Matrix.scaleM(itemMatrix, 0, 0.22f, 0.22f, 0.22f)
-                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, floatArrayOf(0.055f, 0.06f, 0.07f, 1f), combine(itemMatrix))
+                draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3, playerVehicleTireColor, combine(itemMatrix))
             }
         } else {
             val playerMoving = playing && frameNowNanos - lastPlayerMoveNanos < 520_000_000L
