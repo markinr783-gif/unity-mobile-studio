@@ -1555,7 +1555,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             // are placed at separate safe locations for real character switching.
             selectedHero = 1
         }
-        bankPart(5, bankBox(0f, -0.66f, 0f, 36f, 0.08f, 36f))
+        bankPart(5, bankBox(0f, -0.66f, 0f, 64f, 0.08f, 64f))
         // Perimeter avenues connect the original downtown blocks to the new districts.
         bankPart(14,
             bankBox(-18f, -0.575f, 0f, 2.15f, 0.035f, 28f),
@@ -3821,6 +3821,55 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                     }
                 }
             }
+        }
+
+        // Mission 4 navigation: show the current objective without placing invisible blockers.
+        // Reuse the actor snapshot so this adds no per-frame lists or temporary Pair objects.
+        var objectiveX = Float.NaN
+        var objectiveZ = Float.NaN
+        when (missionStage) {
+            9 -> {
+                for (index in 0 until snapshotCount) {
+                    val objective = snapshotActors[index] ?: continue
+                    if (objective.kind == 4 && objective.style == 10) {
+                        objectiveX = objective.x
+                        objectiveZ = objective.z
+                        break
+                    }
+                }
+            }
+            10 -> {
+                objectiveX = 27.0f
+                objectiveZ = -8.0f
+            }
+            11 -> {
+                for (index in 0 until snapshotCount) {
+                    val objective = snapshotActors[index] ?: continue
+                    if (objective.kind == 27 && objective.style == 4) {
+                        objectiveX = objective.x
+                        objectiveZ = objective.z
+                        break
+                    }
+                }
+            }
+        }
+        if (objectiveX.isFinite() && objectiveZ.isFinite()) {
+            val pulse = (sin(frameNowNanos / 250_000_000.0).toFloat() + 1f) * 0.5f
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, objectiveX, 0.86f, objectiveZ)
+            Matrix.scaleM(itemMatrix, 0, 0.075f, 0.82f, 0.075f)
+            draw(cube, GLES20.GL_TRIANGLES, 36, missionBeaconStemColor, combine(itemMatrix))
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, objectiveX, 1.62f + pulse * 0.20f, objectiveZ)
+            Matrix.scaleM(itemMatrix, 0, 0.27f + pulse * 0.05f, 0.27f + pulse * 0.05f,
+                0.27f + pulse * 0.05f)
+            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
+                missionBeaconGlowColor, combine(itemMatrix))
+            Matrix.setIdentityM(itemMatrix, 0)
+            Matrix.translateM(itemMatrix, 0, objectiveX, 0.48f, objectiveZ)
+            Matrix.scaleM(itemMatrix, 0, 0.58f, 0.045f, 0.58f)
+            draw(sphere, GLES20.GL_TRIANGLES, sphere.capacity() / 3,
+                missionBeaconBaseColor, combine(itemMatrix))
         }
 
         // Short-lived tracer connects the player to the actual hit point.
