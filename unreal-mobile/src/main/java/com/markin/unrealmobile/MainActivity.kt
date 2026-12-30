@@ -290,7 +290,7 @@ class MainActivity : Activity() {
         refresh()
         // New campaign opening: show the player why the crew is here before gameplay.
         // Returning players keep their saved progress and are not interrupted.
-        if (!savedCity) {
+        if (startFreshCampaign) {
             AlertDialog.Builder(this)
                 .setTitle("BAD THEF AUTO · ПРОЛОГ")
                 .setMessage(
