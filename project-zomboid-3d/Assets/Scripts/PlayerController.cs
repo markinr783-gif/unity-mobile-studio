@@ -7,6 +7,7 @@ namespace LastDays
     {
         [SerializeField] private float walkSpeed = 3.4f;
         [SerializeField] private float runSpeed = 5.2f;
+        [SerializeField] private float sneakSpeed = 1.65f;
         [SerializeField] private float turnSpeed = 14f;
         [Header("Isometric Camera")]
         [SerializeField, Range(25f, 60f)] private float isometricPitch = 42f;
@@ -30,6 +31,7 @@ namespace LastDays
         private float animationPhase;
         private static readonly Collider[] attackHits = new Collider[16];
         public bool IsSprinting { get; private set; }
+        public bool IsSneaking { get; private set; }
         public bool IsIsometric { get; private set; }
 
         private void Awake()
@@ -53,8 +55,10 @@ namespace LastDays
             movementFingerOrigin = Vector2.zero;
             MobileHUD.SetMove(Vector2.zero);
             MobileHUD.SetSprint(false);
+            MobileHUD.SetSneak(false);
             MobileHUD.ResetLookInput();
             IsSprinting = false;
+            IsSneaking = false;
         }
 
         private void Start()
@@ -116,14 +120,15 @@ namespace LastDays
             direction = Vector3.ClampMagnitude(direction, 1f);
             SurvivalStats stats = GameBootstrap.Instance.PlayerStats;
             bool canSprint = stats != null && stats.CanSprint;
-            bool wantsSprint = MobileHUD.SprintHeld && canSprint && input.sqrMagnitude > 0.05f;
+            bool wantsSprint = MobileHUD.SprintHeld && !MobileHUD.SneakHeld && canSprint && input.sqrMagnitude > 0.05f;
             IsSprinting = wantsSprint;
+            IsSneaking = MobileHUD.SneakHeld && !wantsSprint;
             if (wantsSprint && Time.time >= nextSprintNoiseAt)
             {
                 nextSprintNoiseAt = Time.time + 0.9f;
                 GameBootstrap.Instance.EmitNoise(transform.position, 15f, 2.8f);
             }
-            float speed = wantsSprint ? runSpeed : walkSpeed;
+            float speed = wantsSprint ? runSpeed : (IsSneaking ? sneakSpeed : walkSpeed);
 
             if (direction.sqrMagnitude > 0.01f)
             {
@@ -245,7 +250,7 @@ namespace LastDays
         {
             if (leftLegPivot == null || rightLegPivot == null) return;
             float amount = Mathf.Clamp01(input.magnitude);
-            if (amount > 0.02f) animationPhase += Time.deltaTime * (IsSprinting ? 11f : 7f) * amount;
+            if (amount > 0.02f) animationPhase += Time.deltaTime * (IsSprinting ? 11f : (IsSneaking ? 3.8f : 7f)) * amount;
             else animationPhase = Mathf.MoveTowards(animationPhase, 0f, Time.deltaTime * 5f);
             float swing = Mathf.Sin(animationPhase) * 34f * amount;
             leftLegPivot.localRotation = Quaternion.Euler(swing, 0f, 0f);
