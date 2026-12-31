@@ -1655,6 +1655,9 @@ private class SceneViewport(
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f; color = Color.WHITE }
     private var orbit = 0.55f
     private var zoom = 1f
+    // Screen-space pan keeps vertical drags useful instead of accidentally selecting objects.
+    private var panX = 0f
+    private var panY = 0f
     private var downX = 0f
     private var downY = 0f
     private var moved = false
@@ -1678,8 +1681,8 @@ private class SceneViewport(
         val rx = x * c - z * s
         val rz = x * s + z * c
         return PointF(
-            width / 2f + (rx - rz) * dp(34f) * zoom,
-            height * 0.56f + ((rx + rz) * dp(17f) - y * dp(52f)) * zoom
+            width / 2f + (rx - rz) * dp(34f) * zoom + panX,
+            height * 0.56f + ((rx + rz) * dp(17f) - y * dp(52f)) * zoom + panY
         )
     }
 
@@ -1813,10 +1816,15 @@ private class SceneViewport(
                     return true
                 }
                 val dx = event.x - downX
-                if (kotlin.math.abs(dx) > dp(3f)) moved = true
+                val dy = event.y - downY
+                if (kotlin.math.hypot(dx.toDouble(), dy.toDouble()) > dp(3f)) moved = true
                 if (moved) {
+                    // Horizontal drag orbits the scene; vertical drag pans the viewport.
                     orbit += dx / width.coerceAtLeast(1) * 2.4f
+                    panX += dx * 0.35f
+                    panY += dy
                     downX = event.x
+                    downY = event.y
                     invalidate()
                 }
                 return true
@@ -1829,6 +1837,8 @@ private class SceneViewport(
                     if (isDoubleTap) {
                         orbit = 0.55f
                         zoom = 1f
+                        panX = 0f
+                        panY = 0f
                         lastTapTime = 0L
                         invalidate()
                     } else {
