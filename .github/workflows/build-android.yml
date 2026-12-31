@@ -65,8 +65,8 @@ jobs:
           test -s artifacts/Unreal-Mobile-debug.apk
           test -s artifacts/Bad-Thef-Auto-release-unsigned.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/Unreal-Mobile-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Unreal-Mobile-debug.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='25' versionName='0.16.0'"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Bad-Thef-Auto-release-unsigned.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='25' versionName='0.16.0'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Unreal-Mobile-debug.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='26' versionName='0.16.1'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Bad-Thef-Auto-release-unsigned.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='26' versionName='0.16.1'"
           (cd artifacts && sha256sum *.apk > SHA256SUMS && ls -lh *.apk > APK-SIZES.txt)
           APK_BYTES="$(stat -c '%s' artifacts/Unreal-Mobile-debug.apk)"
           TARGET_BYTES=150000000
