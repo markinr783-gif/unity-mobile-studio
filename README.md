@@ -195,3 +195,12 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Fixed duplicate object identifiers when duplicating scene objects; copies now use UUIDs.
 - Added validation before saving: project name, script length, object count, object names, finite coordinates, position limits and scale limits.
 - Added a 2 MB input-file limit before reading a project JSON file to avoid excessive memory use from malformed or oversized files.
+
+
+## PC Game Studio Mobile 0.8.0
+
+- Scene inspector now allows renaming objects and editing their rotation as well as position and scale.
+- Added validation for object names, scale and rotation before applying changes.
+- Scene object creation, duplication and deletion now save automatically.
+- Duplicated objects keep their names within the supported 64-character limit and their positions within the scene coordinate range.
+- The active code editor now saves when the app is sent to the background.
