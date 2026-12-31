@@ -137,3 +137,16 @@ gradle --no-daemon :pc-game-studio:assembleDebug
 ```
 
 **Scope of 0.1.0:** this is an original lightweight Android development workspace, not an x86 PC emulator and not Windows. It does not run desktop Unity/Unreal or execute JavaScript yet. The viewport is a lightweight 3D-style scene preview; a full runtime, real 3D rendering pipeline, asset importer and APK packaging from inside the app are future milestones.
+
+
+## PC Game Studio Mobile 0.2.0 — Desktop shell
+
+The Android app now opens into a PC-style desktop instead of the previous in-app home screen:
+- Desktop wallpaper and labeled shortcuts.
+- Start menu with app launchers.
+- Bottom taskbar with pinned tools and an Android clock.
+- Separate app window with minimize, maximize and close controls.
+- Projects, scene editor, code editor, file explorer and build information open inside the desktop window.
+- Shortcut layout compacted for landscape phone displays.
+
+The existing project editor, scene manipulation, save/load and export flows remain available inside their desktop launchers.
