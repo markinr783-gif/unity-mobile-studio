@@ -249,6 +249,11 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - If moving a project to a new filename fails, the new copy is cleaned up and the original is preserved.
 
 
+## PC Game Studio 0.17.0
+
+- Saving now rejects invalid object IDs, unsupported object types and out-of-range materials instead of writing project data that would be altered on reload.
+- Loading now rejects a missing or malformed `objects` array and invalid object types/materials instead of silently replacing scene content with defaults. This protects projects from silent data loss.
+
 ## PC Game Studio 0.16.0
 
 - Follow-up build fix: project save/load functions now explicitly return their success result from the `try` expression.
