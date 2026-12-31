@@ -1377,7 +1377,7 @@ class MainActivity : Activity() {
     }
 
     private fun saveProject(showToast: Boolean = true): Boolean {
-        try {
+        return try {
             require(project.name.isNotBlank() && project.name.length <= 64) { "Название проекта должно содержать от 1 до 64 символов" }
             require(project.script.length <= MAX_SCRIPT_CHARS) { "Скрипт проекта превышает 1 МБ" }
             require(project.objects.size <= MAX_SCENE_OBJECTS) { "В сцене превышен лимит объектов" }
@@ -1450,7 +1450,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadProject(file: File): Boolean {
-        try {
+        return try {
             require(file.isFile && file.length() in 1L..MAX_PROJECT_FILE_BYTES) { "Размер файла проекта недопустим (максимум 2 МБ)" }
             val json = JSONObject(file.readText(Charsets.UTF_8))
             require(json.optString("schema") == "pc-game-studio/project-v1") { "Неподдерживаемый формат проекта" }
