@@ -1047,6 +1047,15 @@ class MainActivity : Activity() {
                     if (isCurrentProject) {
                         getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
                             .remove("last_project").apply()
+                        // Switch away from the deleted in-memory project so a later autosave
+                        // cannot silently recreate the file the user just removed.
+                        var replacementName = "Untitled Project"
+                        var suffix = 2
+                        while ((findProjectFile(replacementName) ?: fileFor(replacementName)).exists()) {
+                            replacementName = "Untitled Project $suffix"
+                            suffix++
+                        }
+                        createProjectNamed(replacementName)
                     }
                     Toast.makeText(this, "Проект удалён", Toast.LENGTH_SHORT).show()
                     showFiles()
