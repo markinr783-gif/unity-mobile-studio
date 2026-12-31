@@ -4066,7 +4066,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 objectiveKind = 19
                 objectiveStyle = 11
             }
-            7, 9 -> {
+            6, 7, 9 -> {
                 objectiveKind = 27 // Simeon at the dealership
                 objectiveStyle = 12
             }
