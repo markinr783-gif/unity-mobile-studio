@@ -211,3 +211,9 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Added two-finger pinch zoom to the scene viewport, with a safe zoom range from 55% to 240%.
 - The viewport displays the current zoom percentage.
 - One-finger dragging continues to orbit the scene; a multi-touch gesture no longer accidentally selects an object.
+
+
+## PC Game Studio Mobile 0.10.0
+
+- Scene inspector now shows object scale and rotation alongside position.
+- Object selection hit testing follows the current viewport zoom level, making taps more predictable when zoomed in or out.
