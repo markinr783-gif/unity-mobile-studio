@@ -2565,9 +2565,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             return "DRIVE TO THE GARAGE BAY"
         }
         if (missionStage == 7) {
-            missionStage = 8
-            cash += 500
-            return "МАСТЕРСКАЯ: проверка завершена. Машина проходила через закрытую сеть перепродаж. / МИССИЯ 3 ЗАВЕРШЕНА / CASH +500"
+            return "СЛОЖНОСТИ: следующая сюжетная миссия ещё разрабатывается."
         }
         if (cash < 400) return "PAINT COSTS 400"
         cash -= 400
@@ -3000,7 +2998,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 return "ЛАМАР: \"Йо, Фрэнк! Пошли за тачкой.\" / ФРАНКЛИН: \"Давай быстро и без шума.\""
             }
         }
-        if (missionStage == 3 || missionStage == 5 || missionStage == 8) {
+        if (missionStage == 3 || missionStage == 5) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.25f) {
                 when (missionStage) {
@@ -3933,7 +3931,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                     } else -1
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix), materialIndex)
                     // A pulsing beacon marks the active garage objective.
-                    val activeStoryBeacon = actor.style == 1 && missionStage == 7
+                    val activeStoryBeacon = false
                     if (actor.kind == 26 && activeStoryBeacon) {
                         val pulse = (sin(frameNowNanos / 260_000_000.0).toFloat() + 1f) * 0.5f
                         Matrix.setIdentityM(itemMatrix, 0)
@@ -4018,8 +4016,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 objectiveStyle = 11
             }
             7 -> {
-                objectiveKind = 26 // Mission garage bay
-                objectiveStyle = 1
+                // Waiting for the next canonical story mission; no workshop marker.
             }
             9 -> {
                 objectiveKind = 4
