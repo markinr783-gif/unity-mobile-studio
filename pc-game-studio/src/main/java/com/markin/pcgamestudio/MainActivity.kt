@@ -696,6 +696,7 @@ class MainActivity : Activity() {
 
     private fun showScene() {
         resetScreen("SCENE EDITOR")
+        val compact = resources.configuration.screenWidthDp < 620
         val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         tools.addView(actionButton("+ Cube") { addObject("Cube") })
         tools.addView(actionButton("+ Sphere") { addObject("Sphere") })
@@ -710,24 +711,26 @@ class MainActivity : Activity() {
         content.addView(toolScroll)
 
         val workspace = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             setPadding(0, dp(8), 0, 0)
         }
         val objectPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             setPadding(dp(6), dp(6), dp(6), dp(6))
             setBackgroundColor(Color.rgb(20, 28, 40))
         }
-        objectPanel.addView(label("OBJECTS", 11f, accent))
+        if (!compact) objectPanel.addView(label("OBJECTS", 11f, accent))
         project.objects.forEachIndexed { index, item ->
             val button = actionButton((if (index == selectedIndex) "▸ " else "") + item.name) {
                 selectedIndex = index
                 showScene()
             }
-            objectPanel.addView(button, LinearLayout.LayoutParams(-1, dp(42)))
+            objectPanel.addView(button, LinearLayout.LayoutParams(
+                if (compact) -2 else -1, dp(42)
+            ).apply {
+                if (compact) setMargins(0, 0, dp(5), 0)
+            })
         }
-        workspace.addView(ScrollView(this).apply { addView(objectPanel) },
-            LinearLayout.LayoutParams(dp(170), -1))
 
         val center = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -741,25 +744,40 @@ class MainActivity : Activity() {
         center.addView(label("Вращение: перетаскивание • масштаб: щипок двумя пальцами • выбор: касание", 10f, textMuted).apply {
             setPadding(dp(8), dp(4), dp(8), dp(4))
         })
-        workspace.addView(center, LinearLayout.LayoutParams(0, -1, 1f))
+
         val properties = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = if (compact) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
             setBackgroundColor(Color.rgb(20, 28, 40))
         }
-        properties.addView(label("INSPECTOR", 11f, accent))
         val selected = project.objects.getOrNull(selectedIndex)
         properties.addView(TextView(this).apply {
             text = selected?.let {
-                "${it.name}\n${it.type}\nX ${it.x}  Y ${it.y}  Z ${it.z}\nScale ${it.scale}\nRotation ${it.rotation}°"
+                "${it.name}\n${it.type} • X ${it.x} Y ${it.y} Z ${it.z}\nScale ${it.scale} • Rotation ${it.rotation}°"
             } ?: "Объект не выбран"
-            textSize = 12f
+            textSize = if (compact) 10f else 12f
+            maxLines = if (compact) 3 else 5
             setTextColor(textMain)
-            setPadding(0, dp(12), 0, dp(12))
-        })
+            setPadding(0, dp(6), dp(5), dp(6))
+        }, LinearLayout.LayoutParams(if (compact) 0 else -1, -2, if (compact) 1f else 0f))
         properties.addView(actionButton("Изменить") { editSelected() })
         properties.addView(actionButton("Дублировать") { duplicateSelected() })
-        workspace.addView(properties, LinearLayout.LayoutParams(dp(168), -1))
+
+        if (compact) {
+            val objectScroll = android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(objectPanel)
+            }
+            workspace.addView(objectScroll, LinearLayout.LayoutParams(-1, dp(54)))
+            workspace.addView(center, LinearLayout.LayoutParams(-1, 0, 1f))
+            workspace.addView(properties, LinearLayout.LayoutParams(-1, dp(92)))
+        } else {
+            workspace.addView(ScrollView(this).apply { addView(objectPanel) },
+                LinearLayout.LayoutParams(dp(170), -1))
+            workspace.addView(center, LinearLayout.LayoutParams(0, -1, 1f))
+            workspace.addView(properties, LinearLayout.LayoutParams(dp(168), -1))
+        }
         content.addView(workspace, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
