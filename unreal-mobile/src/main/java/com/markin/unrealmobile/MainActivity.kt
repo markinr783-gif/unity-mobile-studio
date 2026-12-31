@@ -753,6 +753,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
     private val vehicleRubberColor = floatArrayOf(0.035f, 0.04f, 0.045f, 1f)
     private val vehicleGlassColor = floatArrayOf(0.10f, 0.24f, 0.31f, 1f)
     private val vehicleLampColor = floatArrayOf(1f, 0.88f, 0.54f, 1f)
+    private val vehicleTailLampColor = floatArrayOf(0.82f, 0.055f, 0.045f, 1f)
     private val policeRedBeaconColor = floatArrayOf(1f, 0.08f, 0.06f, 1f)
     private val policeBlueBeaconColor = floatArrayOf(0.08f, 0.28f, 1f, 1f)
     private val playerVehicleGlassColor = floatArrayOf(0.20f, 0.48f, 0.58f, 1f)
@@ -3953,6 +3954,14 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                         }
                         drawVehicleDetail(actor, heading, 0f, 0.03f, 0.205f,
                             0.32f, 0.15f, 0.025f, vehicleGlassColor, false)
+                        // Rear lamps and side mirrors improve vehicle readability from every camera angle.
+                        for (lampIndex in 0 until 2) {
+                            val lampX = if (lampIndex == 0) -0.25f else 0.25f
+                            drawVehicleDetail(actor, heading, lampX, -0.20f, -1.245f,
+                                0.075f, 0.06f, 0.035f, vehicleTailLampColor, true)
+                            drawVehicleDetail(actor, heading, lampX * 1.65f, 0.02f, 0.12f,
+                                0.045f, 0.035f, 0.12f, vehicleGlassColor, false)
+                        }
                     }
                     if (actor.kind == 22) {
                         // Alternating red/blue roof beacons make active pursuit readable.
