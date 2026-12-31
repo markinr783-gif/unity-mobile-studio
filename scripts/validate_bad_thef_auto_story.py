@@ -117,7 +117,10 @@ for stale, label in (
 
 
 # Optional pickups must remain independent from campaign progression.
-if "City pickups after the prologue are optional cash bonuses only." not in text:
+if not any(marker in text for marker in (
+    "City pickups after the prologue are optional cash bonuses only.",
+    "Optional city pickups do not control canonical story progression.",
+)):
     errors.append("The optional-pickup/story-progression guard comment is missing.")
 
 # Validate the bundled OBJ against the renderer's actual parser limits.
