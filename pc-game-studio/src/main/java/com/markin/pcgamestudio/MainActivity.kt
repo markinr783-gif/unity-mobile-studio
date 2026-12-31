@@ -135,6 +135,11 @@ class MainActivity : Activity() {
         showDesktop()
     }
 
+    override fun onPause() {
+        saveOpenCodeEditor()
+        super.onPause()
+    }
+
     private fun enterImmersiveMode() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (
