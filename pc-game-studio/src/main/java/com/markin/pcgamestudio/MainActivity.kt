@@ -1034,25 +1034,27 @@ class MainActivity : Activity() {
                         "Файл не является проектом PC Game Studio"
                     }
                     json.put("name", newName)
-                    temp = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.tmp")
-                    temp.writeText(json.toString(2), Charsets.UTF_8)
-                    require(temp.length() in 1L..MAX_PROJECT_FILE_BYTES) {
+                    val tempFile = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.tmp")
+                    temp = tempFile
+                    tempFile.writeText(json.toString(2), Charsets.UTF_8)
+                    require(tempFile.length() in 1L..MAX_PROJECT_FILE_BYTES) {
                         "Новый файл проекта имеет недопустимый размер"
                     }
 
                     if (sameFile) {
-                        backup = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.backup")
-                        require(file.renameTo(backup)) {
+                        val backupFile = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.backup")
+                        backup = backupFile
+                        require(file.renameTo(backupFile)) {
                             "Не удалось создать резервную копию перед переименованием"
                         }
-                        if (!temp.renameTo(target)) {
-                            backup.renameTo(file)
+                        if (!tempFile.renameTo(target)) {
+                            backupFile.renameTo(file)
                             throw IllegalStateException("Не удалось записать переименованный проект")
                         }
                         backup.delete()
                         backup = null
                     } else {
-                        require(temp.renameTo(target)) {
+                        require(tempFile.renameTo(target)) {
                             "Не удалось записать новый файл проекта"
                         }
                         if (!file.delete()) {
