@@ -789,7 +789,7 @@ class MainActivity : Activity() {
         }
         val item = project.objects.getOrNull(selectedIndex) ?: return
         val copy = item.copy(
-            id = "obj-${System.currentTimeMillis()}",
+            id = UUID.randomUUID().toString(),
             name = item.name + " Copy",
             x = item.x + 0.6f,
             z = item.z + 0.6f
@@ -1229,6 +1229,9 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_EXE_FILE = 4107
         private const val MAX_EXE_BYTES = 512L * 1024L * 1024L
+        private const val MAX_SCRIPT_CHARS = 1_000_000
+        private const val MAX_SCENE_OBJECTS = 300
+        private const val MAX_PROJECT_FILE_BYTES = 2L * 1024L * 1024L
     }
 
     private fun showBuild() {
@@ -1284,6 +1287,15 @@ class MainActivity : Activity() {
 
     private fun saveProject(showToast: Boolean = true) {
         try {
+            require(project.name.isNotBlank() && project.name.length <= 64) { "Название проекта должно содержать от 1 до 64 символов" }
+            require(project.script.length <= MAX_SCRIPT_CHARS) { "Скрипт проекта превышает 1 МБ" }
+            require(project.objects.size <= MAX_SCENE_OBJECTS) { "В сцене превышен лимит объектов" }
+            project.objects.forEachIndexed { index, item ->
+                require(item.name.isNotBlank() && item.name.length <= 64) { "Некорректное имя объекта ${index + 1}" }
+                require(listOf(item.x, item.y, item.z, item.scale, item.rotation).all { it.isFinite() }) { "Некорректные числовые данные объекта ${index + 1}" }
+                require(listOf(item.x, item.y, item.z).all { it in -1000f..1000f }) { "Координаты объекта ${index + 1} вне диапазона" }
+                require(item.scale in 0.1f..10f) { "Масштаб объекта ${index + 1} вне диапазона" }
+            }
             val rootJson = JSONObject()
                 .put("schema", "pc-game-studio/project-v1")
                 .put("name", project.name)
@@ -1345,6 +1357,7 @@ class MainActivity : Activity() {
 
     private fun loadProject(file: File) {
         try {
+            require(file.isFile && file.length() in 1L..MAX_PROJECT_FILE_BYTES) { "Размер файла проекта недопустим (максимум 2 МБ)" }
             val json = JSONObject(file.readText(Charsets.UTF_8))
             require(json.optString("schema") == "pc-game-studio/project-v1") { "Неподдерживаемый формат проекта" }
             val loadedName = json.optString("name", file.nameWithoutExtension).trim()
