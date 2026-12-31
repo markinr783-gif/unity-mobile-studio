@@ -109,6 +109,15 @@ if ("val inputRight = dx / inputLength * inputMagnitude" not in text or
     errors.append("Player movement is not normalized and camera-relative.")
 
 
+# Vehicle silhouettes must include front/rear lamps and side mirrors.
+for marker, label in (
+    ("private val vehicleTailLampColor = floatArrayOf", "rear lamp material"),
+    ("-1.245f", "rear lamp placement"),
+    ("lampX * 1.65f", "side mirror placement"),
+):
+    if marker not in text:
+        errors.append(f"Vehicle detailing is missing {label}.")
+
 # Stationary characters must have subtle idle breathing and weight-shift motion.
 for marker, label in (
     ("val idleBreath = if (moving) 0f else sin(phase * 0.7f) * 0.012f", "idle breathing"),
