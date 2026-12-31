@@ -204,3 +204,10 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Scene object creation, duplication and deletion now save automatically.
 - Duplicated objects keep their names within the supported 64-character limit and their positions within the scene coordinate range.
 - The active code editor now saves when the app is sent to the background.
+
+
+## PC Game Studio Mobile 0.9.0
+
+- Added two-finger pinch zoom to the scene viewport, with a safe zoom range from 55% to 240%.
+- The viewport displays the current zoom percentage.
+- One-finger dragging continues to orbit the scene; a multi-touch gesture no longer accidentally selects an object.
