@@ -47,6 +47,17 @@ if "stopMovementActions.clear()" not in text:
 if "runCatching { renderer.save() }" not in text or "Autosave skipped; previous save was preserved" not in text:
     errors.append("onPause autosave is not protected against serialization failures.")
 
+# Every active early-city objective must have a matching non-blocking navigation target.
+for marker, label in (
+    ("0, 3, 5, 6, 8 -> {", "Lamar objective navigation"),
+    ("1 -> objectiveKind = 19", "first vehicle objective navigation"),
+    ("4 -> objectiveKind = 2", "pickup objective navigation"),
+    ("7 -> {\n                objectiveKind = 26", "mission garage objective navigation"),
+    ("if (objectiveKind >= 0)", "nearest-target selection for actor-based objectives"),
+):
+    if marker not in text:
+        errors.append(f"Mission navigation is missing {label}.")
+
 # Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")

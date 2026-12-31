@@ -3961,48 +3961,58 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             }
         }
 
-        // Mission 4 navigation: show the current objective without placing invisible blockers.
-        // Reuse the actor snapshot so this adds no per-frame lists or temporary Pair objects.
+        // Mission navigation: point to the active story target without adding blockers.
+        // Reuse the actor snapshot and primitive selectors; this adds no per-frame collections.
         var objectiveX = Float.NaN
         var objectiveZ = Float.NaN
+        var objectiveKind = -1
+        var objectiveStyle = -1
         when (missionStage) {
+            0, 3, 5, 6, 8 -> {
+                objectiveKind = 27 // Lamar
+                objectiveStyle = 10
+            }
+            1 -> objectiveKind = 19 // A nearby car for the first drive
+            4 -> objectiveKind = 2 // The nearest required pickup
+            7 -> {
+                objectiveKind = 26 // Mission garage bay
+                objectiveStyle = 1
+            }
             9 -> {
-                for (index in 0 until snapshotCount) {
-                    val objective = snapshotActors[index] ?: continue
-                    if (objective.kind == 4 && objective.style == 10) {
-                        objectiveX = objective.x
-                        objectiveZ = objective.z
-                        break
-                    }
-                }
+                objectiveKind = 4
+                objectiveStyle = 10
             }
             10 -> {
                 objectiveX = 27.0f
                 objectiveZ = -8.0f
             }
             11, 15 -> {
-                for (index in 0 until snapshotCount) {
-                    val objective = snapshotActors[index] ?: continue
-                    if (objective.kind == 27 && objective.style == 4) {
-                        objectiveX = objective.x
-                        objectiveZ = objective.z
-                        break
-                    }
-                }
+                objectiveKind = 27
+                objectiveStyle = 4
             }
             13 -> {
-                for (index in 0 until snapshotCount) {
-                    val objective = snapshotActors[index] ?: continue
-                    if (objective.kind == 4 && objective.style == 9) {
-                        objectiveX = objective.x
-                        objectiveZ = objective.z
-                        break
-                    }
-                }
+                objectiveKind = 4
+                objectiveStyle = 9
             }
             14 -> {
                 objectiveX = 0.0f
                 objectiveZ = 22.8f
+            }
+        }
+        if (objectiveKind >= 0) {
+            var nearestDistance = Float.MAX_VALUE
+            for (index in 0 until snapshotCount) {
+                val objective = snapshotActors[index] ?: continue
+                if (objective.kind != objectiveKind ||
+                    (objectiveStyle >= 0 && objective.style != objectiveStyle)) continue
+                val dx = objective.x - playerX
+                val dz = objective.z - playerZ
+                val distanceSquared = dx * dx + dz * dz
+                if (distanceSquared < nearestDistance) {
+                    nearestDistance = distanceSquared
+                    objectiveX = objective.x
+                    objectiveZ = objective.z
+                }
             }
         }
         if (objectiveX.isFinite() && objectiveZ.isFinite()) {
