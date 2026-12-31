@@ -115,6 +115,9 @@ for marker, label in (
     ("13 -> if (actors.none { it.kind == 6 && it.z > 4.0f })", "outer gate recovery"),
     ("Recover police independently: a save may retain enemies but lose police actors.", "independent bank-yard police recovery"),
     ("5, 15 -> if (actors.none { it.kind == 19 })", "getaway car recovery"),
+    ("distance(it.x, it.z, 0f, 7.2f) < 1.0f", "getaway recovery uses mission spawn rather than any traffic car"),
+    ("distance(actor.x, actor.z, 0f, 7.2f) >= 1.0f", "prologue vehicle entry selects the designated getaway car"),
+    ("it.kind == 19 && distance(it.x, it.z, 0f, 7.2f) < 1.0f", "stage-15 interaction targets the designated getaway car"),
 ):
     if marker not in text:
         errors.append(f"North Yankton save recovery is missing {label}.")
