@@ -3999,6 +3999,33 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 objectiveZ = 22.8f
             }
         }
+        // During the first Los Santos pursuit, guide the player away from the
+        // closest patrol instead of pointing at a police car. The escape timer
+        // requires breaking line-of-sight, so a moving waypoint is more useful.
+        if (missionStage == 2) {
+            var nearestPoliceDistance = Float.MAX_VALUE
+            var nearestPoliceX = Float.NaN
+            var nearestPoliceZ = Float.NaN
+            for (index in 0 until snapshotCount) {
+                val police = snapshotActors[index] ?: continue
+                if (police.kind != 22) continue
+                val dx = playerX - police.x
+                val dz = playerZ - police.z
+                val distanceSquared = dx * dx + dz * dz
+                if (distanceSquared < nearestPoliceDistance) {
+                    nearestPoliceDistance = distanceSquared
+                    nearestPoliceX = police.x
+                    nearestPoliceZ = police.z
+                }
+            }
+            if (nearestPoliceX.isFinite() && nearestPoliceZ.isFinite()) {
+                val awayX = playerX - nearestPoliceX
+                val awayZ = playerZ - nearestPoliceZ
+                val awayLength = sqrt(awayX * awayX + awayZ * awayZ).coerceAtLeast(0.001f)
+                objectiveX = playerX + awayX / awayLength * 12f
+                objectiveZ = playerZ + awayZ / awayLength * 12f
+            }
+        }
         if (objectiveKind >= 0) {
             var nearestDistance = Float.MAX_VALUE
             for (index in 0 until snapshotCount) {

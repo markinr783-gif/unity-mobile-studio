@@ -58,6 +58,11 @@ for marker, label in (
     if marker not in text:
         errors.append(f"Mission navigation is missing {label}.")
 
+# The first Los Santos pursuit should show a moving escape waypoint away
+# from the nearest police unit, not a marker that leads the player toward danger.
+if "if (missionStage == 2) {" not in text or "objectiveX = playerX + awayX / awayLength * 12f" not in text:
+    errors.append("The first pursuit is missing its dynamic escape waypoint.")
+
 # Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")
