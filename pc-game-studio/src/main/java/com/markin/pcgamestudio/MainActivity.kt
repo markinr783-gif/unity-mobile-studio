@@ -1075,8 +1075,7 @@ class MainActivity : Activity() {
                 } finally {
                     temp?.takeIf { it.exists() }?.delete()
                     backup?.takeIf { it.exists() }?.let { saved ->
-                        val original = File(projectsDirectory(), saved.name.substringBeforeLast("."))
-                        if (!original.exists()) saved.renameTo(original) else saved.delete()
+                        if (!file.exists()) saved.renameTo(file) else saved.delete()
                     }
                 }
             }
