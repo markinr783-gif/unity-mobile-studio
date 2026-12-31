@@ -1382,20 +1382,22 @@ class MainActivity : Activity() {
     }
 
     private fun findProjectFile(name: String): File? {
+        fun matchesProject(candidate: File): Boolean = runCatching {
+            candidate.isFile && candidate.length() in 1L..MAX_PROJECT_FILE_BYTES &&
+                JSONObject(candidate.readText(Charsets.UTF_8)).let { json ->
+                    json.optString("schema") == "pc-game-studio/project-v1" &&
+                        json.optString("name") == name
+                }
+        }.getOrDefault(false)
+
         val direct = fileFor(name)
-        if (direct.isFile) return direct
-        // Migrate projects saved by older builds that used a timestamp for non-Latin names.
+        if (matchesProject(direct)) return direct
+
+        // If a direct-path file is damaged, still allow recovery from a valid legacy copy.
         return projectsDirectory().listFiles()
-            ?.filter { it.isFile && it.extension == "json" }
-            ?.firstOrNull { candidate ->
-                runCatching {
-                    candidate.length() in 1L..MAX_PROJECT_FILE_BYTES &&
-                        JSONObject(candidate.readText(Charsets.UTF_8)).let { json ->
-                            json.optString("schema") == "pc-game-studio/project-v1" &&
-                                json.optString("name") == name
-                        }
-                }.getOrDefault(false)
-            }
+            ?.asSequence()
+            ?.filter { it.isFile && it.extension == "json" && it != direct }
+            ?.firstOrNull(::matchesProject)
     }
 
     private fun saveProject(showToast: Boolean = true): Boolean {
