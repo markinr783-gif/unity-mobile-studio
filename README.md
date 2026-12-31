@@ -180,3 +180,11 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - The EXE screen identifies common PE targets (x86, x64, ARM32, ARM64), shows the imported file size, and restores the imported file from app-private storage after restart.
 - Duplicate imported filenames receive a unique suffix instead of overwriting an earlier file.
 - Windows execution is still not built in: this is safe import and PE inspection, not a Wine/Box64 runtime.
+
+
+## PC Game Studio Mobile 0.6.0
+
+- Project loading now validates project names, script size, object coordinates, scale and numeric values before replacing the active scene.
+- Invalid or duplicate object IDs are repaired during import; unsupported object types are safely normalized.
+- Project saves use a temporary file and backup/restore flow to reduce the risk of losing the previous save if writing is interrupted.
+- New scene objects receive UUID-based identifiers to avoid collisions when objects are created rapidly.
