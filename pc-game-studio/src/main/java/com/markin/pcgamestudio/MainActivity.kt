@@ -1718,11 +1718,16 @@ private class SceneViewport(
                     } else {
                         val nearest = objects().mapIndexed { index, item ->
                             val p = point(item.x, item.y, item.z)
-                            val d = kotlin.math.hypot((p.x - event.x).toDouble(), (p.y - dp(22f) - event.y).toDouble())
-                            index to d
+                            val objectSize = dp(23f * item.scale.coerceIn(0.2f, 4f))
+                            val visualCenterY = p.y - objectSize * 0.8f
+                            val distance = kotlin.math.hypot(
+                                (p.x - event.x).toDouble(),
+                                (visualCenterY - event.y).toDouble()
+                            )
+                            val hitRadius = maxOf(dp(30f), objectSize * 1.45f)
+                            index to (distance / hitRadius)
                         }.minByOrNull { it.second }
-                        val hitRadius = dp(65f) * zoom
-                    if (nearest != null && nearest.second < hitRadius) onSelect(nearest.first)
+                        if (nearest != null && nearest.second < 1f) onSelect(nearest.first)
                         lastTapTime = now
                         lastTapX = event.x
                         lastTapY = event.y
