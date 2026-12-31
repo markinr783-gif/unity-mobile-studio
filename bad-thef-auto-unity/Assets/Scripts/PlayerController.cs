@@ -6,10 +6,13 @@ namespace BadThefAuto
     public sealed class PlayerController : MonoBehaviour
     {
         [SerializeField] private float moveSpeed = 5.5f;
+        [SerializeField] private float sprintMultiplier = 1.5f;
         [SerializeField] private float turnSpeed = 540f;
+        [SerializeField] private float acceleration = 18f;
+
         private Rigidbody body;
         private MobileJoystick mobileJoystick;
-        private Vector3 movement;
+        private Vector3 desiredDirection;
 
         private void Awake()
         {
@@ -24,13 +27,27 @@ namespace BadThefAuto
         {
             Vector2 input = mobileJoystick != null ? mobileJoystick.Value : Vector2.zero;
             if (input.sqrMagnitude < 0.001f)
-                input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            {
+                input = Vector2.zero;
+                if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) input.x -= 1f;
+                if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) input.x += 1f;
+                if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) input.y += 1f;
+                if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) input.y -= 1f;
+            }
 
             input = Vector2.ClampMagnitude(input, 1f);
-            movement = new Vector3(input.x, 0f, input.y);
-            if (movement.sqrMagnitude > 0.001f)
+            Transform cameraTransform = Camera.main != null ? Camera.main.transform : null;
+            Vector3 forward = cameraTransform != null ? cameraTransform.forward : Vector3.forward;
+            Vector3 right = cameraTransform != null ? cameraTransform.right : Vector3.right;
+            forward.y = 0f;
+            right.y = 0f;
+            forward.Normalize();
+            right.Normalize();
+
+            desiredDirection = (forward * input.y + right * input.x).normalized;
+            if (desiredDirection.sqrMagnitude > 0.001f)
             {
-                Quaternion target = Quaternion.LookRotation(movement, Vector3.up);
+                Quaternion target = Quaternion.LookRotation(desiredDirection, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation, target, turnSpeed * Time.deltaTime);
             }
@@ -38,8 +55,16 @@ namespace BadThefAuto
 
         private void FixedUpdate()
         {
-            Vector3 velocity = movement * moveSpeed;
-            body.velocity = new Vector3(velocity.x, body.velocity.y, velocity.z);
+            float speed = moveSpeed;
+            if (mobileJoystick == null && Input.GetKey(KeyCode.LeftShift))
+                speed *= sprintMultiplier;
+
+            Vector3 targetVelocity = desiredDirection * speed;
+            Vector3 currentVelocity = body.velocity;
+            Vector3 horizontal = Vector3.MoveTowards(
+                new Vector3(currentVelocity.x, 0f, currentVelocity.z),
+                targetVelocity, acceleration * Time.fixedDeltaTime);
+            body.velocity = new Vector3(horizontal.x, currentVelocity.y, horizontal.z);
         }
     }
 
@@ -53,6 +78,7 @@ namespace BadThefAuto
         private void LateUpdate()
         {
             if (Target == null) return;
+
             Vector3 focus = Target.position + Vector3.up * 0.8f;
             Vector3 desired = Target.position + offset;
             Vector3 direction = desired - focus;
@@ -61,10 +87,14 @@ namespace BadThefAuto
             if (distance > 0.01f && Physics.SphereCast(
                 focus, 0.2f, direction.normalized, out RaycastHit hit,
                 distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                desired = focus + direction.normalized * Mathf.Max(0.5f, hit.distance - collisionPadding);
+            {
+                desired = focus + direction.normalized *
+                    Mathf.Max(0.5f, hit.distance - collisionPadding);
+            }
 
             transform.position = Vector3.Lerp(
-                transform.position, desired, 1f - Mathf.Exp(-followSharpness * Time.deltaTime));
+                transform.position, desired,
+                1f - Mathf.Exp(-followSharpness * Time.deltaTime));
             transform.LookAt(focus);
         }
     }
