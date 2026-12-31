@@ -16,6 +16,7 @@ import android.graphics.PointF
 import android.graphics.Typeface
 import android.database.Cursor
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.MotionEvent
@@ -1530,6 +1531,9 @@ private class SceneViewport(
     private var downX = 0f
     private var downY = 0f
     private var moved = false
+    private var lastTapTime = 0L
+    private var lastTapX = 0f
+    private var lastTapY = 0f
     private val scaleDetector = ScaleGestureDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -1687,12 +1691,25 @@ private class SceneViewport(
             }
             MotionEvent.ACTION_UP -> {
                 if (!moved) {
-                    val nearest = objects().mapIndexed { index, item ->
-                        val p = point(item.x, item.y, item.z)
-                        val d = kotlin.math.hypot((p.x - event.x).toDouble(), (p.y - dp(22f) - event.y).toDouble())
-                        index to d
-                    }.minByOrNull { it.second }
-                    if (nearest != null && nearest.second < dp(65f)) onSelect(nearest.first)
+                    val now = SystemClock.uptimeMillis()
+                    val isDoubleTap = now - lastTapTime in 1..320 &&
+                        kotlin.math.hypot((event.x - lastTapX).toDouble(), (event.y - lastTapY).toDouble()) < dp(32f)
+                    if (isDoubleTap) {
+                        orbit = 0.55f
+                        zoom = 1f
+                        lastTapTime = 0L
+                        invalidate()
+                    } else {
+                        val nearest = objects().mapIndexed { index, item ->
+                            val p = point(item.x, item.y, item.z)
+                            val d = kotlin.math.hypot((p.x - event.x).toDouble(), (p.y - dp(22f) - event.y).toDouble())
+                            index to d
+                        }.minByOrNull { it.second }
+                        if (nearest != null && nearest.second < dp(65f)) onSelect(nearest.first)
+                        lastTapTime = now
+                        lastTapX = event.x
+                        lastTapY = event.y
+                    }
                 }
                 performClick()
                 return true
