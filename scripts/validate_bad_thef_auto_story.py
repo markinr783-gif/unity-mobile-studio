@@ -113,6 +113,7 @@ for marker, label in (
     ("10 -> if (actors.none { it.kind == 27 && it.style == 4 })", "hostage scene recovery"),
     ("12 -> if (actors.none { it.kind == 27 && it.style == 6 })", "funeral Michael recovery"),
     ("13 -> if (actors.none { it.kind == 6 && it.z > 4.0f })", "outer gate recovery"),
+    ("Recover police independently: a save may retain enemies but lose police actors.", "independent bank-yard police recovery"),
     ("5, 15 -> if (actors.none { it.kind == 19 })", "getaway car recovery"),
 ):
     if marker not in text:
