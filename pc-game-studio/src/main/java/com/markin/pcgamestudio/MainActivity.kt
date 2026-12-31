@@ -66,8 +66,12 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var headerTitle: TextView
-    private var project = StudioProject()
-    private var selectedIndex = -1
+    private var project = StudioProject().apply {
+        objects.add(SceneObject("camera-1", "Main Camera", "Camera", 0f, 1f, 5f))
+        objects.add(SceneObject("light-1", "Directional Light", "Light", 0f, 3f, 0f))
+        objects.add(SceneObject("cube-1", "Cube", "Cube"))
+    }
+    private var selectedIndex = 2
     private val accent = Color.rgb(87, 164, 255)
     private val surface = Color.rgb(26, 34, 48)
     private val panel = Color.rgb(34, 45, 62)
@@ -480,7 +484,7 @@ class MainActivity : Activity() {
     private fun projectsDirectory(): File = File(filesDir, "projects").apply { mkdirs() }
 
     private fun fileFor(name: String): File {
-        val slug = name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9_-]+"), "-").trim('-').ifBlank { "project" }
+        val slug = name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9_-]+"), "-").trim('-').ifBlank { "project-${System.currentTimeMillis()}" }
         return File(projectsDirectory(), "$slug.json")
     }
 
