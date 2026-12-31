@@ -138,7 +138,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(8))
-            setOnClickListener(action)
+            setOnClickListener { action() }
         }
         box.addView(label(glyph, 23f, accent))
         box.addView(label(caption, 10f, textMuted))
