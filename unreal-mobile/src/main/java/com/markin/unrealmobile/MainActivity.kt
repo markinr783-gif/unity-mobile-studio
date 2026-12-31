@@ -3804,6 +3804,14 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            require(CITY_MATERIAL_TEXTURE_WIDTH > 0 && CITY_MATERIAL_TEXTURE_HEIGHT > 0 &&
+                (CITY_MATERIAL_TEXTURE_WIDTH and (CITY_MATERIAL_TEXTURE_WIDTH - 1)) == 0 &&
+                (CITY_MATERIAL_TEXTURE_HEIGHT and (CITY_MATERIAL_TEXTURE_HEIGHT - 1)) == 0
+            ) { "City material mipmaps require positive power-of-two dimensions" }
+            // Discard any unrelated earlier GL error so this upload reports its own failure.
+            for (i in 0 until 8) {
+                if (GLES20.glGetError() == GLES20.GL_NO_ERROR) break
+            }
             GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
             val pixelBuffer = ByteBuffer.allocateDirect(pixels.size).order(ByteOrder.nativeOrder())
                 .put(pixels).apply { position(0) }
@@ -3812,10 +3820,16 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 CITY_MATERIAL_TEXTURE_WIDTH, CITY_MATERIAL_TEXTURE_HEIGHT, 0,
                 GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, pixelBuffer
             )
+            val uploadError = GLES20.glGetError()
+            check(uploadError == GLES20.GL_NO_ERROR) {
+                "OpenGL texture upload failed: 0x" + uploadError.toString(16)
+            }
             // Precompute mip levels so distant city surfaces stay sharper with less shimmer.
             GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
-            val uploadError = GLES20.glGetError()
-            check(uploadError == GLES20.GL_NO_ERROR) { "OpenGL texture upload failed: 0x" + uploadError.toString(16) }
+            val mipmapError = GLES20.glGetError()
+            check(mipmapError == GLES20.GL_NO_ERROR) {
+                "OpenGL mipmap generation failed: 0x" + mipmapError.toString(16)
+            }
             cityMaterialTextureId = generatedTexture
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
         } catch (error: Exception) {
