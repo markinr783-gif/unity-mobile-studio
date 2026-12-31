@@ -2438,7 +2438,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         }
         val requiredVehicleStyle = when {
             cityWorld && prologueComplete && missionStage == 4 -> 11
-            cityWorld && prologueComplete && missionStage == 10 -> 10
             else -> -1
         }
         val nearest = actors.filter { actor ->
@@ -2620,12 +2619,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             4 -> "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nНайди отмеченный мотоцикл и сядь на него. После этого вернись к Ламару.\n\nЗАДАНИЕ: забери нужный мотоцикл."
             5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nМотоцикл найден. Вернись к Ламару и заверши работу.\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
             6 -> "МИССИЯ 2 ЗАВЕРШЕНА — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nМотоцикл возвращён, Ламар выплатил вознаграждение. Следующая сюжетная глава — «Сложности» — ещё готовится."
-            7 -> "СЛОЖНОСТИ — СЛЕДУЮЩАЯ СЮЖЕТНАЯ ГЛАВА\n\nЛамар передал Франклину координаты мастерской. Над въездом горит жёлтый маяк — он отмечает нужный гараж.\n\nЗАДАНИЕ: подъедь к жёлтому маяку на машине и нажми GARAGE, чтобы проверить автомобиль."
-            8 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА ЕЩЁ РАЗРАБАТЫВАЕТСЯ\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Ламар предлагает новую ночную работу.\n\nЗАДАНИЕ: поговори с Ламаром."
-            9 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
-            10 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА: УЙТИ ОТ ПАТРУЛЯ\n\nКоробка в фургоне. Полиция ищет машину после сообщения об угоне.\n\nЗАДАНИЕ: доберись до автобусного терминала на фургоне."
-            11 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА\n\nТы добрался до терминала. Получатель ждёт возле бокового входа.\n\nЗАДАНИЕ: выйди из машины и поговори с получателем."
-            12 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА\n\nГруз передан получателю. Эта глава завершена; следующая сюжетная миссия пока не добавлена."
+            7 -> "СЛОЖНОСТИ — СЛЕДУЮЩАЯ СЮЖЕТНАЯ МИССИЯ\n\nПосле возвращения мотоцикла Франклин получает новое поручение от Симеона. Полноценная миссия ещё не активирована.\n\nЗАДАНИЕ: продолжение кампании будет доступно после обновления."
             else -> "СЛЕДУЮЩАЯ ГЛАВА КАМПАНИИ БУДЕТ ДОСТУПНА ПОСЛЕ РАСШИРЕНИЯ СЮЖЕТА."
         }
     }
@@ -2661,11 +2655,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 5 -> "REPOSSESSION: RETURN TO LAMAR"
                 6 -> "REPOSSESSION COMPLETE / COMPLICATIONS NEXT"
                 7 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
-                8 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
-                9 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
-                10 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
-                11 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
-                12 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
                 else -> "NEXT STORY CHAPTER PENDING"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
@@ -2722,13 +2711,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         if (driving) {
             drivingVehicle?.x = playerX
             drivingVehicle?.z = playerZ
-        }
-        if (cityWorld && prologueComplete && missionStage == 10 && driving &&
-            drivingVehicle?.style == 10 &&
-            distance(playerX, playerZ, 27.0f, -8.0f) < 3.2f) {
-            missionStage = 11
-            wantedLevel = 0
-            return true
         }
         if (cityWorld && !prologueComplete && prologueStage == 11 &&
             distance(playerX, playerZ, -13.0f, -15.0f) < 2.2f) {
@@ -2956,41 +2938,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
-        if (missionStage == 9) {
-            if (driving) return "ВЫЙДИ ИЗ МАШИНЫ, ЧТОБЫ ЗАБРАТЬ КОРОБКУ."
-            val cargo = actors.firstOrNull { it.kind == 4 && it.style == 10 }
-            if (cargo != null && distance(playerX, playerZ, cargo.x, cargo.z) < 1.8f) {
-                actors.remove(cargo)
-                missionStage = 10
-                wantedLevel = 2
-                return "ГРУЗ ЗАБРАН. ЛАМАР: \"Не тормози — доставь коробку на автобусный терминал. Патруль уже ищет фургон.\" / ЗАДАНИЕ: ДОБЕРИСЬ ДО ТЕРМИНАЛА НА МАШИНЕ."
-            }
-            return "НАЙДИ ЗАПЕЧАТАННУЮ КОРОБКУ У СКЛАДА."
-        }
-        if (missionStage == 10) {
-            return when {
-                driving && drivingVehicle?.style == 10 ->
-                    "ДОСТАВЬ ГРУЗ НА АВТОБУСНЫЙ ТЕРМИНАЛ — НЕ ПОТЕРЯЙ ФУРГОН."
-                driving ->
-                    "ЭТО НЕ ФУРГОН ДЛЯ ДОСТАВКИ. ВЫЙДИ И НАЙДИ НУЖНУЮ МАШИНУ."
-                else ->
-                    "СЯДЬ В ФУРГОН ДЛЯ ДОСТАВКИ И ОТВЕЗИ КОРОБКУ НА АВТОБУСНЫЙ ТЕРМИНАЛ."
-            }
-        }
-        if (missionStage == 11) {
-            if (driving) return "ОСТАНОВИСЬ У ТЕРМИНАЛА И ВЫЙДИ ИЗ МАШИНЫ."
-            val receiver = actors.firstOrNull { it.kind == 27 && it.style == 4 }
-            if (receiver != null && distance(playerX, playerZ, receiver.x, receiver.z) < 2.6f) {
-                missionStage = 12
-                cash += 1_200
-                actors.remove(receiver)
-                return "ПОЛУЧАТЕЛЬ: \"Груз на месте. Передай Ламару, что северный маршрут снова работает.\" / ДОСТАВКА ЗАВЕРШЕНА / CASH +1200"
-            }
-            return "НАЙДИ ПОЛУЧАТЕЛЯ У ТЕРМИНАЛА И ПОГОВОРИ С НИМ."
-        }
-        if (missionStage == 12) {
-            return "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА.\n\nГруз доставлен, получатель подтвердил выполнение. Ламар ждёт следующего разговора.\n\nКАМПАНИЯ ПРОДОЛЖИТСЯ В СЛЕДУЮЩЕМ ОБНОВЛЕНИИ."
-        }
         if (missionStage == 0) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.4f) {
@@ -3020,26 +2967,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                         cash += 800
                         actors.removeAll { it.kind == 19 && it.style == 11 }
                         return "ЛАМАР: \"Отлично, мотоцикл на месте. Вот твоя оплата. Дальше будет сложнее.\" / CASH +800 / ВОЗВРАЩЕНИЕ УГНАННОГО ЗАВЕРШЕНО"
-                    }
-                    8 -> {
-                        missionStage = 9
-                        val cargoMesh = mergeCityMeshes(
-                            bankBox(0f, -0.22f, 0f, 0.42f, 0.30f, 0.38f),
-                            bankBox(0f, 0.10f, 0f, 0.45f, 0.045f, 0.41f),
-                            bankBox(0f, 0.10f, 0.39f, 0.045f, 0.22f, 0.025f),
-                            bankBox(0f, -0.22f, -0.39f, 0.045f, 0.22f, 0.025f)
-                        )
-                        actors.add(WorldActor(4, -21.0f, 24.0f, cargoMesh, style = 10))
-                        val deliveryVan = mergeCityMeshes(
-                            bankBox(0f, -0.36f, 0f, 0.86f, 0.34f, 1.36f),
-                            bankBox(0f, 0.02f, -0.28f, 0.72f, 0.40f, 0.66f),
-                            bankBox(0f, -0.02f, 0.78f, 0.58f, 0.20f, 0.24f),
-                            bankBox(0f, 0.03f, -0.96f, 0.58f, 0.18f, 0.16f)
-                        )
-                        // style=10 marks the mission vehicle; other cars cannot complete this delivery.
-                        actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4, style = 10))
-                        actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
-                        return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
                     }
                 }
             }
@@ -3344,11 +3271,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                             distance(actor.x, actor.z, 1.4f, 22.8f) < 2.0f)
                 }
             }
-            if (cityWorld && prologueComplete && missionStage in 9..11 &&
-                actors.none { it.kind == 27 && it.style == 4 }) {
-                // Older saves could already be delivering when the terminal receiver was introduced.
-                actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
-            }
             if (cityWorld && prologueComplete && missionStage == 4 &&
                 actors.none { it.kind == 19 && it.style == 11 }) {
                 // Restore the repossession target for older saves stranded in the removed pickup quest.
@@ -3361,7 +3283,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 )
                 actors.add(WorldActor(19, -11.5f, -8.5f, repossessionBike, paint = 1, style = 11))
             }
-            if (cityWorld && prologueComplete && missionStage == 10 &&
                 actors.none { it.kind == 19 && it.style == 10 }) {
                 // Older saves stored all vehicles without a mission marker.
                 // Tag the vehicle nearest the saved player location to keep a delivery
@@ -4017,18 +3938,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             }
             7 -> {
                 // Waiting for the next canonical story mission; no workshop marker.
-            }
-            9 -> {
-                objectiveKind = 4
-                objectiveStyle = 10
-            }
-            10 -> {
-                objectiveX = 27.0f
-                objectiveZ = -8.0f
-            }
-            11, 15 -> {
-                objectiveKind = 27
-                objectiveStyle = 4
             }
             13 -> {
                 objectiveKind = 4

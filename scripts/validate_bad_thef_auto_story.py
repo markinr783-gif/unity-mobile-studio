@@ -36,7 +36,7 @@ if not story:
     errors.append("Could not locate the missionStage branch in storyText().")
 else:
     stages = {int(n) for n in re.findall(r'^\s*(\d+)\s*->', story.group(1), re.M)}
-    missing = sorted(set(range(13)) - stages)
+    missing = sorted(set(range(8)) - stages)
     if missing:
         errors.append(f"storyText() has no explicit description for mission stages: {missing}")
 
@@ -93,7 +93,7 @@ for stale in ("СЛЕДЫ В МАСТЕРСКОЙ", "НОЧНАЯ ДОСТАВК
         errors.append(f"Rejected mission remains visible: {stale}.")
 if "Есть ещё одна мотоцикл" in text:
     errors.append("Lamar's motorcycle dialogue has incorrect Russian gender agreement.")
-# Never add a remaining-police counter to combat UI.
+# Rejected placeholder jobs must not remain in dialogue or active mission logic.\nfor stale in ("следы в мастерской", "ночная доставка", "автобусный терминал", "запечатанную коробку", "deliveryVan", "NIGHT DELIVERY"):\n    if stale.lower() in text.lower():\n        errors.append(f"Rejected placeholder mission remains: {stale}.")\n\n# Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")
 
@@ -252,5 +252,5 @@ if errors:
     sys.exit(1)
 
 print("Bad Thef Auto validation passed.")
-print("Checked: save bounds/version, all 13 mission UI stages, no police-left counter,")
+print("Checked: save bounds/version, all 8 supported mission UI stages, no police-left counter,")
 print("optional pickup isolation, v4 save migration, city OBJ integrity and live RGB texture materials.")
