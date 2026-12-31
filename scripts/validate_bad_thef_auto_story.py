@@ -50,7 +50,7 @@ if "runCatching { renderer.save() }" not in text or "Autosave skipped; previous 
 # Every active early-city objective must have a matching non-blocking navigation target.
 for marker, label in (
     ("0, 3, 5 -> {", "Lamar objective navigation"),
-    ("7, 9 -> {", "Simeon return/contact navigation"),
+    ("6, 7, 9 -> {", "Simeon return/contact navigation"),
     ("8 -> {", "marked De Santa SUV navigation"),
     ("1 -> objectiveKind = 19", "first vehicle objective navigation"),
     ("objectiveStyle = 11", "Repossession vehicle navigation"),
