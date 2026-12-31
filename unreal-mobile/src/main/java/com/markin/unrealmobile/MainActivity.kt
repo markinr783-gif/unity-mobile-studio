@@ -2389,10 +2389,24 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                     actors.removeAll { it.kind == 27 && it.style == 9 }
                 }
                 val keepPolice = if (wantedLevel == 0) 0 else (1 + wantedLevel / 2).coerceAtMost(3)
-                actors.filter { it.kind == 22 }
-                    .sortedByDescending { distance(playerX, playerZ, it.x, it.z) }
-                    .drop(keepPolice)
-                    .forEach { actors.remove(it) }
+                // Keep the closest patrol cars without allocating a sorted copy.
+                var policeCount = 0
+                for (actor in actors) if (actor.kind == 22) policeCount++
+                while (policeCount > keepPolice) {
+                    var farthestPolice: WorldActor? = null
+                    var farthestDistance = -1f
+                    for (actor in actors) {
+                        if (actor.kind != 22) continue
+                        val range = distance(playerX, playerZ, actor.x, actor.z)
+                        if (range > farthestDistance) {
+                            farthestDistance = range
+                            farthestPolice = actor
+                        }
+                    }
+                    val removePolice = farthestPolice ?: break
+                    actors.remove(removePolice)
+                    policeCount--
+                }
             }
         } else {
             wantedEscapeStartNanos = 0L
@@ -2743,11 +2757,27 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             }
             return true
         }
-        val found = actors.filter { it.kind == 2 && distance(playerX, playerZ, it.x, it.z) < 0.58f }
-        if (found.isNotEmpty()) {
-            actors.removeAll(found.toSet())
-            score += found.size
-            cash += found.size * 100
+        var collectedCoins = 0
+        var collectedKits = 0
+        // Remove collected items through the iterator in one pass; avoid temporary
+        // filtered lists and sets when the player walks through pickup clusters.
+        val actorIterator = actors.iterator()
+        while (actorIterator.hasNext()) {
+            val actor = actorIterator.next()
+            when {
+                actor.kind == 2 && distance(playerX, playerZ, actor.x, actor.z) < 0.58f -> {
+                    actorIterator.remove()
+                    collectedCoins++
+                }
+                actor.kind == 25 && distance(playerX, playerZ, actor.x, actor.z) < 0.78f -> {
+                    actorIterator.remove()
+                    collectedKits++
+                }
+            }
+        }
+        if (collectedCoins > 0) {
+            score += collectedCoins
+            cash += collectedCoins * 100
             if (cityWorld && !prologueComplete && prologueStage == 3 && score >= coinTarget) {
                 prologueStage = 4
                 selectedHero = 2
@@ -2757,14 +2787,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 actors.add(WorldActor(27, 0f, -2.0f, style = 6))
                 actors.add(WorldActor(3, 1.3f, -2.0f, style = 4))
             }
-            // City pickups after the prologue are optional cash bonuses only.
-            // They must never advance the campaign into the removed, non-canonical
-            // data-drive storyline. The next canonical story mission is Repossession.
+            // City pickups remain optional cash bonuses after the prologue.
         }
-        val foundKits = actors.filter { it.kind == 25 && distance(playerX, playerZ, it.x, it.z) < 0.78f }
-        if (foundKits.isNotEmpty()) {
-            actors.removeAll(foundKits.toSet())
-            medkitInventory = (medkitInventory + foundKits.size).coerceAtMost(9)
+        if (collectedKits > 0) {
+            medkitInventory = (medkitInventory + collectedKits).coerceAtMost(9)
         }
 
         // Optional city pickups do not control canonical story progression.
