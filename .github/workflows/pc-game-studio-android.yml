@@ -61,7 +61,7 @@ jobs:
           cp "$APK_PATH" artifacts/PC-Game-Studio-debug.apk
           test -s artifacts/PC-Game-Studio-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/PC-Game-Studio-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/PC-Game-Studio-debug.apk | grep -F "package: name='com.markin.pcgamestudio' versionCode='14' versionName='0.14.0'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/PC-Game-Studio-debug.apk | grep -F "package: name='com.markin.pcgamestudio' versionCode='15' versionName='0.15.0'"
           sha256sum artifacts/PC-Game-Studio-debug.apk > artifacts/SHA256SUMS.txt
           ls -lh artifacts/PC-Game-Studio-debug.apk
 
