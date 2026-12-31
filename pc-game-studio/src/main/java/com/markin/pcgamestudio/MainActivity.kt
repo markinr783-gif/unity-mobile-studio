@@ -1090,7 +1090,7 @@ class MainActivity : Activity() {
             val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             if (flags != 0) runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
             val directory = File(filesDir, "windows-programs").apply { mkdirs() }
-            val safeName = name.replace(Regex("[^\\\\p{L}\\\\p{N}._ -]"), "_").take(120)
+            val safeName = name.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").take(120)
             val target = File(directory, safeName)
             contentResolver.openInputStream(uri)?.use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
