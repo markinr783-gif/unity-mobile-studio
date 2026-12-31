@@ -16,6 +16,14 @@ if '.put("missionStage", missionStage)' not in text:
     errors.append("missionStage is not persisted.")
 if '.put("storyVersion", 14)' not in text:
     errors.append("Story save version marker is missing or unexpectedly changed.")
+if 'val style = item.optInt("style", 0).coerceIn(0, 12)' not in text:
+    errors.append("Saved actor styles 11 and 12 are not preserved for mission vehicles.")
+for marker, label in (
+    ("distance(it.x, it.z, -11.5f, -8.5f) < 0.75f", "legacy Repossession bike duplicate cleanup"),
+    ("distance(it.x, it.z, 12.0f, -10.5f) < 0.75f", "legacy Complications SUV duplicate cleanup"),
+):
+    if marker not in text:
+        errors.append(f"Save migration is missing {label}.")
 if 'require(currentVersion in 1..4)' not in text:
     errors.append("The OBJ loader does not accept city expansion version 4.")
 if 'cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 4)' not in text:
