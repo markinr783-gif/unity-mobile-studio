@@ -162,3 +162,12 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Added migration lookup for projects saved by earlier builds with timestamp-based filenames.
 - Prevented duplication from exceeding the 300-object scene limit.
 - Creating a project with an existing filename now asks before replacing it.
+
+
+## PC Game Studio Mobile 0.4.0
+
+- Desktop now launches in Android immersive full-screen mode, hiding the status and navigation bars; system bars can be temporarily revealed with the Android edge gesture.
+- Added a Windows EXE area to the desktop and Start menu.
+- Users can choose an `.exe` document through Android's system picker and save a private copy in the app.
+- Added a guarded "try to open" handoff to an installed compatible app when one is registered.
+- Important limitation: Android does not execute Windows EXE files natively. Wine/x86 compatibility runtime is not bundled, so this release provides EXE selection/import and handoff only, not a built-in Windows emulator.
