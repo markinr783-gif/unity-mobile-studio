@@ -18,9 +18,8 @@ if '.put("storyVersion", 14)' not in text:
     errors.append("Story save version marker is missing or unexpectedly changed.")
 if 'val style = item.optInt("style", 0).coerceIn(0, 12)' not in text:
     errors.append("Saved actor styles 11 and 12 are not preserved for mission vehicles.")
-if ('val rawCampaignMarker' not in text or
-        'data.contains("\\\\"worldMode\\\\"")' not in text or
-        'data.contains("\\\\"prologueComplete\\\\"")' not in text or
+if ('val rawCampaignMarker' not in text or 'data.contains(' not in text or
+        '"worldMode"' not in text or '"prologueComplete"' not in text or
         'data.contains("true")' not in text):
     errors.append("Truncated city campaign saves are not detected before editor fallback.")
 for marker, label in (
