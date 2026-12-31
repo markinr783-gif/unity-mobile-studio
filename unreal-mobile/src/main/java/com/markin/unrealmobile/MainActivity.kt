@@ -2701,7 +2701,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 4 -> if (driving && drivingVehicle?.style == 11) "REPOSSESSION: RETURN TO LAMAR" else "REPOSSESSION: FIND THE MARKED MOTORCYCLE"
                 5 -> "REPOSSESSION: RETURN TO LAMAR"
                 6 -> "REPOSSESSION COMPLETE / COMPLICATIONS NEXT"
-                7 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
+                7 -> "COMPLICATIONS: TALK TO SIMEON"
+                8 -> "COMPLICATIONS: FIND THE DE SANTA SUV"
+                9 -> if (driving && drivingVehicle?.style == 12) "COMPLICATIONS: RETURN SUV TO SIMEON" else "COMPLICATIONS: GET BACK TO THE SUV"
+                10 -> "COMPLICATIONS COMPLETE"
                 else -> "NEXT STORY CHAPTER PENDING"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
@@ -3457,6 +3460,19 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                     if (actors.none { it.kind == 27 && it.style == style }) {
                         actors.add(WorldActor(27, position.first, position.second, style = style))
                     }
+                }
+                // Restore the active Complications contact and marked SUV if an older
+                // or interrupted save lost either mission actor.
+                if (missionStage in 7..9 && actors.none { it.kind == 27 && it.style == 12 }) {
+                    actors.add(WorldActor(27, -1.55f, 5.05f, style = 12))
+                }
+                if (missionStage in 8..9 && actors.none { it.kind == 19 && it.style == 12 }) {
+                    val suv = mergeCityMeshes(
+                        bankBox(0f, -0.36f, 0f, 0.84f, 0.34f, 1.38f),
+                        bankBox(0f, -0.05f, -0.12f, 0.52f, 0.31f, 0.72f),
+                        bankBox(0f, 0.13f, -0.12f, 0.50f, 0.045f, 0.16f)
+                    )
+                    actors.add(WorldActor(19, 12.0f, -10.5f, suv, paint = 2, style = 12))
                 }
             }
             // Add only newer district content; older assets already saved in the city remain untouched.
