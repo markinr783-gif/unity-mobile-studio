@@ -251,6 +251,8 @@ The existing project editor, scene manipulation, save/load and export flows rema
 
 ## PC Game Studio 0.16.0
 
+- Follow-up build fix: project save/load functions now explicitly return their success result from the `try` expression.
+
 - Project loading now reports success/failure to its callers; an invalid or damaged project no longer navigates away from the file list.
 - Startup migration only removes the legacy project file after the migrated copy has been saved successfully.
 - Project export now stops if saving fails, instead of potentially exporting stale on-disk data.
