@@ -3532,7 +3532,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             val rawCampaignMarker =
                 (data.contains("\"worldMode\"") && data.contains("\"city\"")) ||
                     (data.contains("\"prologueComplete\"") && data.contains("true"))
-            val shouldRecoverCampaign = data.length > 8_000_000 || rawCampaignMarker ||
+            val shouldRecoverCampaign = rawCampaignMarker ||
                 runCatching {
                     JSONObject(data).optString("worldMode", "custom") == "city"
                 }.getOrDefault(false)
