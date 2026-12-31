@@ -2696,11 +2696,21 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         val wasCovering = covering
         if (kotlin.math.abs(dx) + kotlin.math.abs(dz) > 0.001f) covering = false
         val speed = if (driving) 2.0f else if (sprinting) 1.55f else 1.0f
-        // Normalize diagonal input so moving diagonally is never faster than moving straight.
+        // Normalize diagonal input, then rotate it into camera-relative world space.
+        // UP always moves away from the camera and LEFT/RIGHT stay screen-relative
+        // after the player rotates the view around the character.
         val inputLength = sqrt(dx * dx + dz * dz)
         if (inputLength < 0.001f) return false
-        val moveX = dx / inputLength * minOf(inputLength, 1f) * speed
-        val moveZ = dz / inputLength * minOf(inputLength, 1f) * speed
+        val inputMagnitude = minOf(inputLength, 1f)
+        val inputRight = dx / inputLength * inputMagnitude
+        val inputForward = -dz / inputLength * inputMagnitude
+        val movementYaw = Math.toRadians(angleY.toDouble())
+        val movementCos = cos(movementYaw).toFloat()
+        val movementSin = sin(movementYaw).toFloat()
+        val directionX = inputRight * movementCos - inputForward * movementSin
+        val directionZ = -inputRight * movementSin - inputForward * movementCos
+        val moveX = directionX * speed
+        val moveZ = directionZ * speed
         val worldLimit = when {
                 cityWorld && !prologueComplete -> 18.0f
                 cityWorld -> 31.5f
@@ -2723,9 +2733,9 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         playerZ = resolvedZ
         // Track the actual movement heading on foot and in vehicles. Police pursuit
         // prediction uses this vector, so it must follow the car rather than stale foot input.
-        val directionLength = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
-        lastPlayerDirectionX = dx / directionLength
-        lastPlayerDirectionZ = dz / directionLength
+        val directionLength = sqrt(directionX * directionX + directionZ * directionZ).coerceAtLeast(0.001f)
+        lastPlayerDirectionX = directionX / directionLength
+        lastPlayerDirectionZ = directionZ / directionLength
         if (!driving) {
             lastPlayerMoveNanos = System.nanoTime()
         }
@@ -3775,14 +3785,22 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         val snapshotCount = renderActorSnapshotCount
         val snapshotPlayerX = renderSnapshotPlayerX
         val snapshotPlayerZ = renderSnapshotPlayerZ
-        // Lower, closer third-person framing replaces the elevated editor-like view.
-        Matrix.setLookAtM(view, 0, snapshotPlayerX, 1.95f, snapshotPlayerZ + 4.9f,
+        // Orbit the third-person camera around the player. Touch-drag angles now
+        // affect the whole world view (not just the editor grid), with a safe pitch
+        // range that keeps the horizon and player visible on small phone screens.
+        val cameraYawRadians = Math.toRadians(angleY.toDouble())
+        val cameraPitchDegrees = (18f + (angleX + 25f) * 0.7f).coerceIn(6f, 55f)
+        val cameraPitchRadians = Math.toRadians(cameraPitchDegrees.toDouble())
+        val cameraDistance = 5.15f
+        val cameraHorizontal = cameraDistance * cos(cameraPitchRadians).toFloat()
+        val cameraX = snapshotPlayerX + sin(cameraYawRadians).toFloat() * cameraHorizontal
+        val cameraY = 0.35f + cameraDistance * sin(cameraPitchRadians).toFloat()
+        val cameraZ = snapshotPlayerZ + cos(cameraYawRadians).toFloat() * cameraHorizontal
+        Matrix.setLookAtM(view, 0, cameraX, cameraY, cameraZ,
             snapshotPlayerX, 0.35f, snapshotPlayerZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
         Matrix.setIdentityM(model, 0)
-        Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)
-        Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f)
-        if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, renderGridColor, model)
+        if (showGrid) draw(grid, GLES20.GL_LINES, grid.capacity() / 3, renderGridColor, combine(model))
         for (actorIndex in 0 until snapshotCount) {
             val actor = snapshotActors[actorIndex] ?: continue
             if (driving && actor.kind == 19 && distance(actor.x, actor.z, snapshotPlayerX, snapshotPlayerZ) < 0.15f) {
