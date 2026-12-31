@@ -3800,7 +3800,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             generatedTexture = texture[0]
             check(generatedTexture != 0) { "OpenGL could not allocate the city material texture" }
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, generatedTexture)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
@@ -3812,6 +3812,8 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 CITY_MATERIAL_TEXTURE_WIDTH, CITY_MATERIAL_TEXTURE_HEIGHT, 0,
                 GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, pixelBuffer
             )
+            // Precompute mip levels so distant city surfaces stay sharper with less shimmer.
+            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
             val uploadError = GLES20.glGetError()
             check(uploadError == GLES20.GL_NO_ERROR) { "OpenGL texture upload failed: 0x" + uploadError.toString(16) }
             cityMaterialTextureId = generatedTexture
