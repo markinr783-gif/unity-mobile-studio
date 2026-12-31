@@ -66,7 +66,7 @@ for marker, label in (
     ("missionStage == 7", "Simeon briefing interaction"),
     ("missionStage == 9", "Simeon vehicle return interaction"),
     ("actors.add(WorldActor(19, 12.0f, -10.5f, suv, paint = 2, style = 12))", "mission SUV spawn"),
-    ('СИМЕОН: "Заберёшь внедорожник у дома Де Санта.', "original Complications briefing"),
+    ("Заберёшь внедорожник у дома Де Санта.", "original Complications briefing"),
     ("СЛОЖНОСТИ ЗАВЕРШЕНЫ", "Complications completion"),
     ("missionStage in 7..9 && actors.none { it.kind == 27 && it.style == 12 }", "Simeon save recovery"),
     ("missionStage in 8..9 && actors.none { it.kind == 19 && it.style == 12 }", "SUV save recovery"),
