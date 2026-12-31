@@ -1405,11 +1405,15 @@ class MainActivity : Activity() {
                     .put("material", item.material))
             }
             rootJson.put("objects", array)
+            val serialized = rootJson.toString(2)
+            require(serialized.toByteArray(Charsets.UTF_8).size in 1..MAX_PROJECT_FILE_BYTES.toInt()) {
+                "Размер проекта превышает 2 МБ"
+            }
             val target = fileFor(project.name)
             val temp = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.tmp")
             val backup = File(projectsDirectory(), "${target.name}.backup")
             try {
-                temp.writeText(rootJson.toString(2), Charsets.UTF_8)
+                temp.writeText(serialized, Charsets.UTF_8)
                 if (backup.exists()) {
                     if (!target.exists()) {
                         if (!backup.renameTo(target)) {
@@ -1437,7 +1441,9 @@ class MainActivity : Activity() {
             }
             true
         } catch (error: Exception) {
-            Toast.makeText(this, "Ошибка сохранения: ${error.message}", Toast.LENGTH_LONG).show()
+            if (showToast) {
+                Toast.makeText(this, "Ошибка сохранения: ${error.message}", Toast.LENGTH_LONG).show()
+            }
             false
         }
     }
