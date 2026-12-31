@@ -75,7 +75,11 @@ class MainActivity : Activity() {
     private lateinit var desktop: FrameLayout
     private lateinit var appWindow: LinearLayout
     private lateinit var startMenu: LinearLayout
+    private lateinit var startMenuProjectLabel: TextView
+    private var openCodeEditor: EditText? = null
     private var windowExpanded = false
+    private var windowX = 0
+    private var windowY = 0
     private var project = StudioProject().apply {
         objects.add(SceneObject("camera-1", "Main Camera", "Camera", 0f, 1f, 5f))
         objects.add(SceneObject("light-1", "Directional Light", "Light", 0f, 3f, 0f))
@@ -171,7 +175,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         titleBar.addView(headerTitle, LinearLayout.LayoutParams(0, dp(42), 1f))
+        attachWindowDrag(headerTitle)
         titleBar.addView(windowControl("—", "Свернуть") {
+            saveOpenCodeEditor()
             appWindow.visibility = View.GONE
         })
         titleBar.addView(windowControl("□", "Развернуть") {
@@ -179,6 +185,7 @@ class MainActivity : Activity() {
             updateWindowBounds()
         })
         titleBar.addView(windowControl("×", "Закрыть") {
+            saveOpenCodeEditor()
             appWindow.visibility = View.GONE
             windowExpanded = false
             updateWindowBounds()
@@ -214,7 +221,8 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
         startMenu.addView(heading("Добро пожаловать", 19f))
-        startMenu.addView(label(project.name, 12f, textMuted))
+        startMenuProjectLabel = label(project.name, 12f, textMuted)
+        startMenu.addView(startMenuProjectLabel)
         startMenu.addView(label("ПРИЛОЖЕНИЯ", 10f, accent).apply {
             setPadding(0, dp(12), 0, dp(5))
         })
@@ -287,6 +295,60 @@ class MainActivity : Activity() {
         root.addView(taskbar, LinearLayout.LayoutParams(-1, dp(50)))
 
         setContentView(root)
+        desktop.post {
+            if (windowX == 0) windowX = dp(98)
+            if (windowY == 0) windowY = dp(30)
+            updateWindowBounds()
+        }
+    }
+
+    private fun attachWindowDrag(handle: View) {
+        var downRawX = 0f
+        var downRawY = 0f
+        var downLeft = 0
+        var downTop = 0
+        handle.setOnTouchListener { _, event ->
+            val params = appWindow.layoutParams as? FrameLayout.LayoutParams
+                ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (windowExpanded || appWindow.visibility != View.VISIBLE) {
+                        false
+                    } else {
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        downLeft = params.leftMargin
+                        downTop = params.topMargin
+                        appWindow.bringToFront()
+                        true
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (windowExpanded) {
+                        false
+                    } else {
+                        val maxLeft = (desktop.width - appWindow.width).coerceAtLeast(0)
+                        val maxTop = (desktop.height - appWindow.height).coerceAtLeast(0)
+                        windowX = (downLeft + event.rawX - downRawX).toInt().coerceIn(0, maxLeft)
+                        windowY = (downTop + event.rawY - downRawY).toInt().coerceIn(0, maxTop)
+                        params.gravity = Gravity.TOP or Gravity.START
+                        params.leftMargin = windowX
+                        params.topMargin = windowY
+                        appWindow.layoutParams = params
+                        true
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> !windowExpanded
+                else -> !windowExpanded
+            }
+        }
+    }
+
+    private fun saveOpenCodeEditor() {
+        val editor = openCodeEditor ?: return
+        project.script = editor.text?.toString().orEmpty()
+        openCodeEditor = null
+        saveProject(showToast = false)
     }
 
     private fun windowControl(symbol: String, description: String, action: () -> Unit): TextView =
@@ -375,18 +437,38 @@ class MainActivity : Activity() {
 
     private fun updateWindowBounds() {
         val params = appWindow.layoutParams as FrameLayout.LayoutParams
-        params.leftMargin = if (windowExpanded) dp(4) else dp(94)
-        params.topMargin = if (windowExpanded) dp(4) else dp(48)
-        params.rightMargin = if (windowExpanded) dp(4) else dp(12)
-        params.bottomMargin = if (windowExpanded) dp(4) else dp(12)
+        params.gravity = Gravity.TOP or Gravity.START
+        if (windowExpanded) {
+            params.width = -1
+            params.height = -1
+            params.leftMargin = dp(4)
+            params.topMargin = dp(4)
+            params.rightMargin = dp(4)
+            params.bottomMargin = dp(4)
+        } else {
+            val availableWidth = desktop.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val availableHeight = desktop.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+            params.width = (availableWidth - dp(160)).coerceAtLeast(dp(300))
+                .coerceAtMost((availableWidth - dp(8)).coerceAtLeast(dp(1)))
+            params.height = (availableHeight - dp(54)).coerceAtLeast(dp(220))
+                .coerceAtMost((availableHeight - dp(8)).coerceAtLeast(dp(1)))
+            params.leftMargin = windowX.coerceIn(0, (availableWidth - params.width).coerceAtLeast(0))
+            params.topMargin = windowY.coerceIn(0, (availableHeight - params.height).coerceAtLeast(0))
+            params.rightMargin = 0
+            params.bottomMargin = 0
+            windowX = params.leftMargin
+            windowY = params.topMargin
+        }
         appWindow.layoutParams = params
     }
 
     private fun launchDesktopApp(title: String, render: () -> Unit) {
+        saveOpenCodeEditor()
         startMenu.visibility = View.GONE
         appWindow.visibility = View.VISIBLE
         windowExpanded = false
         updateWindowBounds()
+        appWindow.bringToFront()
         headerTitle.text = "PC GAME STUDIO  /  $title"
         content.removeAllViews()
         render()
@@ -394,9 +476,11 @@ class MainActivity : Activity() {
 
     private fun toggleStartMenu() {
         startMenu.visibility = if (startMenu.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        if (startMenu.visibility == View.VISIBLE) startMenu.bringToFront()
     }
 
     private fun showDesktop() {
+        saveOpenCodeEditor()
         appWindow.visibility = View.GONE
         startMenu.visibility = View.GONE
         windowExpanded = false
@@ -520,6 +604,7 @@ class MainActivity : Activity() {
                 project.objects.add(SceneObject("cube-1", "Cube", "Cube", 0f, 0f, 0f, 1f, 0f, 0))
                 selectedIndex = 2
                 saveProject()
+                if (::startMenuProjectLabel.isInitialized) startMenuProjectLabel.text = project.name
                 showHome()
             }
             .show()
@@ -675,6 +760,7 @@ class MainActivity : Activity() {
 
     private fun showCode() {
         resetScreen("CODE EDITOR")
+        openCodeEditor = null
         content.addView(heading("main.js", 18f))
         content.addView(label("JavaScript • исходный код проекта", 12f, textMuted))
         val editor = EditText(this).apply {
@@ -691,6 +777,7 @@ class MainActivity : Activity() {
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
+        openCodeEditor = editor
         content.addView(editor, LinearLayout.LayoutParams(-1, 0, 1f).apply {
             setMargins(0, dp(10), 0, dp(8))
         })
@@ -758,7 +845,7 @@ class MainActivity : Activity() {
         return File(projectsDirectory(), "$slug.json")
     }
 
-    private fun saveProject() {
+    private fun saveProject(showToast: Boolean = true) {
         try {
             val rootJson = JSONObject()
                 .put("schema", "pc-game-studio/project-v1")
@@ -776,7 +863,9 @@ class MainActivity : Activity() {
             fileFor(project.name).writeText(rootJson.toString(2), Charsets.UTF_8)
             getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
                 .putString("last_project", project.name).apply()
-            Toast.makeText(this, "Проект сохранён на телефоне", Toast.LENGTH_SHORT).show()
+            if (showToast) {
+                Toast.makeText(this, "Проект сохранён на телефоне", Toast.LENGTH_SHORT).show()
+            }
         } catch (error: Exception) {
             Toast.makeText(this, "Ошибка сохранения: ${error.message}", Toast.LENGTH_LONG).show()
         }
@@ -816,6 +905,7 @@ class MainActivity : Activity() {
             selectedIndex = project.objects.lastIndex
             getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
                 .putString("last_project", project.name).apply()
+            if (::startMenuProjectLabel.isInitialized) startMenuProjectLabel.text = project.name
             Toast.makeText(this, "Открыт проект: ${project.name}", Toast.LENGTH_SHORT).show()
         } catch (error: Exception) {
             Toast.makeText(this, "Не удалось открыть проект: ${error.message}", Toast.LENGTH_LONG).show()
