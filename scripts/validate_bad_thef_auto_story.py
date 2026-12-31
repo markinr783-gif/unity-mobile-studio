@@ -16,6 +16,12 @@ if '.put("missionStage", missionStage)' not in text:
     errors.append("missionStage is not persisted.")
 if '.put("storyVersion", 11)' not in text:
     errors.append("Story save version marker is missing or unexpectedly changed.")
+if 'require(currentVersion in 1..4)' not in text:
+    errors.append("The OBJ loader does not accept city expansion version 4.")
+if 'cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 4)' not in text:
+    errors.append("Saved city expansion version is not preserved through version 4.")
+if 'if (cityWorld && prologueComplete && cityExpansionVersion < 4)' not in text:
+    errors.append("Existing city saves will not receive missing version 4 landmarks.")
 
 # storyText() must explicitly describe every supported post-prologue stage.
 story = re.search(r'fun storyText\(\).*?return when \(missionStage\) \{(.*?)\n        \}', text, re.S)
@@ -47,6 +53,7 @@ else:
     total_float_count = 0
     max_group_floats = 0
     total_faces = 0
+    version4_groups = []
     for line_number, raw in enumerate(asset.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.strip()
         parts = line.split()
@@ -71,8 +78,10 @@ else:
                     version = int(fields[4]) if len(fields) == 5 else 1
                     if not (math.isfinite(x) and math.isfinite(z) and abs(x) <= 40 and abs(z) <= 40):
                         errors.append(f"Invalid OBJ group position at line {line_number}.")
-                    if kind not in (17, 18, 26) or version not in (1, 2, 3):
+                    if kind not in (17, 18, 26) or version not in (1, 2, 3, 4):
                         errors.append(f"Unsupported OBJ group kind/version at line {line_number}.")
+                    if version == 4:
+                        version4_groups.append((fields[0], kind, x, z))
                 except ValueError:
                     errors.append(f"Non-numeric OBJ group metadata at line {line_number}.")
         elif parts[0] == "v":
@@ -112,6 +121,19 @@ else:
     total_float_count += group_float_count
     if not 1 <= group_count <= 64:
         errors.append(f"City OBJ has {group_count} groups; renderer supports 1..64.")
+    expected_v4 = {
+        ("VESPUCCI_CIVIC_LIBRARY_SHELL", 17, 0.0, 22.0),
+        ("VESPUCCI_CIVIC_LIBRARY_GLASS", 18, 0.0, 22.0),
+        ("VESPUCCI_CIVIC_LIBRARY_TRIM", 26, 0.0, 22.0),
+        ("WESTSIDE_FILM_EXCHANGE_SHELL", 17, -24.0, 16.0),
+        ("WESTSIDE_FILM_EXCHANGE_GLASS", 18, -24.0, 16.0),
+        ("WESTSIDE_FILM_EXCHANGE_TRIM", 26, -24.0, 16.0),
+        ("EAST_LOS_SANTOS_EMERGENCY_HUB_SHELL", 17, 24.0, -16.0),
+        ("EAST_LOS_SANTOS_EMERGENCY_HUB_GLASS", 18, 24.0, -16.0),
+        ("EAST_LOS_SANTOS_EMERGENCY_HUB_TRIM", 26, 24.0, -16.0),
+    }
+    if set(version4_groups) != expected_v4:
+        errors.append("Version 4 city landmark groups are missing, duplicated or misplaced.")
     if group_count and group_faces == 0:
         errors.append("The final OBJ group contains no faces.")
     if max_group_floats > 300_000:
@@ -129,4 +151,4 @@ if errors:
 
 print("Bad Thef Auto validation passed.")
 print("Checked: save bounds/version, all 13 mission UI stages, no police-left counter,")
-print("optional pickup isolation, and city OBJ groups/vertices/faces/index/mesh limits.")
+print("optional pickup isolation, v4 save migration, and city OBJ groups/vertices/faces/index/mesh limits.")
