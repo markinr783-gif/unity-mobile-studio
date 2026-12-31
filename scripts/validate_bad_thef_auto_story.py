@@ -175,6 +175,9 @@ for marker, label in (
     if marker not in text:
         errors.append(f"Renderer is missing {label}.")
 
+if text.count("varying mediump vec2 vTexCoord;") != 2:
+    errors.append("Vertex and fragment shaders must use matching mediump texture-coordinate varyings.")
+
 if errors:
     print("Bad Thef Auto validation FAILED:")
     for error in errors:

@@ -3650,8 +3650,8 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         graphicsError = null
         program = 0
-        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; varying vec2 vTexCoord; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); vTexCoord=vec2(aPosition.x+aPosition.y*0.55,aPosition.z+aPosition.y*0.37)*0.74; }"
-        val fragment = "precision mediump float; uniform vec4 uColor; uniform sampler2D uCityMaterials; uniform float uTextureEnabled; uniform float uMaterialIndex; varying vec2 vTexCoord; void main(){ if(uTextureEnabled>0.5){ vec2 tileOffset; if(uMaterialIndex<0.5) tileOffset=vec2(0.0,0.0); else if(uMaterialIndex<1.5) tileOffset=vec2(0.5,0.0); else if(uMaterialIndex<2.5) tileOffset=vec2(0.0,0.5); else tileOffset=vec2(0.5,0.5); vec2 uv=tileOffset+vec2(0.01)+fract(vTexCoord)*0.48; vec3 surface=texture2D(uCityMaterials,uv).rgb; gl_FragColor=vec4(mix(uColor.rgb,surface,0.88),uColor.a); } else { gl_FragColor=uColor; } }"
+        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; varying mediump vec2 vTexCoord; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); vTexCoord=vec2(aPosition.x+aPosition.y*0.55,aPosition.z+aPosition.y*0.37)*0.74; }"
+        val fragment = "precision mediump float; uniform vec4 uColor; uniform sampler2D uCityMaterials; uniform float uTextureEnabled; uniform float uMaterialIndex; varying mediump vec2 vTexCoord; void main(){ if(uTextureEnabled>0.5){ vec2 tileOffset; if(uMaterialIndex<0.5) tileOffset=vec2(0.0,0.0); else if(uMaterialIndex<1.5) tileOffset=vec2(0.5,0.0); else if(uMaterialIndex<2.5) tileOffset=vec2(0.0,0.5); else tileOffset=vec2(0.5,0.5); vec2 uv=tileOffset+vec2(0.01)+fract(vTexCoord)*0.48; vec3 surface=texture2D(uCityMaterials,uv).rgb; gl_FragColor=vec4(mix(uColor.rgb,surface,0.88),uColor.a); } else { gl_FragColor=uColor; } }"
 
         val vs = try {
             compile(GLES20.GL_VERTEX_SHADER, vertex)
