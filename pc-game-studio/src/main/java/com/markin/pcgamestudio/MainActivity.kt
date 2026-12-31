@@ -1387,7 +1387,10 @@ class MainActivity : Activity() {
             require(project.objects.size <= MAX_SCENE_OBJECTS) { "В сцене превышен лимит объектов" }
             require(project.objects.map { it.id }.toSet().size == project.objects.size) { "В сцене обнаружены повторяющиеся ID объектов" }
             project.objects.forEachIndexed { index, item ->
+                require(item.id.isNotBlank() && item.id.length <= 128) { "Некорректный ID объекта ${index + 1}" }
                 require(item.name.isNotBlank() && item.name.length <= 64) { "Некорректное имя объекта ${index + 1}" }
+                require(item.type in setOf("Cube", "Sphere", "Plane", "Light", "Camera")) { "Неизвестный тип объекта ${index + 1}" }
+                require(item.material in 0..4) { "Некорректный материал объекта ${index + 1}" }
                 require(listOf(item.x, item.y, item.z, item.scale, item.rotation).all { it.isFinite() }) { "Некорректные числовые данные объекта ${index + 1}" }
                 require(listOf(item.x, item.y, item.z).all { it in -1000f..1000f }) { "Координаты объекта ${index + 1} вне диапазона" }
                 require(item.scale in 0.1f..10f) { "Масштаб объекта ${index + 1} вне диапазона" }
@@ -1471,8 +1474,11 @@ class MainActivity : Activity() {
             val loadedScript = json.optString("script", StudioProject.DEFAULT_SCRIPT)
             require(loadedScript.length <= 1_000_000) { "Скрипт проекта превышает 1 МБ" }
             val loaded = StudioProject(name = loadedName, script = loadedScript)
-            val array = json.optJSONArray("objects") ?: JSONArray()
-            require(array.length() <= 300) { "В проекте слишком много объектов" }
+            require(json.has("objects") && json.optJSONArray("objects") != null) {
+                "В файле отсутствует корректный список объектов; проект не загружен, чтобы не потерять данные"
+            }
+            val array = json.getJSONArray("objects")
+            require(array.length() <= MAX_SCENE_OBJECTS) { "В проекте слишком много объектов" }
             val usedIds = mutableSetOf<String>()
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
@@ -1496,19 +1502,21 @@ class MainActivity : Activity() {
                 val id = rawId.takeIf { it.isNotBlank() && usedIds.add(it) }
                     ?: UUID.randomUUID().toString().also { usedIds.add(it) }
                 val rawType = item.optString("type", "Cube")
-                val safeType = rawType.takeIf {
-                    it in setOf("Cube", "Sphere", "Plane", "Light", "Camera")
-                } ?: "Cube"
+                require(rawType in setOf("Cube", "Sphere", "Plane", "Light", "Camera")) {
+                    "Неизвестный тип объекта ${i + 1}"
+                }
+                val material = item.optInt("material", 0)
+                require(material in 0..4) { "Некорректный материал объекта ${i + 1}" }
                 loaded.objects.add(SceneObject(
                     id = id,
                     name = item.optString("name", "Object ${i + 1}").take(64).ifBlank { "Object ${i + 1}" },
-                    type = safeType,
+                    type = rawType,
                     x = x,
                     y = y,
                     z = z,
                     scale = scale,
                     rotation = rotation,
-                    material = item.optInt("material", 0).coerceIn(0, 4)
+                    material = material
                 ))
             }
             project = loaded
