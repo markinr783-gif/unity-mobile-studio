@@ -185,6 +185,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textMain)
             gravity = Gravity.CENTER_VERTICAL
+            contentDescription = "Зажми и перетащи, чтобы переместить окно"
         }
         titleBar.addView(headerTitle, LinearLayout.LayoutParams(0, dp(42), 1f))
         attachWindowDrag(headerTitle)
@@ -909,7 +910,7 @@ class MainActivity : Activity() {
                     val newName = input.text.toString().trim()
                     require(newName.isNotBlank()) { "Название не может быть пустым" }
                     require(newName.length <= 64) { "Максимум 64 символа" }
-                    val currentFile = fileFor(project.name).canonicalFile
+                    val currentFile = findProjectFile(project.name)?.canonicalFile
                     val isCurrentProject = currentFile == file.canonicalFile
                     val target = fileFor(newName)
                     require(target.canonicalFile == file.canonicalFile || !target.exists()) {
@@ -954,7 +955,7 @@ class MainActivity : Activity() {
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Удалить") { _, _ ->
                 try {
-                    val isCurrentProject = fileFor(project.name).canonicalFile == file.canonicalFile
+                    val isCurrentProject = findProjectFile(project.name)?.canonicalFile == file.canonicalFile
                     require(file.delete()) { "Не удалось удалить файл" }
                     if (isCurrentProject) {
                         getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
