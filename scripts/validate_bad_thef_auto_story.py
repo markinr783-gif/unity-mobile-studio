@@ -98,8 +98,15 @@ if 'tool("DEV")' in text or 'title.setOnLongClickListener' not in text:
     errors.append("Developer/editor controls are exposed in the normal gameplay toolbar.")
 if 'View.SYSTEM_UI_FLAG_FULLSCREEN' not in text or 'View.SYSTEM_UI_FLAG_HIDE_NAVIGATION' not in text:
     errors.append("Gameplay does not use immersive full-screen system-bar handling.")
-if 'snapshotPlayerX, 1.95f, snapshotPlayerZ + 4.9f' not in text:
-    errors.append("Third-person follow camera is still using the elevated editor-style framing.")
+if ("val cameraYawRadians = Math.toRadians(angleY.toDouble())" not in text or
+        "val cameraPitchDegrees = (18f + (angleX + 25f) * 0.7f).coerceIn(6f, 55f)" not in text or
+        "Matrix.setLookAtM(view, 0, cameraX, cameraY, cameraZ" not in text or
+        "Matrix.rotateM(model, 0, angleY" in text):
+    errors.append("Touch drag is not driving the third-person world camera orbit.")
+if ("val inputRight = dx / inputLength * inputMagnitude" not in text or
+        "val inputForward = -dz / inputLength * inputMagnitude" not in text or
+        "val directionX = inputRight * movementCos - inputForward * movementSin" not in text):
+    errors.append("Player movement is not normalized and camera-relative.")
 
 
 # Campaign must not advertise rejected workshop/night-delivery branches.
