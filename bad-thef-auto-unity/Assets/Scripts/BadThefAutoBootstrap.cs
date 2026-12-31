@@ -97,7 +97,7 @@ namespace BadThefAuto
             var labelObject = new GameObject("Mission objective");
             labelObject.transform.SetParent(canvasObject.transform, false);
             var label = labelObject.AddComponent<UnityEngine.UI.Text>();
-            label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             label.fontSize = 25;
             label.color = Color.white;
             label.alignment = TextAnchor.UpperLeft;
