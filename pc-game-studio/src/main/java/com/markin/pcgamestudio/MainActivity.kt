@@ -32,6 +32,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.UUID
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
@@ -759,7 +760,7 @@ class MainActivity : Activity() {
         }
         val index = project.objects.count { it.type == type } + 1
         project.objects.add(SceneObject(
-            id = "obj-${System.currentTimeMillis()}",
+            id = UUID.randomUUID().toString(),
             name = "$type $index",
             type = type,
             x = ((project.objects.size % 5) - 2).toFloat(),
@@ -1283,7 +1284,25 @@ class MainActivity : Activity() {
                     .put("material", item.material))
             }
             rootJson.put("objects", array)
-            fileFor(project.name).writeText(rootJson.toString(2), Charsets.UTF_8)
+            val target = fileFor(project.name)
+            val temp = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.tmp")
+            val backup = File(projectsDirectory(), "${target.name}.backup")
+            try {
+                temp.writeText(rootJson.toString(2), Charsets.UTF_8)
+                if (backup.exists() && !backup.delete()) {
+                    throw IllegalStateException("Не удалось очистить резервный файл")
+                }
+                if (target.exists() && !target.renameTo(backup)) {
+                    throw IllegalStateException("Не удалось подготовить предыдущую версию проекта")
+                }
+                if (!temp.renameTo(target)) {
+                    if (backup.exists()) backup.renameTo(target)
+                    throw IllegalStateException("Не удалось завершить сохранение проекта")
+                }
+                if (backup.exists()) backup.delete()
+            } finally {
+                if (temp.exists()) temp.delete()
+            }
             getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
                 .putString("last_project", project.name).apply()
             if (showToast) {
@@ -1309,24 +1328,51 @@ class MainActivity : Activity() {
         try {
             val json = JSONObject(file.readText(Charsets.UTF_8))
             require(json.optString("schema") == "pc-game-studio/project-v1") { "Неподдерживаемый формат проекта" }
-            val loaded = StudioProject(
-                name = json.optString("name", file.nameWithoutExtension),
-                script = json.optString("script", StudioProject.DEFAULT_SCRIPT)
-            )
+            val loadedName = json.optString("name", file.nameWithoutExtension).trim()
+            require(loadedName.isNotBlank() && loadedName.length <= 64) {
+                "Некорректное название проекта"
+            }
+            val loadedScript = json.optString("script", StudioProject.DEFAULT_SCRIPT)
+            require(loadedScript.length <= 1_000_000) { "Скрипт проекта превышает 1 МБ" }
+            val loaded = StudioProject(name = loadedName, script = loadedScript)
             val array = json.optJSONArray("objects") ?: JSONArray()
             require(array.length() <= 300) { "В проекте слишком много объектов" }
+            val usedIds = mutableSetOf<String>()
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
+                fun finiteNumber(key: String, default: Double): Float {
+                    val value = item.optDouble(key, default)
+                    require(value.isFinite()) { "Некорректное значение $key у объекта ${i + 1}" }
+                    val result = value.toFloat()
+                    require(result.isFinite()) { "Слишком большое значение $key у объекта ${i + 1}" }
+                    return result
+                }
+                val x = finiteNumber("x", 0.0)
+                val y = finiteNumber("y", 0.0)
+                val z = finiteNumber("z", 0.0)
+                val scale = finiteNumber("scale", 1.0)
+                val rotation = finiteNumber("rotation", 0.0)
+                require(listOf(x, y, z).all { it in -1000f..1000f }) {
+                    "Координаты объекта ${i + 1} вне допустимого диапазона"
+                }
+                require(scale in 0.1f..10f) { "Некорректный масштаб объекта ${i + 1}" }
+                val rawId = item.optString("id", "")
+                val id = rawId.takeIf { it.isNotBlank() && usedIds.add(it) }
+                    ?: UUID.randomUUID().toString().also { usedIds.add(it) }
+                val rawType = item.optString("type", "Cube")
+                val safeType = rawType.takeIf {
+                    it in setOf("Cube", "Sphere", "Plane", "Light", "Camera")
+                } ?: "Cube"
                 loaded.objects.add(SceneObject(
-                    id = item.optString("id", "obj-$i"),
-                    name = item.optString("name", "Object $i"),
-                    type = item.optString("type", "Cube"),
-                    x = item.optDouble("x", 0.0).toFloat(),
-                    y = item.optDouble("y", 0.0).toFloat(),
-                    z = item.optDouble("z", 0.0).toFloat(),
-                    scale = item.optDouble("scale", 1.0).toFloat().coerceIn(0.1f, 10f),
-                    rotation = item.optDouble("rotation", 0.0).toFloat(),
-                    material = item.optInt("material", 0)
+                    id = id,
+                    name = item.optString("name", "Object ${i + 1}").take(64).ifBlank { "Object ${i + 1}" },
+                    type = safeType,
+                    x = x,
+                    y = y,
+                    z = z,
+                    scale = scale,
+                    rotation = rotation,
+                    material = item.optInt("material", 0).coerceIn(0, 4)
                 ))
             }
             project = loaded
