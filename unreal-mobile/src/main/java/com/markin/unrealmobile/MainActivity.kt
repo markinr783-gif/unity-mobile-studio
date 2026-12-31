@@ -3,6 +3,7 @@ package com.markin.unrealmobile
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ContentValues
+import android.content.res.AssetManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -43,6 +44,9 @@ private const val MAX_ACTOR_MESH_FLOATS = 300_000
 private const val MAX_TOTAL_MESH_FLOATS = 900_000
 private const val BANK_BOX_FLOATS = 108
 private const val GAME_PHOTO_RELATIVE_PATH = "Pictures/BadThefAuto/"
+private const val CITY_MATERIAL_TEXTURE_WIDTH = 512
+private const val CITY_MATERIAL_TEXTURE_HEIGHT = 512
+private const val CITY_MATERIAL_TEXTURE_BYTES = CITY_MATERIAL_TEXTURE_WIDTH * CITY_MATERIAL_TEXTURE_HEIGHT * 3
 
 class MainActivity : Activity() {
     private lateinit var title: TextView
@@ -79,7 +83,7 @@ class MainActivity : Activity() {
         }
         root.addView(title)
 
-        renderer = WorldRenderer()
+        renderer = WorldRenderer(assets)
         // Load bundled 3D city content before restoring a save or starting the campaign.
         runCatching {
             val cityPack = assets.open("city_expansion.obj").bufferedReader().use { it.readText() }
@@ -699,7 +703,7 @@ private data class WorldActor(
     }
 }
 
-private class WorldRenderer : GLSurfaceView.Renderer {
+private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceView.Renderer {
     private val actors = mutableListOf<WorldActor>()
     private var cityExpansionModels: List<CityExpansionModel> = emptyList()
     private var cityExpansionVersion = 0
@@ -883,6 +887,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     private var positionHandle = 0
     private var mvpHandle = 0
     private var colorHandle = 0
+    private var cityTextureSamplerHandle = -1
+    private var cityTextureEnabledHandle = -1
+    private var cityTextureMaterialHandle = -1
+    private var cityMaterialTextureId = 0
+    @Volatile private var cityTextureError: String? = null
     private lateinit var cube: FloatBuffer
     private lateinit var sphere: FloatBuffer
     private lateinit var grid: FloatBuffer
@@ -2594,7 +2603,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
     @Synchronized
     fun statusText(): String {
         val warning = graphicsError?.let { "GRAPHICS ERROR: $it\n" } ?: ""
-        return warning + if (playing) {
+        val textureWarning = cityTextureError?.let { "TEXTURE WARNING: $it\n" } ?: ""
+        return warning + textureWarning + if (playing) {
             val mission = if (!cityWorld) "COINS $score/$coinTarget" else if (!prologueComplete) when (prologueStage) {
                 0 -> "PROLOGUE: CONTROL THE HOSTAGES"
                 1 -> if (chargePlaced && !trevorReturning) "PROLOGUE: MICHAEL — PHONE / DETONATE" else if (trevorReturning) "PROLOGUE: TREVOR RETURNS TO CREW" else "PROLOGUE: TREVOR PLANTS THE CHARGE"
@@ -3640,8 +3650,8 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         graphicsError = null
         program = 0
-        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); }"
-        val fragment = "precision mediump float; uniform vec4 uColor; void main(){ gl_FragColor=uColor; }"
+        val vertex = "attribute vec3 aPosition; uniform mat4 uMVP; varying vec2 vTexCoord; void main(){ gl_Position=uMVP*vec4(aPosition,1.0); vTexCoord=vec2(aPosition.x+aPosition.y*0.55,aPosition.z+aPosition.y*0.37)*0.74; }"
+        val fragment = "precision mediump float; uniform vec4 uColor; uniform sampler2D uCityMaterials; uniform float uTextureEnabled; uniform float uMaterialIndex; varying vec2 vTexCoord; void main(){ if(uTextureEnabled>0.5){ vec2 tileOffset; if(uMaterialIndex<0.5) tileOffset=vec2(0.0,0.0); else if(uMaterialIndex<1.5) tileOffset=vec2(0.5,0.0); else if(uMaterialIndex<2.5) tileOffset=vec2(0.0,0.5); else tileOffset=vec2(0.5,0.5); vec2 uv=tileOffset+vec2(0.01)+fract(vTexCoord)*0.48; vec3 surface=texture2D(uCityMaterials,uv).rgb; gl_FragColor=vec4(mix(uColor.rgb,surface,0.88),uColor.a); } else { gl_FragColor=uColor; } }"
 
         val vs = try {
             compile(GLES20.GL_VERTEX_SHADER, vertex)
@@ -3683,7 +3693,11 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         positionHandle = GLES20.glGetAttribLocation(program, "aPosition")
         mvpHandle = GLES20.glGetUniformLocation(program, "uMVP")
         colorHandle = GLES20.glGetUniformLocation(program, "uColor")
-        if (positionHandle < 0 || mvpHandle < 0 || colorHandle < 0) {
+        cityTextureSamplerHandle = GLES20.glGetUniformLocation(program, "uCityMaterials")
+        cityTextureEnabledHandle = GLES20.glGetUniformLocation(program, "uTextureEnabled")
+        cityTextureMaterialHandle = GLES20.glGetUniformLocation(program, "uMaterialIndex")
+        if (positionHandle < 0 || mvpHandle < 0 || colorHandle < 0 ||
+            cityTextureSamplerHandle < 0 || cityTextureEnabledHandle < 0 || cityTextureMaterialHandle < 0) {
             GLES20.glDeleteProgram(program)
             program = 0
             graphicsError = "OpenGL did not expose required shader inputs"
@@ -3692,6 +3706,45 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         cube = buffer(cubeVertices())
         sphere = buffer(sphereVertices(12, 18))
         grid = buffer(gridVertices())
+        loadCityMaterialTexture()
+    }
+
+    private fun loadCityMaterialTexture() {
+        cityMaterialTextureId = 0
+        cityTextureError = null
+        var generatedTexture = 0
+        try {
+            val pixels = assetManager.open("city_materials.rgb").use { it.readBytes() }
+            require(pixels.size == CITY_MATERIAL_TEXTURE_BYTES) {
+                "city_materials.rgb must contain exactly $CITY_MATERIAL_TEXTURE_BYTES RGB bytes"
+            }
+            val texture = IntArray(1)
+            GLES20.glGenTextures(1, texture, 0)
+            generatedTexture = texture[0]
+            check(generatedTexture != 0) { "OpenGL could not allocate the city material texture" }
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, generatedTexture)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
+            val pixelBuffer = ByteBuffer.allocateDirect(pixels.size).order(ByteOrder.nativeOrder())
+                .put(pixels).apply { position(0) }
+            GLES20.glTexImage2D(
+                GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGB,
+                CITY_MATERIAL_TEXTURE_WIDTH, CITY_MATERIAL_TEXTURE_HEIGHT, 0,
+                GLES20.GL_RGB, GLES20.GL_UNSIGNED_BYTE, pixelBuffer
+            )
+            val uploadError = GLES20.glGetError()
+            check(uploadError == GLES20.GL_NO_ERROR) { "OpenGL texture upload failed: 0x" + uploadError.toString(16) }
+            cityMaterialTextureId = generatedTexture
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+        } catch (error: Exception) {
+            if (generatedTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(generatedTexture), 0)
+            cityMaterialTextureId = 0
+            cityTextureError = error.message ?: "city material texture could not be loaded"
+            android.util.Log.e("BadThefAuto", "City material texture unavailable; using flat materials", error)
+        }
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -3824,7 +3877,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         19, 34 -> carPaintColor(actor.paint)
                         else -> actorTintColors.getOrNull(actor.kind) ?: actorDefaultTint
                     }
-                    draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix))
+                    val materialIndex = when (actor.kind) {
+                        17 -> 0 // brick and weathered facade
+                        18 -> 1 // reflective blue glass
+                        14 -> 3 // asphalt road surface
+                        15, 26 -> 2 // concrete sidewalks and architectural trim
+                        else -> -1
+                    }
+                    draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix), materialIndex)
                     // A pulsing beacon marks the active garage objective.
                     val activeStoryBeacon = actor.style == 1 && missionStage == 7
                     if (actor.kind == 26 && activeStoryBeacon) {
@@ -4134,7 +4194,10 @@ private class WorldRenderer : GLSurfaceView.Renderer {
         return combinedMatrix
     }
 
-    private fun draw(mesh: FloatBuffer, mode: Int, count: Int, color: FloatArray, transform: FloatArray) {
+    private fun draw(
+        mesh: FloatBuffer, mode: Int, count: Int, color: FloatArray,
+        transform: FloatArray, materialIndex: Int = -1
+    ) {
         Matrix.multiplyMM(mvp, 0, vp, 0, transform, 0)
         GLES20.glUniformMatrix4fv(mvpHandle, 1, false, mvp, 0)
         val litColor = if (bright) color else shadedColor.apply {
@@ -4144,6 +4207,14 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             this[3] = color[3]
         }
         GLES20.glUniform4fv(colorHandle, 1, litColor, 0)
+        val useTexture = materialIndex in 0..3 && cityMaterialTextureId != 0
+        GLES20.glUniform1f(cityTextureEnabledHandle, if (useTexture) 1f else 0f)
+        if (useTexture) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, cityMaterialTextureId)
+            GLES20.glUniform1i(cityTextureSamplerHandle, 0)
+            GLES20.glUniform1f(cityTextureMaterialHandle, materialIndex.toFloat())
+        }
         mesh.position(0)
         GLES20.glEnableVertexAttribArray(positionHandle)
         GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, mesh)
