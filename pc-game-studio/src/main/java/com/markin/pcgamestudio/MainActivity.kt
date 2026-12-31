@@ -1011,14 +1011,21 @@ class MainActivity : Activity() {
             .setView(input)
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Сохранить") { _, _ ->
+                var temp: File? = null
+                var backup: File? = null
                 try {
+                    require(file.isFile && file.length() in 1L..MAX_PROJECT_FILE_BYTES) {
+                        "Файл проекта отсутствует или превышает 2 МБ"
+                    }
                     val newName = input.text.toString().trim()
                     require(newName.isNotBlank()) { "Название не может быть пустым" }
                     require(newName.length <= 64) { "Максимум 64 символа" }
                     val currentFile = findProjectFile(project.name)?.canonicalFile
-                    val isCurrentProject = currentFile == file.canonicalFile
-                    val target = fileFor(newName)
-                    require(target.canonicalFile == file.canonicalFile || !target.exists()) {
+                    val source = file.canonicalFile
+                    val isCurrentProject = currentFile == source
+                    val target = fileFor(newName).canonicalFile
+                    val sameFile = target == source
+                    require(sameFile || !target.exists()) {
                         "Проект с таким именем уже существует"
                     }
 
@@ -1027,16 +1034,33 @@ class MainActivity : Activity() {
                         "Файл не является проектом PC Game Studio"
                     }
                     json.put("name", newName)
-                    val temp = File(projectsDirectory(), target.name + ".tmp")
+                    temp = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.tmp")
                     temp.writeText(json.toString(2), Charsets.UTF_8)
-                    if (!temp.renameTo(target)) {
-                        temp.delete()
-                        throw IllegalStateException("Не удалось записать новый файл")
+                    require(temp.length() in 1L..MAX_PROJECT_FILE_BYTES) {
+                        "Новый файл проекта имеет недопустимый размер"
                     }
-                    if (target.canonicalFile != file.canonicalFile && !file.delete()) {
-                        target.delete()
-                        throw IllegalStateException("Не удалось удалить старый файл")
+
+                    if (sameFile) {
+                        backup = File(projectsDirectory(), "${target.name}.${UUID.randomUUID()}.backup")
+                        require(file.renameTo(backup)) {
+                            "Не удалось создать резервную копию перед переименованием"
+                        }
+                        if (!temp.renameTo(target)) {
+                            backup.renameTo(file)
+                            throw IllegalStateException("Не удалось записать переименованный проект")
+                        }
+                        backup.delete()
+                        backup = null
+                    } else {
+                        require(temp.renameTo(target)) {
+                            "Не удалось записать новый файл проекта"
+                        }
+                        if (!file.delete()) {
+                            target.delete()
+                            throw IllegalStateException("Не удалось удалить старый файл")
+                        }
                     }
+                    temp = null
 
                     if (isCurrentProject) {
                         project.name = newName
@@ -1048,6 +1072,12 @@ class MainActivity : Activity() {
                     showFiles()
                 } catch (error: Exception) {
                     Toast.makeText(this, "Ошибка переименования: ${error.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    temp?.takeIf { it.exists() }?.delete()
+                    backup?.takeIf { it.exists() }?.let { saved ->
+                        val original = File(projectsDirectory(), saved.name.substringBeforeLast("."))
+                        if (!original.exists()) saved.renameTo(original) else saved.delete()
+                    }
                 }
             }
             .show()
