@@ -702,6 +702,7 @@ class MainActivity : Activity() {
         tools.addView(actionButton("+ Sphere") { addObject("Sphere") })
         tools.addView(actionButton("+ Plane") { addObject("Plane") })
         tools.addView(actionButton("+ Light") { addObject("Light") })
+        tools.addView(actionButton("Material") { cycleSelectedMaterial() })
         tools.addView(actionButton("Delete") { deleteSelected() })
         tools.addView(actionButton("Save") { saveProject() })
         val toolScroll = android.widget.HorizontalScrollView(this).apply {
@@ -754,7 +755,7 @@ class MainActivity : Activity() {
         val selected = project.objects.getOrNull(selectedIndex)
         properties.addView(TextView(this).apply {
             text = selected?.let {
-                "${it.name}\n${it.type} • X ${it.x} Y ${it.y} Z ${it.z}\nScale ${it.scale} • Rotation ${it.rotation}°"
+                "${it.name}\n${it.type} • X ${it.x} Y ${it.y} Z ${it.z}\nScale ${it.scale} • Rotation ${it.rotation}°\nМатериал: ${materialName(it.material)}"
             } ?: "Объект не выбран"
             textSize = if (compact) 10f else 12f
             maxLines = if (compact) 3 else 5
@@ -812,6 +813,27 @@ class MainActivity : Activity() {
         project.objects.removeAt(selectedIndex)
         selectedIndex = (selectedIndex - 1).coerceAtMost(project.objects.lastIndex)
         if (!persistSceneMutation(previousObjects, previousSelection)) return
+        showScene()
+    }
+
+    private fun materialName(index: Int): String = when (index) {
+        1 -> "Стекло"
+        2 -> "Трава"
+        3 -> "Неон"
+        4 -> "Металл"
+        else -> "Камень"
+    }
+
+    private fun cycleSelectedMaterial() {
+        val item = project.objects.getOrNull(selectedIndex) ?: run {
+            Toast.makeText(this, "Сначала выбери объект", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val previousObjects = project.objects.map { it.copy() }
+        val previousSelection = selectedIndex
+        item.material = (item.material + 1) % 5
+        if (!persistSceneMutation(previousObjects, previousSelection)) return
+        Toast.makeText(this, "Материал: ${materialName(item.material)}", Toast.LENGTH_SHORT).show()
         showScene()
     }
 
