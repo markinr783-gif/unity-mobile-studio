@@ -3305,19 +3305,6 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 )
                 actors.add(WorldActor(19, -11.5f, -8.5f, repossessionBike, paint = 1, style = 11))
             }
-                actors.none { it.kind == 19 && it.style == 10 }) {
-                // Older saves stored all vehicles without a mission marker.
-                // Tag the vehicle nearest the saved player location to keep a delivery
-                // already in progress playable after this update.
-                val savedDriving = root.optBoolean("driving", false)
-                val paintedVans = actors.filter { it.kind == 19 && it.paint == 4 }
-                val candidates = when {
-                    savedDriving -> actors.filter { it.kind == 19 }
-                    paintedVans.isNotEmpty() -> paintedVans
-                    else -> actors.filter { it.kind == 19 }
-                }
-                candidates.minByOrNull { distance(playerX, playerZ, it.x, it.z) }?.style = 10
-            }
             if (cityWorld && prologueComplete) {
                 // Older city saves stored two traffic cars without route IDs. Give the
                 // second car its opposing route and add any missing cross-street streams.
