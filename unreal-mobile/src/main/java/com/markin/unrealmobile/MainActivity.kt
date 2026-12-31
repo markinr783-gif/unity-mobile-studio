@@ -4031,6 +4031,29 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 objectiveZ = 22.8f
             }
         }
+        // North Yankton prologue objectives override the Los Santos mission marker.
+        // Each stage points at its actual story actor, pickup, vehicle, or escape area.
+        if (!prologueComplete) {
+            when (prologueStage) {
+                0 -> { objectiveKind = 27; objectiveStyle = 9 }
+                1 -> { objectiveKind = 27; objectiveStyle = 7 }
+                3 -> { objectiveKind = 2 }
+                4 -> { objectiveKind = 27; objectiveStyle = 6 }
+                5, 15 -> { objectiveKind = 19 }
+                6 -> {
+                    objectiveX = playerX + lastPlayerDirectionX * 10f
+                    objectiveZ = playerZ + lastPlayerDirectionZ * 10f
+                }
+                7 -> { objectiveKind = 33 }
+                8 -> { objectiveKind = 27; objectiveStyle = 9 }
+                9 -> { objectiveKind = 29; objectiveStyle = 9 }
+                10 -> { objectiveKind = 27; objectiveStyle = 4 }
+                11 -> { objectiveX = -13.0f; objectiveZ = -15.0f }
+                12 -> { objectiveKind = 27; objectiveStyle = 6 }
+                13 -> { objectiveKind = 27; objectiveStyle = 9 }
+                14 -> { objectiveX = 0.0f; objectiveZ = 7.8f }
+            }
+        }
         // During the first Los Santos pursuit, guide the player away from the
         // closest patrol instead of pointing at a police car. The escape timer
         // requires breaking line-of-sight, so a moving waypoint is more useful.

@@ -62,6 +62,20 @@ for marker, label in (
 # from the nearest police unit, not a marker that leads the player toward danger.
 if "if (missionStage == 2) {" not in text or "objectiveX = playerX + awayX / awayLength * 12f" not in text:
     errors.append("The first pursuit is missing its dynamic escape waypoint.")
+# The North Yankton prologue must expose a live beacon for its key objectives.
+for marker, label in (
+    ("0 -> { objectiveKind = 27; objectiveStyle = 9 }", "Brad at the opening"),
+    ("1 -> { objectiveKind = 27; objectiveStyle = 7 }", "Trevor planting the charge"),
+    ("3 -> { objectiveKind = 2 }", "vault cash bags"),
+    ("4 -> { objectiveKind = 27; objectiveStyle = 6 }", "Michael after the guard encounter"),
+    ("7 -> { objectiveKind = 33 }", "the moving freight train"),
+    ("9 -> { objectiveKind = 29; objectiveStyle = 9 }", "Brad's body after the ambush"),
+    ("11 -> { objectiveX = -13.0f; objectiveZ = -15.0f }", "the snowfield escape"),
+    ("12 -> { objectiveKind = 27; objectiveStyle = 6 }", "Michael at the funeral"),
+):
+    if marker not in text:
+        errors.append(f"North Yankton navigation is missing {label}.")
+
 
 # Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
