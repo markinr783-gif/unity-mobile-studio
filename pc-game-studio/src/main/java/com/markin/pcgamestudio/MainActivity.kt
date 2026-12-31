@@ -19,6 +19,7 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -736,7 +737,7 @@ class MainActivity : Activity() {
             showScene()
         }
         center.addView(viewport, LinearLayout.LayoutParams(-1, 0, 1f))
-        center.addView(label("Перетаскивай для вращения вида • касайся объекта для выбора", 10f, textMuted).apply {
+        center.addView(label("Вращение: перетаскивание • масштаб: щипок двумя пальцами • выбор: касание", 10f, textMuted).apply {
             setPadding(dp(8), dp(4), dp(8), dp(4))
         })
         workspace.addView(center, LinearLayout.LayoutParams(0, -1, 1f))
@@ -1525,9 +1526,18 @@ private class SceneViewport(
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f; color = Color.WHITE }
     private var orbit = 0.55f
+    private var zoom = 1f
     private var downX = 0f
     private var downY = 0f
     private var moved = false
+    private val scaleDetector = ScaleGestureDetector(context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                zoom = (zoom * detector.scaleFactor).coerceIn(0.55f, 2.4f)
+                invalidate()
+                return true
+            }
+        })
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
@@ -1536,8 +1546,10 @@ private class SceneViewport(
         val s = sin(orbit)
         val rx = x * c - z * s
         val rz = x * s + z * c
-        return PointF(width / 2f + (rx - rz) * dp(34f),
-            height * 0.56f + (rx + rz) * dp(17f) - y * dp(52f))
+        return PointF(
+            width / 2f + (rx - rz) * dp(34f) * zoom,
+            height * 0.56f + ((rx + rz) * dp(17f) - y * dp(52f)) * zoom
+        )
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -1558,7 +1570,7 @@ private class SceneViewport(
         items.forEachIndexed { index, item -> drawObject(canvas, item, index == selection()) }
         fill.color = Color.rgb(153, 171, 194)
         text.color = Color.rgb(153, 171, 194)
-        canvas.drawText("3D SCENE  •  ${items.size} OBJECTS", dp(10f), dp(20f), text)
+        canvas.drawText("3D SCENE  •  ${items.size} OBJECTS  •  ${(zoom * 100).toInt()}%", dp(10f), dp(20f), text)
     }
 
     private fun drawObject(canvas: Canvas, item: SceneObject, selected: Boolean) {
@@ -1647,6 +1659,7 @@ private class SceneViewport(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        scaleDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -1654,7 +1667,15 @@ private class SceneViewport(
                 moved = false
                 return true
             }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                moved = true
+                return true
+            }
             MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount > 1 || scaleDetector.isInProgress) {
+                    moved = true
+                    return true
+                }
                 val dx = event.x - downX
                 if (kotlin.math.abs(dx) > dp(3f)) moved = true
                 if (moved) {
@@ -1674,6 +1695,10 @@ private class SceneViewport(
                     if (nearest != null && nearest.second < dp(65f)) onSelect(nearest.first)
                 }
                 performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
+                moved = true
                 return true
             }
         }
