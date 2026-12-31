@@ -229,3 +229,8 @@ The existing project editor, scene manipulation, save/load and export flows rema
 
 - Scene object rotation is now applied to the visible object geometry in the viewport.
 - Selection outlines and object labels remain upright so the inspector feedback stays readable.
+
+## PC Game Studio Mobile 0.13.0
+
+- Improved scene object selection: tap targets now follow each object's visible center and scale instead of using a fixed offset and a zoom-inflated hit radius.
+- Small objects are less likely to steal taps from nearby larger objects, and zooming no longer makes distant objects easier to select.
