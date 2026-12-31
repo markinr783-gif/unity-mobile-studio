@@ -2476,7 +2476,9 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         var nearestDistance = 2.0f
         for (actor in actors) {
             if (actor.kind != 19 ||
-                (requiredVehicleStyle >= 0 && actor.style != requiredVehicleStyle)
+                (requiredVehicleStyle >= 0 && actor.style != requiredVehicleStyle) ||
+                (!prologueComplete && prologueStage == 5 &&
+                    distance(actor.x, actor.z, 0f, 7.2f) >= 1.0f)
             ) continue
             val range = distance(playerX, playerZ, actor.x, actor.z)
             if (range < nearestDistance && hasClearShot(actor)) {
@@ -2920,8 +2922,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                     return "ПОЛИЦИЯ ПЕРЕКРЫВАЕТ ВЫХОД — УСТРАНИ ОСТАВШИХСЯ ОФИЦЕРОВ."
                 }
                 15 -> {
-                    val car = actors.filter { it.kind == 19 }
-                        .minByOrNull { distance(playerX, playerZ, it.x, it.z) }
+                    // The getaway objective is tied to its fixed mission spawn, not any nearby traffic car.
+                    val car = actors.filter {
+                        it.kind == 19 && distance(it.x, it.z, 0f, 7.2f) < 1.0f
+                    }.minByOrNull { distance(playerX, playerZ, it.x, it.z) }
                     if (car != null && distance(playerX, playerZ, car.x, car.z) < 2.8f) {
                         prologueStage = 5
                         // Michael must take the driver seat even if the player finished
@@ -3509,7 +3513,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                             actors.add(WorldActor(22, 3.2f, 9.0f))
                         }
                     }
-                    5, 15 -> if (actors.none { it.kind == 19 }) {
+                    5, 15 -> if (actors.none {
+                        it.kind == 19 && distance(it.x, it.z, 0f, 7.2f) < 1.0f
+                    }) {
+                        // Other saved traffic cars must not hide a missing mission getaway car.
                         addCityCar(0f, 7.2f)
                         actors.last().paint = 3
                     }
