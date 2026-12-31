@@ -2703,7 +2703,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 6 -> "REPOSSESSION COMPLETE / COMPLICATIONS NEXT"
                 7 -> "COMPLICATIONS: TALK TO SIMEON"
                 8 -> "COMPLICATIONS: FIND THE DE SANTA SUV"
-                9 -> if (driving && drivingVehicle?.style == 12) "COMPLICATIONS: RETURN SUV TO SIMEON" else "COMPLICATIONS: GET BACK TO THE SUV"
+                9 -> "COMPLICATIONS: RETURN SUV TO SIMEON"
                 10 -> "COMPLICATIONS COMPLETE"
                 else -> "NEXT STORY CHAPTER PENDING"
             }
@@ -3044,6 +3044,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             if (simeon != null && distance(playerX, playerZ, simeon.x, simeon.z) < 2.5f) {
                 missionStage = 10
                 cash += 1200
+                // Detach the returned SUV cleanly so the player is not left driving
+                // an actor that has just been removed from the world.
+                driving = false
+                drivingVehicle = null
                 actors.removeAll { it.kind == 19 && it.style == 12 }
                 return "СИМЕОН: \"Это была моя сделка!\" / ФРАНКЛИН: \"Тогда разбирайся с владельцем сам.\" / CASH +1200 / СЛОЖНОСТИ ЗАВЕРШЕНЫ"
             }
