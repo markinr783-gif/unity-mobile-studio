@@ -750,7 +750,9 @@ class MainActivity : Activity() {
         properties.addView(label("INSPECTOR", 11f, accent))
         val selected = project.objects.getOrNull(selectedIndex)
         properties.addView(TextView(this).apply {
-            text = selected?.let { "${it.name}\n${it.type}\nX ${it.x}  Y ${it.y}  Z ${it.z}" } ?: "Объект не выбран"
+            text = selected?.let {
+                "${it.name}\n${it.type}\nX ${it.x}  Y ${it.y}  Z ${it.z}\nScale ${it.scale}\nRotation ${it.rotation}°"
+            } ?: "Объект не выбран"
             textSize = 12f
             setTextColor(textMain)
             setPadding(0, dp(12), 0, dp(12))
@@ -1705,7 +1707,8 @@ private class SceneViewport(
                             val d = kotlin.math.hypot((p.x - event.x).toDouble(), (p.y - dp(22f) - event.y).toDouble())
                             index to d
                         }.minByOrNull { it.second }
-                        if (nearest != null && nearest.second < dp(65f)) onSelect(nearest.first)
+                        val hitRadius = dp(65f) * zoom
+                    if (nearest != null && nearest.second < hitRadius) onSelect(nearest.first)
                         lastTapTime = now
                         lastTapX = event.x
                         lastTapY = event.y
