@@ -806,21 +806,137 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(8), dp(6), dp(8))
                 setBackgroundColor(panel)
+                setOnLongClickListener {
+                    showProjectActions(file)
+                    true
+                }
             }
-            row.addView(TextView(this).apply {
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            details.addView(TextView(this).apply {
                 text = file.nameWithoutExtension
-                textSize = 14f
+                textSize = 13f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextColor(textMain)
-            }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            })
+            details.addView(TextView(this).apply {
+                val kb = (file.length() / 1024f)
+                text = String.format(Locale.ROOT, "%.1f KB  •  %s", kb, if (file.canWrite()) "локальный проект" else "только чтение")
+                textSize = 10f
+                setTextColor(textMuted)
+            })
+            row.addView(details, LinearLayout.LayoutParams(0, dp(44), 1f))
             row.addView(actionButton("Открыть") {
                 loadProject(file)
                 showHome()
             })
-            list.addView(row, LinearLayout.LayoutParams(-1, dp(60)).apply { setMargins(0, dp(6), 0, 0) })
+            row.addView(actionButton("⋮") { showProjectActions(file) })
+            list.addView(row, LinearLayout.LayoutParams(-1, dp(64)).apply {
+                setMargins(0, dp(6), 0, 0)
+            })
         }
         val scroll = ScrollView(this).apply { addView(list) }
         content.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         content.addView(actionButton("Экспортировать текущий проект") { shareProject() })
+    }
+
+    private fun showProjectActions(file: File) {
+        if (!file.exists()) {
+            Toast.makeText(this, "Файл проекта уже отсутствует", Toast.LENGTH_SHORT).show()
+            showFiles()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(file.nameWithoutExtension)
+            .setItems(arrayOf("Открыть проект", "Переименовать", "Удалить")) { _, choice ->
+                when (choice) {
+                    0 -> {
+                        loadProject(file)
+                        showHome()
+                    }
+                    1 -> renameProjectFile(file)
+                    2 -> confirmDeleteProject(file)
+                }
+            }
+            .show()
+    }
+
+    private fun renameProjectFile(file: File) {
+        val input = EditText(this).apply {
+            setText(file.nameWithoutExtension)
+            setSingleLine(true)
+            hint = "Название проекта"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Переименовать проект")
+            .setView(input)
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Сохранить") { _, _ ->
+                try {
+                    val newName = input.text.toString().trim()
+                    require(newName.isNotBlank()) { "Название не может быть пустым" }
+                    require(newName.length <= 64) { "Максимум 64 символа" }
+                    val currentFile = fileFor(project.name).canonicalFile
+                    val isCurrentProject = currentFile == file.canonicalFile
+                    val target = fileFor(newName)
+                    require(target.canonicalFile == file.canonicalFile || !target.exists()) {
+                        "Проект с таким именем уже существует"
+                    }
+
+                    val json = JSONObject(file.readText(Charsets.UTF_8))
+                    require(json.optString("schema") == "pc-game-studio/project-v1") {
+                        "Файл не является проектом PC Game Studio"
+                    }
+                    json.put("name", newName)
+                    val temp = File(projectsDirectory(), target.name + ".tmp")
+                    temp.writeText(json.toString(2), Charsets.UTF_8)
+                    if (!temp.renameTo(target)) {
+                        temp.delete()
+                        throw IllegalStateException("Не удалось записать новый файл")
+                    }
+                    if (target.canonicalFile != file.canonicalFile && !file.delete()) {
+                        target.delete()
+                        throw IllegalStateException("Не удалось удалить старый файл")
+                    }
+
+                    if (isCurrentProject) {
+                        project.name = newName
+                        getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
+                            .putString("last_project", newName).apply()
+                        if (::startMenuProjectLabel.isInitialized) startMenuProjectLabel.text = newName
+                    }
+                    Toast.makeText(this, "Проект переименован", Toast.LENGTH_SHORT).show()
+                    showFiles()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Ошибка переименования: ${error.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
+    }
+
+    private fun confirmDeleteProject(file: File) {
+        AlertDialog.Builder(this)
+            .setTitle("Удалить проект?")
+            .setMessage("Файл «${file.nameWithoutExtension}» будет удалён с телефона. Это действие нельзя отменить.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Удалить") { _, _ ->
+                try {
+                    val isCurrentProject = fileFor(project.name).canonicalFile == file.canonicalFile
+                    require(file.delete()) { "Не удалось удалить файл" }
+                    if (isCurrentProject) {
+                        getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
+                            .remove("last_project").apply()
+                    }
+                    Toast.makeText(this, "Проект удалён", Toast.LENGTH_SHORT).show()
+                    showFiles()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Ошибка удаления: ${error.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     private fun showBuild() {
