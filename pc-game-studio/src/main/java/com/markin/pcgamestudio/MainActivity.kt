@@ -14,7 +14,9 @@ import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.graphics.PointF
 import android.graphics.Typeface
+import android.database.Cursor
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -77,6 +79,8 @@ class MainActivity : Activity() {
     private lateinit var startMenu: LinearLayout
     private lateinit var startMenuProjectLabel: TextView
     private var openCodeEditor: EditText? = null
+    private var selectedExeUri: android.net.Uri? = null
+    private var selectedExeName: String = ""
     private var windowExpanded = false
     private var windowX = 0
     private var windowY = 0
@@ -108,9 +112,31 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(13, 19, 29)
         window.navigationBarColor = Color.rgb(13, 19, 29)
+        enterImmersiveMode()
+        selectedExeUri = getSharedPreferences("pc-game-studio", MODE_PRIVATE)
+            .getString("last_exe_uri", null)?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+        selectedExeName = getSharedPreferences("pc-game-studio", MODE_PRIVATE)
+            .getString("last_exe_name", "").orEmpty()
         loadLastProject()
         buildShell()
         showDesktop()
+    }
+
+    private fun enterImmersiveMode() {
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersiveMode()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -156,6 +182,9 @@ class MainActivity : Activity() {
         }
         addDesktopShortcut(shortcuts, "⚙", "Сборка") {
             launchDesktopApp("ANDROID BUILD") { showBuild() }
+        }
+        addDesktopShortcut(shortcuts, "▣", "Windows EXE") {
+            launchDesktopApp("WINDOWS PROGRAMS") { showWindowsPrograms() }
         }
         desktop.addView(shortcuts, FrameLayout.LayoutParams(
             dp(86), -2, Gravity.TOP or Gravity.START
@@ -253,6 +282,9 @@ class MainActivity : Activity() {
         })
         startMenu.addView(startMenuItem("⚙   Сборка APK") {
             launchDesktopApp("ANDROID BUILD") { showBuild() }
+        })
+        startMenu.addView(startMenuItem("▣   Windows EXE") {
+            launchDesktopApp("WINDOWS PROGRAMS") { showWindowsPrograms() }
         })
         startMenu.addView(startMenuItem("⏻   Рабочий стол") {
             showDesktop()
@@ -978,6 +1010,146 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    private fun showWindowsPrograms() {
+        resetScreen("WINDOWS PROGRAMS")
+        content.addView(heading("Windows-программы", 21f))
+        content.addView(label(
+            "Выбери .EXE-файл из памяти телефона. Приложение сохранит его копию и покажет сведения о файле.",
+            13f, textMuted
+        ).apply { setPadding(0, dp(4), 0, dp(12)) })
+
+        val fileCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(20, 29, 43))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.rgb(54, 75, 101))
+            }
+        }
+        fileCard.addView(label("ВЫБРАННЫЙ ФАЙЛ", 10f, accent))
+        fileCard.addView(TextView(this).apply {
+            text = if (selectedExeName.isBlank()) "Файл ещё не выбран" else selectedExeName
+            textSize = 15f
+            setTextColor(textMain)
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        fileCard.addView(label(
+            if (selectedExeName.isBlank()) "Поддерживается выбор файлов с расширением .exe." else "Копия сохранена в папке приложения.",
+            11f, textMuted
+        ))
+        content.addView(fileCard, LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(0, dp(8), 0, dp(12))
+        })
+
+        content.addView(actionButton("Выбрать EXE-файл") { chooseExeFile() })
+        content.addView(actionButton("Попробовать открыть EXE") { tryOpenExe() })
+        content.addView(actionButton("Очистить выбранный файл") {
+            selectedExeUri = null
+            selectedExeName = ""
+            getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
+                .remove("last_exe_uri").remove("last_exe_name").apply()
+            showWindowsPrograms()
+        })
+        content.addView(label(
+            "Важно: Android не запускает Windows EXE напрямую. Сейчас можно выбрать и сохранить EXE, а затем попробовать передать его установленному совместимому приложению. Для полноценного запуска Windows-программ потребуется отдельная среда совместимости (например, Wine и слой эмуляции x86); она ещё не встроена.",
+            12f, textMuted
+        ).apply { setPadding(0, dp(16), 0, 0) })
+    }
+
+    private fun chooseExeFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/x-msdownload",
+                "application/vnd.microsoft.portable-executable",
+                "application/octet-stream"
+            ))
+        }
+        try {
+            startActivityForResult(intent, REQUEST_EXE_FILE)
+        } catch (error: Exception) {
+            Toast.makeText(this, "Не удалось открыть выбор файлов: ${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("The document picker result is handled for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_EXE_FILE || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val name = queryDisplayName(uri) ?: "selected-program.exe"
+        if (!name.lowercase(Locale.ROOT).endsWith(".exe")) {
+            Toast.makeText(this, "Выбери файл с расширением .exe", Toast.LENGTH_LONG).show()
+            return
+        }
+        try {
+            val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            if (flags != 0) runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+            val directory = File(filesDir, "windows-programs").apply { mkdirs() }
+            val safeName = name.replace(Regex("[^\\\\p{L}\\\\p{N}._ -]"), "_").take(120)
+            val target = File(directory, safeName)
+            contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Не удалось прочитать файл")
+            selectedExeUri = uri
+            selectedExeName = name
+            getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
+                .putString("last_exe_uri", uri.toString())
+                .putString("last_exe_name", name)
+                .apply()
+            Toast.makeText(this, "EXE сохранён: ${target.length() / 1024} КБ", Toast.LENGTH_SHORT).show()
+            showWindowsPrograms()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Ошибка импорта EXE: ${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun queryDisplayName(uri: android.net.Uri): String? {
+        var cursor: Cursor? = null
+        return try {
+            cursor = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            if (cursor != null && cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            cursor?.close()
+        }
+    }
+
+    private fun tryOpenExe() {
+        val uri = selectedExeUri
+        if (uri == null) {
+            Toast.makeText(this, "Сначала выбери EXE-файл", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/octet-stream")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            if (intent.resolveActivity(packageManager) != null) {
+                startActivity(Intent.createChooser(intent, "Открыть EXE совместимым приложением"))
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("Среда запуска не найдена")
+                    .setMessage("Файл «$selectedExeName» сохранён, но на Android нет встроенного запуска Windows EXE. Для выполнения нужна установленная и настроенная среда совместимости. Сам PC Game Studio пока не содержит Wine/эмулятор Windows.")
+                    .setPositiveButton("Понятно", null)
+                    .show()
+            }
+        } catch (error: Exception) {
+            Toast.makeText(this, "Не удалось передать EXE приложению: ${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    companion object {
+        private const val REQUEST_EXE_FILE = 4107
     }
 
     private fun showBuild() {
