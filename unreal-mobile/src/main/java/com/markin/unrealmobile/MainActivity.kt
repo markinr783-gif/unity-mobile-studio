@@ -1455,7 +1455,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                         require(currentX.isFinite() && currentZ.isFinite() &&
                             kotlin.math.abs(currentX) <= 40f && kotlin.math.abs(currentZ) <= 40f)
                         require(currentKind in setOf(17, 18, 26))
-                        require(currentVersion in 1..3)
+                        require(currentVersion in 1..4)
                     }
                     line.startsWith("v ") -> {
                         require(vertices.size < 12_000)
@@ -1531,9 +1531,15 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 Pair(27f, 27f), Pair(-27f, -27f)
             )) actors.add(WorldActor(2, pickupX, pickupZ))
             addHealthPickup(27f, 7.0f)
-            addHealthPickup(-27f, -7.0f)
+            addHealthPickup(-27f, -7f)
             addCityCar(18f, 27f)
             addCityCar(-18f, -27f)
+        }
+        if (fromVersion < 4 && toVersion >= 4) {
+            // New district collectibles are optional cash bonuses and never advance missions.
+            for ((pickupX, pickupZ) in listOf(
+                Pair(0f, 18.2f), Pair(-24f, 10.5f), Pair(24f, -10.5f)
+            )) actors.add(WorldActor(2, pickupX, pickupZ))
         }
     }
 
@@ -3233,7 +3239,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             playerZ = savedPlayerZ.toFloat()
             coinTarget = root.optInt("coinTarget", actors.count { it.kind == 2 }).coerceIn(0, 100_000)
             cityWorld = root.optString("worldMode", "custom") == "city"
-            cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 2)
+            cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 4)
             if (cityWorld) {
                 // Older saves did not distinguish the mission garage from shop awnings.
                 actors.filter {
@@ -3364,7 +3370,7 @@ private class WorldRenderer : GLSurfaceView.Renderer {
                 }
             }
             // Add only newer district content; older assets already saved in the city remain untouched.
-            if (cityWorld && prologueComplete && cityExpansionVersion < 2) {
+            if (cityWorld && prologueComplete && cityExpansionVersion < 4) {
                 val previousExpansionVersion = cityExpansionVersion
                 if (applyCityExpansionPack()) {
                     addCityExpansionRewards(previousExpansionVersion, cityExpansionVersion)
