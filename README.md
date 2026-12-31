@@ -188,3 +188,10 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Invalid or duplicate object IDs are repaired during import; unsupported object types are safely normalized.
 - Project saves use a temporary file and backup/restore flow to reduce the risk of losing the previous save if writing is interrupted.
 - New scene objects receive UUID-based identifiers to avoid collisions when objects are created rapidly.
+
+
+## PC Game Studio Mobile 0.7.0
+
+- Fixed duplicate object identifiers when duplicating scene objects; copies now use UUIDs.
+- Added validation before saving: project name, script length, object count, object names, finite coordinates, position limits and scale limits.
+- Added a 2 MB input-file limit before reading a project JSON file to avoid excessive memory use from malformed or oversized files.
