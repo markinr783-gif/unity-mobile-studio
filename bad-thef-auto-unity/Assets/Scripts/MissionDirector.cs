@@ -3,8 +3,14 @@ using UnityEngine.UI;
 
 namespace BadThefAuto
 {
+    /// <summary>
+    /// Temporary movement-test objective. This is not a campaign mission.
+    /// </summary>
     public sealed class MissionDirector : MonoBehaviour
     {
+        private static readonly Vector3 TestMarker = new Vector3(0f, 1f, 24f);
+        private const float CompletionRadius = 3.5f;
+
         private Transform player;
         private Text hud;
         private bool completed;
@@ -23,7 +29,13 @@ namespace BadThefAuto
         private void Update()
         {
             if (completed || player == null) return;
-            if (Vector3.Distance(player.position, new Vector3(0f, 1f, 24f)) < 3.5f)
+            Vector3 playerPosition = player.position;
+            playerPosition.y = 0f;
+            Vector3 markerPosition = TestMarker;
+            markerPosition.y = 0f;
+
+            if (Vector3.SqrMagnitude(playerPosition - markerPosition) <
+                CompletionRadius * CompletionRadius)
             {
                 completed = true;
                 RefreshHud();
@@ -34,8 +46,8 @@ namespace BadThefAuto
         {
             if (hud == null) return;
             hud.text = completed
-                ? "ПРОЛОГ · ЗАДАНИЕ ВЫПОЛНЕНО\nДоберитесь до безопасного места — выполнено."
-                : "BAD THEFT AUTO  |  ПРОЛОГ\nДоберитесь до безопасного места на главной улице.";
+                ? "ТЕСТОВАЯ СЦЕНА · ТОЧКА ДОСТИГНУТА"
+                : "BAD THEFT AUTO · ТЕСТОВАЯ СЦЕНА\nДойдите до контрольной точки.";
         }
     }
 }
