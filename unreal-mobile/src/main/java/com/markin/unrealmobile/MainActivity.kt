@@ -2649,7 +2649,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 1 -> "FRANKLIN & LAMAR: GET THE CAR"
                 2 -> "FRANKLIN & LAMAR: LOSE THE COPS"
                 3 -> "RETURN TO LAMAR AFTER THE CHASE"
-                4 -> if (driving && drivingVehicle?.style == 11) "REPOSSESSION: RETURN TO LAMAR" else "REPOSSESSION: FIND THE MARKED CAR"
+                4 -> if (driving && drivingVehicle?.style == 11) "REPOSSESSION: RETURN TO LAMAR" else "REPOSSESSION: FIND THE MARKED MOTORCYCLE"
                 5 -> "REPOSSESSION: RETURN TO LAMAR"
                 6 -> "REPOSSESSION COMPLETE / COMPLICATIONS NEXT"
                 7 -> "FOLLOW THE YELLOW BEACON / PRESS GARAGE"
@@ -3005,13 +3005,13 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                         )
                         actors.removeAll { it.kind == 19 && it.style == 11 }
                         actors.add(WorldActor(19, -11.5f, -8.5f, repossessionBike, paint = 1, style = 11))
-                        return "ЛАМАР: \"Есть ещё одна тачка, которую нужно вернуть владельцу. Забери её и приезжай обратно.\" / МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО"
+                        return "ЛАМАР: \"Есть ещё одна мотоцикл, который нужно вернуть владельцу. Забери его и приезжай обратно.\" / МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО"
                     }
                     5 -> {
                         missionStage = 6
                         cash += 800
                         actors.removeAll { it.kind == 19 && it.style == 11 }
-                        return "ЛАМАР: \"Отлично, машина на месте. Вот твоя оплата. Дальше будет сложнее.\" / CASH +800 / ВОЗВРАЩЕНИЕ УГНАННОГО ЗАВЕРШЕНО"
+                        return "ЛАМАР: \"Отлично, мотоцикл на месте. Вот твоя оплата. Дальше будет сложнее.\" / CASH +800 / ВОЗВРАЩЕНИЕ УГНАННОГО ЗАВЕРШЕНО"
                     }
                     8 -> {
                         missionStage = 9

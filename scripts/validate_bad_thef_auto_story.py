@@ -86,6 +86,14 @@ if "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО" not in text or
     errors.append("The Repossession mission is missing its vehicle objective or completion transition.")
 if "МОТОЦИКЛ" not in text or "repossessionBike" not in text or "actor.style == 11" not in text:
     errors.append("The Repossession objective must be a motorcycle with a two-wheel visual.")
+for stale, label in (
+    ("REPOSSESSION: FIND THE MARKED CAR", "English motorcycle objective label"),
+    ("машина на месте", "Lamar's motorcycle return dialogue"),
+    ("тачка, которую нужно вернуть владельцу", "Lamar's motorcycle assignment dialogue"),
+):
+    if stale.lower() in text.lower():
+        errors.append(f"Repossession still contains stale car wording: {label}.")
+
 
 # Optional pickups must remain independent from campaign progression.
 if "City pickups after the prologue are optional cash bonuses only." not in text:
