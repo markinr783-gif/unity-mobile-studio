@@ -117,3 +117,23 @@ This remains a compact OpenGL ES prototype; NPC and police behaviour is delibera
 - Two traffic cars cruise along the central avenue and loop at the map edges.
 - Higher wanted levels call in up to three pursuing police cars.
 - The Android package ID remains `com.markin.badthefauto.city` so this version updates the previous 0.3.x app.
+
+
+## PC Game Studio Mobile 0.1.0
+
+A third, independent Android app module is available at `pc-game-studio/`. It provides a PC-style workspace on an Android phone:
+
+- Home workspace with shortcuts to the scene editor, code editor, project files and build information.
+- Lightweight 3D-style scene viewport with cube, sphere, plane, camera and light objects.
+- Object selection, duplicate/delete operations, and editable X/Y/Z position and scale.
+- JavaScript source editor that saves `main.js` content inside the project.
+- Local project JSON save/load and share-sheet export.
+- Dedicated GitHub Actions workflow: **PC Game Studio Android APK**. It builds `PC-Game-Studio-debug.apk` and uploads it as the `PC-Game-Studio-Android-APK` artifact.
+
+Build locally with:
+
+```bash
+gradle --no-daemon :pc-game-studio:assembleDebug
+```
+
+**Scope of 0.1.0:** this is an original lightweight Android development workspace, not an x86 PC emulator and not Windows. It does not run desktop Unity/Unreal or execute JavaScript yet. The viewport is a lightweight 3D-style scene preview; a full runtime, real 3D rendering pipeline, asset importer and APK packaging from inside the app are future milestones.
