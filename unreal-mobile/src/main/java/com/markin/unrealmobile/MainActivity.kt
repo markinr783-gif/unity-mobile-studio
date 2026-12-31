@@ -1874,38 +1874,34 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         val aimLength = sqrt(lastPlayerDirectionX * lastPlayerDirectionX +
             lastPlayerDirectionZ * lastPlayerDirectionZ)
         val hasAimDirection = aimLength > 0.15f
-        val target = actors.filter { it.kind == 3 }
-            .map { actor ->
-                val dx = actor.x - playerX
-                val dz = actor.z - playerZ
-                val range = sqrt(dx * dx + dz * dz)
-                val alignment = if (range > 0.001f && hasAimDirection) {
-                    (dx * lastPlayerDirectionX + dz * lastPlayerDirectionZ) / (range * aimLength)
-                } else 1f
-                Triple(actor, range, alignment)
+        // Scan the enemy list once instead of building filtered/mapped lists and
+        // a Triple for every candidate on each weapon press.
+        var target: WorldActor? = null
+        var nearestTargetRange = Float.MAX_VALUE
+        var hasNearbyEnemy = false
+        var hasFacingEnemy = false
+        for (actor in actors) {
+            if (actor.kind != 3) continue
+            val dx = actor.x - playerX
+            val dz = actor.z - playerZ
+            val rangeSquared = dx * dx + dz * dz
+            if (rangeSquared >= 5.2f * 5.2f) continue
+            hasNearbyEnemy = true
+            val range = sqrt(rangeSquared)
+            val facing = !hasAimDirection || (range > 0.001f &&
+                (dx * lastPlayerDirectionX + dz * lastPlayerDirectionZ) /
+                (range * aimLength) >= 0.25f)
+            if (facing) hasFacingEnemy = true
+            if (range < nearestTargetRange && facing && hasClearShot(actor)) {
+                nearestTargetRange = range
+                target = actor
             }
-            .filter {
-                it.second < 5.2f && (!hasAimDirection || it.third >= 0.25f) &&
-                    hasClearShot(it.first)
-            }
-            .minByOrNull { it.second }?.first
+        }
         if (target == null) {
-            val nearbyEnemies = actors.filter {
-                it.kind == 3 && distance(playerX, playerZ, it.x, it.z) < 5.2f
-            }
-            val facingEnemy = nearbyEnemies.any { enemy ->
-                if (!hasAimDirection) true else {
-                    val dx = enemy.x - playerX
-                    val dz = enemy.z - playerZ
-                    val range = sqrt(dx * dx + dz * dz).coerceAtLeast(0.001f)
-                    (dx * lastPlayerDirectionX + dz * lastPlayerDirectionZ) /
-                        (range * aimLength) >= 0.25f
-                }
-            }
             return when {
-                facingEnemy -> "ЦЕЛЬ ЗА ПРЕГРАДОЙ"
-                nearbyEnemies.isNotEmpty() -> "ПОВЕРНИСЬ К ПРОТИВНИКУ"
-                !prologueComplete && prologueStage in listOf(8, 14) -> "NO POLICE IN RANGE"
+                hasFacingEnemy -> "ЦЕЛЬ ЗА ПРЕГРАДОЙ"
+                hasNearbyEnemy -> "ПОВЕРНИСЬ К ПРОТИВНИКУ"
+                !prologueComplete && (prologueStage == 8 || prologueStage == 14) -> "NO POLICE IN RANGE"
                 else -> "NO TARGET IN RANGE"
             }
         }
@@ -2734,7 +2730,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             playerX = previousPlayerX
             playerZ = previousPlayerZ
             val hitNow = System.nanoTime()
-            val policeFirefight = !prologueComplete && prologueStage in listOf(8, 14)
+            val policeFirefight = !prologueComplete && (prologueStage == 8 || prologueStage == 14)
             if (!policeFirefight && hitNow - lastEnemyContactNanos >= 1_000_000_000L) {
                 lastEnemyContactNanos = hitNow
                 val damage = if (wasCovering) 4 else 8
