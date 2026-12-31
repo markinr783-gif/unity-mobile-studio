@@ -223,3 +223,9 @@ The existing project editor, scene manipulation, save/load and export flows rema
 
 - Fixed deleting the currently open project: the workspace now switches to a fresh, uniquely named project instead of keeping deleted project data active in memory.
 - Prevents later editor autosaves from silently recreating the project file that the user deleted.
+
+
+## PC Game Studio Mobile 0.12.0
+
+- Scene object rotation is now applied to the visible object geometry in the viewport.
+- Selection outlines and object labels remain upright so the inspector feedback stays readable.
