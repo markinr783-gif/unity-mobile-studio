@@ -3877,13 +3877,15 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                         19, 34 -> carPaintColor(actor.paint)
                         else -> actorTintColors.getOrNull(actor.kind) ?: actorDefaultTint
                     }
-                    val materialIndex = when (actor.kind) {
+                    // The North Yankton prologue stays snowy and untextured; district
+                    // materials are enabled only after Los Santos becomes the active chapter.
+                    val materialIndex = if (cityWorld && prologueComplete) when (actor.kind) {
                         17 -> 0 // brick and weathered facade
                         18 -> 1 // reflective blue glass
                         14 -> 3 // asphalt road surface
                         15, 26 -> 2 // concrete sidewalks and architectural trim
                         else -> -1
-                    }
+                    } else -1
                     draw(meshBuffer, GLES20.GL_TRIANGLES, meshBuffer.capacity() / 3, tint, combine(itemMatrix), materialIndex)
                     // A pulsing beacon marks the active garage objective.
                     val activeStoryBeacon = actor.style == 1 && missionStage == 7

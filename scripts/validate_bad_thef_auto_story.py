@@ -166,6 +166,7 @@ for marker, label in (
     ('assetManager.open("city_materials.rgb")', "texture asset loading"),
     ("GLES20.glTexImage2D(", "OpenGL texture upload"),
     ("cityTextureEnabledHandle", "texture enable uniform"),
+    ("val materialIndex = if (cityWorld && prologueComplete) when (actor.kind)", "Los Santos-only material toggle"),
     ("17 -> 0 // brick and weathered facade", "brick facade material"),
     ("18 -> 1 // reflective blue glass", "glass material"),
     ("14 -> 3 // asphalt road surface", "road material"),
