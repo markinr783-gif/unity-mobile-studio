@@ -265,3 +265,10 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Project loading now reports success/failure to its callers; an invalid or damaged project no longer navigates away from the file list.
 - Startup migration only removes the legacy project file after the migrated copy has been saved successfully.
 - Project export now stops if saving fails, instead of potentially exporting stale on-disk data.
+
+
+## PC Game Studio 0.21.0
+
+- Material picker now lets you choose Stone, Glass, Grass, Neon or Metal directly instead of cycling through the list.
+- Added distinct viewport accents for glass, grass, neon and metal while preserving the saved material index.
+- Material changes use the scene's existing save-and-rollback transaction.
