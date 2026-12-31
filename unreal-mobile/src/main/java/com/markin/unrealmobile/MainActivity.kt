@@ -2426,14 +2426,22 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             drivingVehicle = null
             return "EXITED VEHICLE"
         }
-        val deliveryVanOnly = cityWorld && prologueComplete && missionStage == 10
+        val requiredVehicleStyle = when {
+            cityWorld && prologueComplete && missionStage == 4 -> 11
+            cityWorld && prologueComplete && missionStage == 10 -> 10
+            else -> -1
+        }
         val nearest = actors.filter { actor ->
-            actor.kind == 19 && (!deliveryVanOnly || actor.style == 10)
+            actor.kind == 19 && (requiredVehicleStyle < 0 || actor.style == requiredVehicleStyle)
         }.map { it to distance(playerX, playerZ, it.x, it.z) }
             .filter { it.second < 2.0f && hasClearShot(it.first) }
             .minByOrNull { it.second }?.first
         if (nearest == null) {
-            return if (deliveryVanOnly) "НАЙДИ ФУРГОН ДЛЯ ДОСТАВКИ" else "NO CAR NEARBY / CHECK CLEAR ACCESS"
+            return when (requiredVehicleStyle) {
+                11 -> "НАЙДИ АВТОМОБИЛЬ ДЛЯ ВОЗВРАТА"
+                10 -> "НАЙДИ ФУРГОН ДЛЯ ДОСТАВКИ"
+                else -> "NO CAR NEARBY / CHECK CLEAR ACCESS"
+            }
         }
         playerX = nearest.x
         playerZ = nearest.z
@@ -2453,6 +2461,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             wantedLevel = wantedLevel.coerceAtLeast(1)
             wantedEscapeStartNanos = 0L
             return "GETAWAY STARTED / HEAT " + wantedLevel
+        }
+        if (cityWorld && prologueComplete && missionStage == 4 && nearest.style == 11) {
+            missionStage = 5
+            return "МАШИНА НАЙДЕНА. ВОЗВРАЩАЙСЯ К ЛАМАРУ."
         }
         return "ENTERED VEHICLE"
     }
@@ -2597,9 +2609,9 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             1 -> "МИССИЯ 1 — ЗАБРАТЬ МАШИНУ\n\nЛамар нашёл нужную машину. Франклин должен сесть за руль и вывести её из квартала.\n\nЗАДАНИЕ: сядь в ближайшую машину."
             2 -> "МИССИЯ 1 — УЙТИ ОТ ПОЛИЦИИ\n\nСигнализация подняла шум, и патруль уже рядом. Выведи машину из района.\n\nЗАДАНИЕ: оторвись от полиции."
             3 -> "ПОСЛЕ ПОГОНИ — ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nИзбавившись от полиции, Франклин должен вернуться к Ламару и обсудить странности с угнанной машиной.\n\nЗАДАНИЕ: найди Ламара и поговори с ним."
-            4 -> "МИССИЯ 2 — ТРИ НОСИТЕЛЯ\n\nФранклин должен найти три копии файлов.\n\nЗАДАНИЕ: собери носители $score/$coinTarget."
-            5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nВсе носители собраны. Вернись к Ламару, чтобы завершить дело.\n\nЗАДАНИЕ: нажми TALK."
-            6 -> "ГЛАВА 1 ЗАВЕРШЕНА — НЕ ТА МАШИНА\n\nФранклин и Ламар выяснили, что автомобиль был связан с чужой сделкой. За работу получена награда, но файлы указывают на автомастерскую.\n\nЗАДАНИЕ: поговори с Ламаром, чтобы узнать следующий адрес."
+            4 -> "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nНайди отмеченный автомобиль и сядь за руль. После этого вернись к Ламару.\n\nЗАДАНИЕ: забери нужную машину."
+            5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nАвтомобиль найден. Вернись к Ламару и заверши работу.\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
+            6 -> "МИССИЯ 2 ЗАВЕРШЕНА — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nМашина возвращена, Ламар выплатил вознаграждение. Следующая сюжетная глава — «Сложности» — ещё готовится."
             7 -> "МИССИЯ 3 — СЛЕДЫ В МАСТЕРСКОЙ\n\nЛамар передал Франклину координаты мастерской. Над въездом горит жёлтый маяк — он отмечает нужный гараж.\n\nЗАДАНИЕ: подъедь к жёлтому маяку на машине и нажми GARAGE, чтобы проверить автомобиль."
             8 -> "МИССИЯ 3 ЗАВЕРШЕНА — НОВЫЙ СЛЕД\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Ламар предлагает новую ночную работу.\n\nЗАДАНИЕ: поговори с Ламаром."
             9 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
@@ -2637,9 +2649,9 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 1 -> "FRANKLIN & LAMAR: GET THE CAR"
                 2 -> "FRANKLIN & LAMAR: LOSE THE COPS"
                 3 -> "RETURN TO LAMAR AFTER THE CHASE"
-                4 -> "FIND DATA DRIVES $score/$coinTarget"
-                5 -> "RETURN TO LAMAR"
-                6 -> "CHAPTER 1 COMPLETE"
+                4 -> if (driving && drivingVehicle?.style == 11) "REPOSSESSION: RETURN TO LAMAR" else "REPOSSESSION: FIND THE MARKED CAR"
+                5 -> "REPOSSESSION: RETURN TO LAMAR"
+                6 -> "REPOSSESSION COMPLETE / COMPLICATIONS NEXT"
                 7 -> "FOLLOW THE YELLOW BEACON / PRESS GARAGE"
                 8 -> "MISSION 3 COMPLETE / TALK TO LAMAR"
                 9 -> "NIGHT DELIVERY: PICK UP THE SEALED PACKAGE"
@@ -2978,28 +2990,27 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 return "ЛАМАР: \"Йо, Фрэнк! Пошли за тачкой.\" / ФРАНКЛИН: \"Давай быстро и без шума.\""
             }
         }
-        if (missionStage == 3 || missionStage == 5 || missionStage == 6 || missionStage == 8) {
+        if (missionStage == 3 || missionStage == 5 || missionStage == 8) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.25f) {
                 when (missionStage) {
                     3 -> {
                         missionStage = 4
-                        score = 0
-                        coinTarget = 3
-                        actors.removeAll { it.kind == 2 }
-                        actors.add(WorldActor(2, -11.5f, -8.5f))
-                        actors.add(WorldActor(2, 11.5f, 8.5f))
-                        actors.add(WorldActor(2, -8.5f, 12.0f))
-                        return "ЛАМАР: \"Сначала разберёмся, что было в этой тачке. Проверь район — там могли остаться копии файлов.\""
+                        val repossessionCar = mergeCityMeshes(
+                            bankBox(0f, -0.22f, 0f, 0.78f, 0.24f, 1.34f),
+                            bankBox(0f, 0.10f, -0.24f, 0.66f, 0.36f, 0.62f),
+                            bankBox(0f, -0.02f, 0.78f, 0.55f, 0.18f, 0.22f),
+                            bankBox(0f, -0.02f, -0.78f, 0.55f, 0.18f, 0.22f)
+                        )
+                        actors.removeAll { it.kind == 19 && it.style == 11 }
+                        actors.add(WorldActor(19, -11.5f, -8.5f, repossessionCar, paint = 1, style = 11))
+                        return "ЛАМАР: \"Есть ещё одна тачка, которую нужно вернуть владельцу. Забери её и приезжай обратно.\" / МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО"
                     }
                     5 -> {
                         missionStage = 6
                         cash += 800
-                        return "ЛАМАР: \"Неплохо сработано. Забирай оплату — эти файлы явно не случайные. Дай перевести дух, потом расскажу, куда они ведут.\" / CASH +800 / ГЛАВА 1 ЗАВЕРШЕНА"
-                    }
-                    6 -> {
-                        missionStage = 7
-                        return "ЛАМАР: \"Я проверил адреса. След ведёт в автомастерскую — подъедь туда и проверь машину.\" / НОВАЯ МИССИЯ"
+                        actors.removeAll { it.kind == 19 && it.style == 11 }
+                        return "ЛАМАР: \"Отлично, машина на месте. Вот твоя оплата. Дальше будет сложнее.\" / CASH +800 / ВОЗВРАЩЕНИЕ УГНАННОГО ЗАВЕРШЕНО"
                     }
                     8 -> {
                         missionStage = 9
@@ -3191,7 +3202,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             .put("trevorReturning", trevorReturning)
             .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
-.put("storyVersion", 11)
+.put("storyVersion", 12)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("magazineAmmo", magazineAmmo)
@@ -3328,6 +3339,17 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 actors.none { it.kind == 27 && it.style == 4 }) {
                 // Older saves could already be delivering when the terminal receiver was introduced.
                 actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
+            }
+            if (cityWorld && prologueComplete && missionStage == 4 &&
+                actors.none { it.kind == 19 && it.style == 11 }) {
+                // Restore the repossession target for older saves stranded in the removed pickup quest.
+                val repossessionCar = mergeCityMeshes(
+                    bankBox(0f, -0.22f, 0f, 0.78f, 0.24f, 1.34f),
+                    bankBox(0f, 0.10f, -0.24f, 0.66f, 0.36f, 0.62f),
+                    bankBox(0f, -0.02f, 0.78f, 0.55f, 0.18f, 0.22f),
+                    bankBox(0f, -0.02f, -0.78f, 0.55f, 0.18f, 0.22f)
+                )
+                actors.add(WorldActor(19, -11.5f, -8.5f, repossessionCar, paint = 1, style = 11))
             }
             if (cityWorld && prologueComplete && missionStage == 10 &&
                 actors.none { it.kind == 19 && it.style == 10 }) {
@@ -3968,12 +3990,15 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         var objectiveKind = -1
         var objectiveStyle = -1
         when (missionStage) {
-            0, 3, 5, 6, 8 -> {
+            0, 3, 5, 8 -> {
                 objectiveKind = 27 // Lamar
                 objectiveStyle = 10
             }
             1 -> objectiveKind = 19 // A nearby car for the first drive
-            4 -> objectiveKind = 2 // The nearest required pickup
+            4 -> {
+                objectiveKind = 19
+                objectiveStyle = 11
+            }
             7 -> {
                 objectiveKind = 26 // Mission garage bay
                 objectiveStyle = 1

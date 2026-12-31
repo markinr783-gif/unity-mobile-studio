@@ -14,7 +14,7 @@ if 'missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)' not in text:
     errors.append("Saved missionStage is not clamped to the supported 0..12 range.")
 if '.put("missionStage", missionStage)' not in text:
     errors.append("missionStage is not persisted.")
-if '.put("storyVersion", 11)' not in text:
+if '.put("storyVersion", 12)' not in text:
     errors.append("Story save version marker is missing or unexpectedly changed.")
 if 'require(currentVersion in 1..4)' not in text:
     errors.append("The OBJ loader does not accept city expansion version 4.")
@@ -49,9 +49,9 @@ if "runCatching { renderer.save() }" not in text or "Autosave skipped; previous 
 
 # Every active early-city objective must have a matching non-blocking navigation target.
 for marker, label in (
-    ("0, 3, 5, 6, 8 -> {", "Lamar objective navigation"),
+    ("0, 3, 5, 8 -> {", "Lamar objective navigation"),
     ("1 -> objectiveKind = 19", "first vehicle objective navigation"),
-    ("4 -> objectiveKind = 2", "pickup objective navigation"),
+    ("objectiveStyle = 11", "Repossession vehicle navigation"),
     ("7 -> {\n                objectiveKind = 26", "mission garage objective navigation"),
     ("if (objectiveKind >= 0)", "nearest-target selection for actor-based objectives"),
 ):
@@ -66,6 +66,10 @@ if "if (missionStage == 2) {" not in text or "objectiveX = playerX + awayX / awa
 # Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")
+
+# The removed pickup stage must now have a real, recoverable vehicle objective.
+if "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО" not in text or "missionStage == 4 && nearest.style == 11" not in text:
+    errors.append("The Repossession mission is missing its vehicle objective or completion transition.")
 
 # Optional pickups must remain independent from campaign progression.
 if "City pickups after the prologue are optional cash bonuses only." not in text:
