@@ -92,6 +92,18 @@ class MainActivity : Activity() {
     private val textMain = Color.rgb(237, 243, 250)
     private val textMuted = Color.rgb(155, 172, 194)
 
+    @Deprecated("Handled to return to the desktop before leaving the app")
+    override fun onBackPressed() {
+        when {
+            startMenu.visibility == View.VISIBLE -> startMenu.visibility = View.GONE
+            appWindow.visibility == View.VISIBLE -> {
+                saveOpenCodeEditor()
+                showDesktop()
+            }
+            else -> super.onBackPressed()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(13, 19, 29)
@@ -598,16 +610,30 @@ class MainActivity : Activity() {
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Создать") { _, _ ->
                 val name = input.text.toString().trim().ifBlank { "My First Game" }
-                project = StudioProject(name = name)
-                project.objects.add(SceneObject("camera-1", "Main Camera", "Camera", 0f, 1f, 5f))
-                project.objects.add(SceneObject("light-1", "Directional Light", "Light", 0f, 3f, 0f))
-                project.objects.add(SceneObject("cube-1", "Cube", "Cube", 0f, 0f, 0f, 1f, 0f, 0))
-                selectedIndex = 2
-                saveProject()
-                if (::startMenuProjectLabel.isInitialized) startMenuProjectLabel.text = project.name
-                showHome()
+                val existing = fileFor(name)
+                if (existing.exists()) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Проект уже существует")
+                        .setMessage("Файл «${existing.nameWithoutExtension}» уже есть. Заменить его новым пустым проектом?")
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Заменить") { _, _ -> createProjectNamed(name) }
+                        .show()
+                } else {
+                    createProjectNamed(name)
+                }
             }
             .show()
+    }
+
+    private fun createProjectNamed(name: String) {
+        project = StudioProject(name = name)
+        project.objects.add(SceneObject("camera-1", "Main Camera", "Camera", 0f, 1f, 5f))
+        project.objects.add(SceneObject("light-1", "Directional Light", "Light", 0f, 3f, 0f))
+        project.objects.add(SceneObject("cube-1", "Cube", "Cube"))
+        selectedIndex = 2
+        saveProject()
+        if (::startMenuProjectLabel.isInitialized) startMenuProjectLabel.text = project.name
+        showHome()
     }
 
     private fun showScene() {
@@ -706,6 +732,10 @@ class MainActivity : Activity() {
     }
 
     private fun duplicateSelected() {
+        if (project.objects.size >= 300) {
+            Toast.makeText(this, "Лимит сцены — 300 объектов", Toast.LENGTH_SHORT).show()
+            return
+        }
         val item = project.objects.getOrNull(selectedIndex) ?: return
         val copy = item.copy(
             id = "obj-${System.currentTimeMillis()}",
@@ -957,8 +987,25 @@ class MainActivity : Activity() {
     private fun projectsDirectory(): File = File(filesDir, "projects").apply { mkdirs() }
 
     private fun fileFor(name: String): File {
-        val slug = name.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9_-]+"), "-").trim('-').ifBlank { "project-${System.currentTimeMillis()}" }
+        // Keep Cyrillic and other Unicode letters so the path is stable across launches.
+        val slug = name.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}_-]+"), "-")
+            .trim('-')
+            .ifBlank { "project" }
         return File(projectsDirectory(), "$slug.json")
+    }
+
+    private fun findProjectFile(name: String): File? {
+        val direct = fileFor(name)
+        if (direct.isFile) return direct
+        // Migrate projects saved by older builds that used a timestamp for non-Latin names.
+        return projectsDirectory().listFiles()
+            ?.filter { it.isFile && it.extension == "json" }
+            ?.firstOrNull { candidate ->
+                runCatching {
+                    JSONObject(candidate.readText(Charsets.UTF_8)).optString("name") == name
+                }.getOrDefault(false)
+            }
     }
 
     private fun saveProject(showToast: Boolean = true) {
@@ -989,8 +1036,13 @@ class MainActivity : Activity() {
 
     private fun loadLastProject() {
         val name = getSharedPreferences("pc-game-studio", MODE_PRIVATE).getString("last_project", null) ?: return
-        val file = fileFor(name)
-        if (file.exists()) loadProject(file)
+        val file = findProjectFile(name) ?: return
+        loadProject(file)
+        val stableFile = fileFor(project.name)
+        if (file.canonicalFile != stableFile.canonicalFile) {
+            saveProject(showToast = false)
+            file.delete()
+        }
     }
 
     private fun loadProject(file: File) {
