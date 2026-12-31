@@ -2832,11 +2832,15 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                     if (!actors.any { it.kind == 3 } && michael != null &&
                         distance(playerX, playerZ, michael.x, michael.z) < 2.6f) {
                         prologueStage = 13
-                        // The released Michael becomes the controlled character; remove
-                        // the temporary NPC body instead of leaving a duplicate at the bank.
+                        // Preserve Trevor as a real world actor when Michael becomes controlled.
+                        // This keeps hero switching reversible during the second bank firefight.
+                        val trevorX = playerX
+                        val trevorZ = playerZ
                         playerX = michael.x
                         playerZ = michael.z
                         actors.remove(michael)
+                        actors.removeAll { it.kind == 27 && it.style == 7 }
+                        actors.add(WorldActor(27, trevorX, trevorZ, style = 7))
                         selectedHero = 0
                         actors.add(WorldActor(6, 0f, 5.35f, bankBox(0f, 0.05f, 0f, 2.4f, 0.9f, 0.16f)))
                         return "МАЙКЛ: \"К выходу!\" / БРЭД: \"Я поставлю заряд на наружные ворота.\" БРЭД БЕЖИТ К ВОРОТАМ, МАЙКЛ И ТРЕВОР ПРИКРЫВАЮТ ЕГО."
@@ -2870,10 +2874,19 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                         .minByOrNull { distance(playerX, playerZ, it.x, it.z) }
                     if (car != null && distance(playerX, playerZ, car.x, car.z) < 2.8f) {
                         prologueStage = 5
-                        // The escape is Michael's driving chapter. If Trevor was selected,
-                        // leave him as the teammate at the previous protagonist's location.
+                        // Michael must take the driver seat even if the player finished
+                        // the firefight as Trevor. Swap their world positions, not just labels.
                         if (selectedHero != 0) {
-                            actors.firstOrNull { it.kind == 27 && it.style == 6 }?.style = 7
+                            val michael = actors.firstOrNull { it.kind == 27 && it.style == 6 }
+                            if (michael != null) {
+                                val trevorX = playerX
+                                val trevorZ = playerZ
+                                playerX = michael.x
+                                playerZ = michael.z
+                                michael.x = trevorX
+                                michael.z = trevorZ
+                                michael.style = 7
+                            }
                         }
                         selectedHero = 0
                         return "КОМАНДА ДОБРАЛАСЬ ДО МАШИНЫ. МАЙКЛ САДИТСЯ ЗА РУЛЬ.\n\nЗАДАНИЕ: НАЖМИ DRIVE, ЧТОБЫ НАЧАТЬ ПОГОНЮ."
