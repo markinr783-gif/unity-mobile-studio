@@ -3530,8 +3530,8 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             // metadata still identifies it as a city campaign. Inspect those markers
             // before falling back to the editor so damaged story saves restart safely.
             val rawCampaignMarker =
-                Regex("\\"worldMode\\"\\s*:\\s*\\"city\\"").containsMatchIn(data) ||
-                    Regex("\\"prologueComplete\\"\\s*:\\s*true").containsMatchIn(data)
+                (data.contains("\"worldMode\"") && data.contains("\"city\"")) ||
+                    (data.contains("\"prologueComplete\"") && data.contains("true"))
             val shouldRecoverCampaign = data.length > 8_000_000 || rawCampaignMarker ||
                 runCatching {
                     JSONObject(data).optString("worldMode", "custom") == "city"
