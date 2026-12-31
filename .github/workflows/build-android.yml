@@ -68,6 +68,21 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Unreal-Mobile-debug.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='25' versionName='0.16.0'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/Bad-Thef-Auto-release-unsigned.apk | grep -F "package: name='com.markin.badthefauto.city' versionCode='25' versionName='0.16.0'"
           (cd artifacts && sha256sum *.apk > SHA256SUMS && ls -lh *.apk > APK-SIZES.txt)
+          APK_BYTES="$(stat -c '%s' artifacts/Unreal-Mobile-debug.apk)"
+          TARGET_BYTES=150000000
+          REMAINING_BYTES=$((TARGET_BYTES - APK_BYTES))
+          if (( REMAINING_BYTES < 0 )); then REMAINING_BYTES=0; fi
+          PROGRESS="$(awk -v size="$APK_BYTES" -v target="$TARGET_BYTES" 'BEGIN { printf "%.2f", (size / target) * 100 }')"
+          {
+            echo
+            echo "Bad Thef Auto minimum target: 150 MB (${TARGET_BYTES} bytes)"
+            echo "Bad Thef Auto current APK: ${APK_BYTES} bytes"
+            echo "Progress toward target: ${PROGRESS}%"
+            echo "Remaining to target: ${REMAINING_BYTES} bytes"
+          } >> artifacts/APK-SIZES.txt
+          if (( APK_BYTES < TARGET_BYTES )); then
+            echo "::warning title=Bad Thef Auto APK below 150 MB target::Current APK is ${APK_BYTES} bytes; target is ${TARGET_BYTES} bytes."
+          fi
       - name: Upload installable APKs
         uses: actions/upload-artifact@v4
         with:
