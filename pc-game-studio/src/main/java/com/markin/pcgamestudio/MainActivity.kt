@@ -702,7 +702,7 @@ class MainActivity : Activity() {
         tools.addView(actionButton("+ Sphere") { addObject("Sphere") })
         tools.addView(actionButton("+ Plane") { addObject("Plane") })
         tools.addView(actionButton("+ Light") { addObject("Light") })
-        tools.addView(actionButton("Material") { cycleSelectedMaterial() })
+        tools.addView(actionButton("Материал") { chooseSelectedMaterial() })
         tools.addView(actionButton("Delete") { deleteSelected() })
         tools.addView(actionButton("Save") { saveProject() })
         val toolScroll = android.widget.HorizontalScrollView(this).apply {
@@ -824,17 +824,30 @@ class MainActivity : Activity() {
         else -> "Камень"
     }
 
-    private fun cycleSelectedMaterial() {
+    private fun chooseSelectedMaterial() {
         val item = project.objects.getOrNull(selectedIndex) ?: run {
             Toast.makeText(this, "Сначала выбери объект", Toast.LENGTH_SHORT).show()
             return
         }
-        val previousObjects = project.objects.map { it.copy() }
-        val previousSelection = selectedIndex
-        item.material = (item.material + 1) % 5
-        if (!persistSceneMutation(previousObjects, previousSelection)) return
-        Toast.makeText(this, "Материал: ${materialName(item.material)}", Toast.LENGTH_SHORT).show()
-        showScene()
+        val names = arrayOf("Камень", "Стекло", "Трава", "Неон", "Металл")
+        AlertDialog.Builder(this)
+            .setTitle("Материал: ${item.name}")
+            .setSingleChoiceItems(names, item.material) { dialog, which ->
+                if (which != item.material) {
+                    val previousObjects = project.objects.map { it.copy() }
+                    val previousSelection = selectedIndex
+                    item.material = which
+                    if (!persistSceneMutation(previousObjects, previousSelection)) {
+                        dialog.dismiss()
+                        return@setSingleChoiceItems
+                    }
+                    Toast.makeText(this, "Материал: ${materialName(which)}", Toast.LENGTH_SHORT).show()
+                }
+                dialog.dismiss()
+                showScene()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 
     private fun duplicateSelected() {
@@ -1808,6 +1821,43 @@ private class SceneViewport(
                 canvas.drawPath(topFace, fill)
             }
         }
+        // Lightweight material cues make each stored material visibly distinct in the viewport.
+        val left = p.x - size * 0.9f
+        val top = p.y - size * 1.55f
+        val right = p.x + size * 0.9f
+        val bottom = p.y + size * 0.25f
+        when (item.material) {
+            1 -> {
+                stroke.color = Color.argb(190, 185, 238, 255)
+                stroke.strokeWidth = dp(2f)
+                canvas.drawRoundRect(left, top, right, bottom, dp(7f), dp(7f), stroke)
+                fill.color = Color.argb(45, 205, 245, 255)
+                canvas.drawCircle(p.x - size * 0.28f, top + size * 0.35f, size * 0.12f, fill)
+            }
+            2 -> {
+                stroke.color = Color.rgb(170, 230, 150)
+                stroke.strokeWidth = dp(1.5f)
+                for (i in -1..1) {
+                    val x = p.x + i * size * 0.42f
+                    canvas.drawLine(x, bottom - size * 0.1f, x + size * 0.16f, top + size * 0.35f, stroke)
+                }
+            }
+            3 -> {
+                stroke.color = Color.argb(210, 221, 155, 255)
+                stroke.strokeWidth = dp(3f)
+                canvas.drawCircle(p.x, p.y - size * 0.68f, size * 1.12f, stroke)
+                stroke.color = Color.argb(100, 221, 155, 255)
+                stroke.strokeWidth = dp(5f)
+                canvas.drawCircle(p.x, p.y - size * 0.68f, size * 1.2f, stroke)
+            }
+            4 -> {
+                stroke.color = Color.argb(210, 255, 231, 173)
+                stroke.strokeWidth = dp(2f)
+                canvas.drawLine(left + size * 0.25f, top + size * 0.2f,
+                    right - size * 0.15f, top + size * 0.55f, stroke)
+            }
+        }
+        stroke.style = Paint.Style.STROKE
         canvas.restore()
         if (selected) {
             stroke.color = Color.rgb(255, 205, 75)
