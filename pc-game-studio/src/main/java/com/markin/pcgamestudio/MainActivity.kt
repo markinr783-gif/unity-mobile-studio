@@ -786,6 +786,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Лимит сцены — $MAX_SCENE_OBJECTS объектов", Toast.LENGTH_SHORT).show()
             return
         }
+        val previousObjects = project.objects.map { it.copy() }
+        val previousSelection = selectedIndex
         val index = project.objects.count { it.type == type } + 1
         project.objects.add(SceneObject(
             id = UUID.randomUUID().toString(),
@@ -796,7 +798,7 @@ class MainActivity : Activity() {
             z = -((project.objects.size / 5) % 5).toFloat()
         ))
         selectedIndex = project.objects.lastIndex
-        saveProject(showToast = false)
+        if (!persistSceneMutation(previousObjects, previousSelection)) return
         showScene()
     }
 
@@ -805,9 +807,11 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Сначала выбери объект", Toast.LENGTH_SHORT).show()
             return
         }
+        val previousObjects = project.objects.map { it.copy() }
+        val previousSelection = selectedIndex
         project.objects.removeAt(selectedIndex)
         selectedIndex = (selectedIndex - 1).coerceAtMost(project.objects.lastIndex)
-        saveProject(showToast = false)
+        if (!persistSceneMutation(previousObjects, previousSelection)) return
         showScene()
     }
 
@@ -817,6 +821,8 @@ class MainActivity : Activity() {
             return
         }
         val item = project.objects.getOrNull(selectedIndex) ?: return
+        val previousObjects = project.objects.map { it.copy() }
+        val previousSelection = selectedIndex
         val copy = item.copy(
             id = UUID.randomUUID().toString(),
             name = (item.name + " Copy").take(64),
@@ -825,8 +831,18 @@ class MainActivity : Activity() {
         )
         project.objects.add(copy)
         selectedIndex = project.objects.lastIndex
-        saveProject(showToast = false)
+        if (!persistSceneMutation(previousObjects, previousSelection)) return
         showScene()
+    }
+
+    // Keep scene edits transactional: if disk persistence fails, restore the in-memory scene too.
+    private fun persistSceneMutation(previousObjects: List<SceneObject>, previousSelection: Int): Boolean {
+        if (saveProject(showToast = false)) return true
+        project.objects.clear()
+        project.objects.addAll(previousObjects.map { it.copy() })
+        selectedIndex = previousSelection.coerceAtMost(project.objects.lastIndex)
+        showScene()
+        return false
     }
 
     private fun editSelected() {
@@ -834,6 +850,8 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Выбери объект в сцене", Toast.LENGTH_SHORT).show()
             return
         }
+        val previousObjects = project.objects.map { it.copy() }
+        val previousSelection = selectedIndex
         val nameField = EditText(this).apply {
             hint = "Имя объекта"
             setSingleLine(true)
@@ -885,7 +903,7 @@ class MainActivity : Activity() {
                     item.z = newZ
                     item.scale = newScale
                     item.rotation = newRotation
-                    saveProject()
+                    if (!persistSceneMutation(previousObjects, previousSelection)) return@setPositiveButton
                     showScene()
                 } catch (error: Exception) {
                     Toast.makeText(this, error.message ?: "Проверь введённые значения", Toast.LENGTH_LONG).show()
