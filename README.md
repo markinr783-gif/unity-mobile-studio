@@ -240,3 +240,10 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Added a compact scene-editor layout for narrow phone screens: the object list becomes a horizontal strip, the viewport keeps the main available area, and inspector actions move below it.
 - Kept the wider-screen three-column editor layout for larger displays.
 - The scene toolbar remains horizontally scrollable so its actions do not get clipped on small screens.
+
+## PC Game Studio Mobile 0.15.0
+
+- Project rename now uses a uniquely named temporary file to avoid collisions with stale temporary files.
+- Renaming validates the source project size and schema before changing anything.
+- When renaming the active project in place, the original is moved to a temporary backup first and restored if the replacement cannot be committed.
+- If moving a project to a new filename fails, the new copy is cleaned up and the original is preserved.
