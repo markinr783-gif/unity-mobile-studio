@@ -966,8 +966,7 @@ class MainActivity : Activity() {
             })
             row.addView(details, LinearLayout.LayoutParams(0, dp(44), 1f))
             row.addView(actionButton("Открыть") {
-                loadProject(file)
-                showHome()
+                if (loadProject(file)) showHome()
             })
             row.addView(actionButton("⋮") { showProjectActions(file) })
             list.addView(row, LinearLayout.LayoutParams(-1, dp(64)).apply {
@@ -990,8 +989,7 @@ class MainActivity : Activity() {
             .setItems(arrayOf("Открыть проект", "Переименовать", "Удалить")) { _, choice ->
                 when (choice) {
                     0 -> {
-                        loadProject(file)
-                        showHome()
+                        if (loadProject(file)) showHome()
                     }
                     1 -> renameProjectFile(file)
                     2 -> confirmDeleteProject(file)
@@ -1378,7 +1376,7 @@ class MainActivity : Activity() {
             }
     }
 
-    private fun saveProject(showToast: Boolean = true) {
+    private fun saveProject(showToast: Boolean = true): Boolean {
         try {
             require(project.name.isNotBlank() && project.name.length <= 64) { "Название проекта должно содержать от 1 до 64 символов" }
             require(project.script.length <= MAX_SCRIPT_CHARS) { "Скрипт проекта превышает 1 МБ" }
@@ -1433,23 +1431,24 @@ class MainActivity : Activity() {
             if (showToast) {
                 Toast.makeText(this, "Проект сохранён на телефоне", Toast.LENGTH_SHORT).show()
             }
+            true
         } catch (error: Exception) {
             Toast.makeText(this, "Ошибка сохранения: ${error.message}", Toast.LENGTH_LONG).show()
+            false
         }
     }
 
     private fun loadLastProject() {
         val name = getSharedPreferences("pc-game-studio", MODE_PRIVATE).getString("last_project", null) ?: return
         val file = findProjectFile(name) ?: return
-        loadProject(file)
+        if (!loadProject(file)) return
         val stableFile = fileFor(project.name)
         if (file.canonicalFile != stableFile.canonicalFile) {
-            saveProject(showToast = false)
-            file.delete()
+            if (saveProject(showToast = false)) file.delete()
         }
     }
 
-    private fun loadProject(file: File) {
+    private fun loadProject(file: File): Boolean {
         try {
             require(file.isFile && file.length() in 1L..MAX_PROJECT_FILE_BYTES) { "Размер файла проекта недопустим (максимум 2 МБ)" }
             val json = JSONObject(file.readText(Charsets.UTF_8))
@@ -1507,15 +1506,17 @@ class MainActivity : Activity() {
                 .putString("last_project", project.name).apply()
             if (::startMenuProjectLabel.isInitialized) startMenuProjectLabel.text = project.name
             Toast.makeText(this, "Открыт проект: ${project.name}", Toast.LENGTH_SHORT).show()
+            true
         } catch (error: Exception) {
             Toast.makeText(this, "Не удалось открыть проект: ${error.message}", Toast.LENGTH_LONG).show()
+            false
         }
     }
 
     private fun shareProject() {
         try {
             saveOpenCodeEditor()
-            saveProject(showToast = false)
+            require(saveProject(showToast = false)) { "Не удалось сохранить проект перед экспортом" }
             val file = fileFor(project.name)
             require(file.isFile) { "Не удалось подготовить файл проекта для экспорта" }
             val share = Intent(Intent.ACTION_SEND).apply {
