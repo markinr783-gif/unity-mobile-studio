@@ -10,11 +10,11 @@ text = source.read_text(encoding="utf-8")
 errors = []
 
 # The displayed mission state and persisted state must cover the same stage range.
-if 'missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)' not in text:
+if 'missionStage = root.optInt("missionStage", 0).coerceIn(0, 7)' not in text:
     errors.append("Saved missionStage is not clamped to the supported 0..12 range.")
 if '.put("missionStage", missionStage)' not in text:
     errors.append("missionStage is not persisted.")
-if '.put("storyVersion", 12)' not in text:
+if '.put("storyVersion", 13)' not in text:
     errors.append("Story save version marker is missing or unexpectedly changed.")
 if 'require(currentVersion in 1..4)' not in text:
     errors.append("The OBJ loader does not accept city expansion version 4.")
@@ -52,7 +52,7 @@ for marker, label in (
     ("0, 3, 5, 8 -> {", "Lamar objective navigation"),
     ("1 -> objectiveKind = 19", "first vehicle objective navigation"),
     ("objectiveStyle = 11", "Repossession vehicle navigation"),
-    ("7 -> {\n                objectiveKind = 26", "mission garage objective navigation"),
+    ("7 -> {\n                // Waiting for the next canonical story mission; no workshop marker.", "clean post-repossession waiting state"),
     ("if (objectiveKind >= 0)", "nearest-target selection for actor-based objectives"),
 ):
     if marker not in text:
