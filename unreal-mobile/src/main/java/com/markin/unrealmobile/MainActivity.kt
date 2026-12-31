@@ -4168,6 +4168,9 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         val stanceDrop = if (crouching) -0.20f else 0f
         val walkAmplitude = if (sprinting && player) 34f else 23f
         val walk = if (moving) sin(phase) * walkAmplitude else sin(phase * 0.35f) * 2.2f
+        // Subtle idle breathing and weight shift keep stationary NPCs from looking frozen.
+        val idleBreath = if (moving) 0f else sin(phase * 0.7f) * 0.012f
+        val idleSway = if (moving) 0f else sin(phase * 0.55f) * 2.8f
         val paletteIndex = outfit.coerceIn(0, 11)
         val shirt = characterShirts[paletteIndex]
         val pants = characterPants[paletteIndex % characterPants.size]
@@ -4179,11 +4182,11 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         val beltColor = humanoidBeltColor
         val jointColor = skin
         // Torso, neck and head.
-        drawCharacterPart(x, z, 0f, -0.14f + stanceDrop, 0f, 0.34f, 0.46f, 0.23f, shirt)
+        drawCharacterPart(x, z, 0f, -0.14f + stanceDrop, 0f, 0.34f, 0.46f + idleBreath, 0.23f, shirt)
         drawCharacterPart(x, z, 0f, 0.12f + stanceDrop, 0.015f, 0.105f, 0.10f, 0.105f, skin, round = true)
         drawCharacterPart(x, z, 0f, 0.30f + stanceDrop, 0f, 0.22f, 0.24f, 0.22f, skin, round = true)
         drawCharacterPart(x, z, if (sweptHair) -0.035f else 0f, 0.47f + stanceDrop, -0.015f,
-            if (sweptHair) 0.25f else 0.23f, if (sweptHair) 0.085f else 0.10f, 0.23f, hair)
+            if (sweptHair) 0.25f else 0.23f, if (sweptHair) 0.085f else 0.10f, 0.23f, hair, idleSway * 0.18f)
         drawCharacterPart(x, z, -0.075f, 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
         drawCharacterPart(x, z, 0.075f, 0.325f + stanceDrop, 0.194f, 0.027f, 0.027f, 0.018f, characterEyes)
         drawCharacterPart(x, z, 0f, 0.245f + stanceDrop, 0.205f, 0.055f, 0.018f, 0.014f, characterMouth)
@@ -4196,7 +4199,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             val side = if (sideIndex == 0) -1f else 1f
             val armSwing = if (side < 0f) walk * 0.72f else -walk * 0.72f
             drawCharacterPart(x, z, side * 0.245f, -0.105f + stanceDrop, 0.005f,
-                0.115f, 0.245f, 0.135f, shirt, armSwing)
+                0.115f, 0.245f, 0.135f, shirt, armSwing + idleSway * side * 0.45f)
             drawCharacterPart(x, z, side * 0.275f, -0.265f + stanceDrop, 0.055f,
                 0.075f, 0.075f, 0.075f, jointColor, round = true)
             drawCharacterPart(x, z, side * 0.285f, -0.335f + stanceDrop, 0.105f,
