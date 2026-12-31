@@ -118,6 +118,18 @@ for marker, label in (
     if marker not in text:
         errors.append(f"Vehicle detailing is missing {label}.")
 
+# Vehicle entry/exit interaction must avoid transient collection allocations on mobile.
+for marker, label in (
+    ("fun considerExit(candidateX: Float, candidateZ: Float)", "allocation-free safe exit probes"),
+    ("if (!exitFound) return \"NO ROOM TO EXIT\"", "safe failure when all exit points are blocked"),
+    ("var nearestDistance = 2.0f", "bounded nearest-vehicle search"),
+    ("if (range < nearestDistance && hasClearShot(actor))", "nearest reachable vehicle selection"),
+):
+    if marker not in text:
+        errors.append(f"Vehicle interaction is missing {label}.")
+if "val exitCandidates = listOf(" in text or "actors.filter { actor ->\n            actor.kind == 19" in text:
+    errors.append("Vehicle interaction still allocates temporary candidate/filter collections.")
+
 # Driving must keep the player and occupied vehicle in sync while respecting world collisions.
 for marker, label in (
     ("fun movePlayer(dx: Float, dz: Float): Boolean", "shared player movement entry point"),
