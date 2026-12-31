@@ -8,7 +8,7 @@ This is a **separate Unity project**. The existing Kotlin/OpenGL Android prototy
 - Target: Android
 - Language: C#
 - Rendering: built-in renderer (initial prototype)
-- Input: Unity legacy input axes for the first desktop-playable milestone
+- Input: Android on-screen movement joystick plus keyboard axes in the Editor
 
 Open this folder as a Unity project. On editor load, the editor setup script creates `Assets/Scenes/BadThefAuto.unity` and registers it as the startup scene. The runtime bootstrap then creates a temporary procedural city block, player capsule, follow camera, and the first prologue objective.
 
