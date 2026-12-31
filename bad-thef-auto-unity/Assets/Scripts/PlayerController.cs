@@ -56,7 +56,7 @@ namespace BadThefAuto
         private void FixedUpdate()
         {
             float speed = moveSpeed;
-            if (mobileJoystick == null && Input.GetKey(KeyCode.LeftShift))
+            if (Input.GetKey(KeyCode.LeftShift))
                 speed *= sprintMultiplier;
 
             Vector3 targetVelocity = desiredDirection * speed;
