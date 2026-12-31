@@ -1598,6 +1598,10 @@ private class SceneViewport(
             4 -> Color.rgb(224, 163, 72)
             else -> Color.rgb(91, 139, 218)
         }
+        // Apply the stored inspector rotation to the visible object geometry.
+        // Keep the selection outline and label upright for readability.
+        canvas.save()
+        canvas.rotate(item.rotation, p.x, p.y - size * 0.65f)
         fill.color = color
         when (item.type) {
             "Sphere" -> {
@@ -1663,6 +1667,7 @@ private class SceneViewport(
                 canvas.drawPath(topFace, fill)
             }
         }
+        canvas.restore()
         if (selected) {
             stroke.color = Color.rgb(255, 205, 75)
             stroke.strokeWidth = dp(2f)
