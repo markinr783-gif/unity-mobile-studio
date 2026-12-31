@@ -611,7 +611,7 @@ class MainActivity : Activity() {
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Создать") { _, _ ->
                 val name = input.text.toString().trim().ifBlank { "My First Game" }
-                val existing = fileFor(name)
+                val existing = findProjectFile(name) ?: fileFor(name)
                 if (existing.exists()) {
                     AlertDialog.Builder(this)
                         .setTitle("Проект уже существует")
@@ -776,10 +776,20 @@ class MainActivity : Activity() {
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Применить") { _, _ ->
                 try {
-                    item.x = fields[0].text.toString().toFloat()
-                    item.y = fields[1].text.toString().toFloat()
-                    item.z = fields[2].text.toString().toFloat()
-                    item.scale = fields[3].text.toString().toFloat().coerceIn(0.1f, 10f)
+                    val newX = fields[0].text.toString().toFloat()
+                    val newY = fields[1].text.toString().toFloat()
+                    val newZ = fields[2].text.toString().toFloat()
+                    val newScale = fields[3].text.toString().toFloat()
+                    require(listOf(newX, newY, newZ, newScale).all { it.isFinite() }) {
+                        "Координаты должны быть обычными конечными числами"
+                    }
+                    require(listOf(newX, newY, newZ).all { it in -1000f..1000f }) {
+                        "Координаты должны быть в диапазоне от -1000 до 1000"
+                    }
+                    item.x = newX
+                    item.y = newY
+                    item.z = newZ
+                    item.scale = newScale.coerceIn(0.1f, 10f)
                     saveProject()
                     showScene()
                 } catch (_: Exception) {
