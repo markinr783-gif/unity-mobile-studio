@@ -3467,7 +3467,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 }
                 // Restore the active Complications contact and marked SUV if an older
                 // or interrupted save lost either mission actor.
-                if (missionStage in 7..9 && actors.none { it.kind == 27 && it.style == 12 }) {
+                if (missionStage in 6..9 && actors.none { it.kind == 27 && it.style == 12 }) {
                     actors.add(WorldActor(27, -1.55f, 5.05f, style = 12))
                 }
                 if (missionStage in 8..9 && actors.none { it.kind == 19 && it.style == 12 }) {
