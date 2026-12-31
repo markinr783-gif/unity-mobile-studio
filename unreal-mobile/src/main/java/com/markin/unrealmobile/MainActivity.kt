@@ -1950,8 +1950,19 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
 
         // Dave Norton enters the snowfield, raises his weapon, then the ambush resolves.
         if (cityWorld && !prologueComplete && prologueStage == 9) {
-            val dave = actors.firstOrNull { it.kind == 27 && it.style == 5 }
+            var dave = actors.firstOrNull { it.kind == 27 && it.style == 5 }
             if (ambushStartNanos == 0L) ambushStartNanos = now
+            // Recover a missing Dave actor from an interrupted or partially corrupted save.
+            // Without this guard the ambush could remain permanently stuck on "watch the scene".
+            if (dave == null && !ambushResolved && now - ambushStartNanos > 1_000_000_000L) {
+                dave = WorldActor(27, 3.35f, -12.4f, style = 5)
+                actors.add(dave!!)
+            }
+            // The Brad body is the interaction target for leaving this scene; restore it if
+            // an older save retained the resolved flag but lost the actor record.
+            if (ambushResolved && actors.none { it.kind == 29 && it.style == 9 }) {
+                actors.add(WorldActor(29, 3.35f, -12.4f, style = 9))
+            }
             if (dave != null && !ambushResolved) {
                 val dx = 1.35f - dave.x
                 val dz = -13.1f - dave.z
