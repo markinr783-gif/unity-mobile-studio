@@ -1054,7 +1054,7 @@ class MainActivity : Activity() {
         })
         val exeInfo = selectedExeFile?.let { inspectWindowsExe(it) }
         val fileDescription = if (selectedExeFile?.isFile == true) {
-            "Размер: ${formatFileSize(selectedExeFile!!.length())}\\nТип: ${exeInfo ?: "Неизвестный формат PE"}"
+            "Размер: ${formatFileSize(selectedExeFile!!.length())}\nТип: ${exeInfo ?: "Неизвестный формат PE"}"
         } else {
             "Выбери EXE-файл. Проверим сигнатуру и архитектуру перед импортом."
         }
