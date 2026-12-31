@@ -8,6 +8,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.graphics.PointF
 import android.graphics.Typeface
 import android.os.Bundle
@@ -16,6 +20,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.TextClock
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -66,6 +72,10 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var headerTitle: TextView
+    private lateinit var desktop: FrameLayout
+    private lateinit var appWindow: LinearLayout
+    private lateinit var startMenu: LinearLayout
+    private var windowExpanded = false
     private var project = StudioProject().apply {
         objects.add(SceneObject("camera-1", "Main Camera", "Camera", 0f, 1f, 5f))
         objects.add(SceneObject("light-1", "Directional Light", "Light", 0f, 3f, 0f))
@@ -84,7 +94,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(13, 19, 29)
         loadLastProject()
         buildShell()
-        showHome()
+        showDesktop()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -92,45 +102,305 @@ class MainActivity : Activity() {
     private fun buildShell() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(surface)
+            setBackgroundColor(Color.rgb(9, 17, 31))
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), 0, dp(18), 0)
-            setBackgroundColor(Color.rgb(13, 19, 29))
-        }
-        headerTitle = TextView(this).apply {
-            text = "PC GAME STUDIO"
-            textSize = 17f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(textMain)
-        }
-        header.addView(headerTitle, LinearLayout.LayoutParams(0, dp(52), 1f))
-        header.addView(label("LOCAL WORKSPACE  •  ANDROID", 11f, textMuted))
-        root.addView(header)
 
-        val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val sidebar = LinearLayout(this).apply {
+        desktop = FrameLayout(this)
+        desktop.addView(DesktopWallpaperView(this), FrameLayout.LayoutParams(-1, -1))
+
+        val desktopBrand = TextView(this).apply {
+            text = "PC GAME STUDIO  /  DESKTOP"
+            textSize = 11f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.argb(205, 235, 245, 255))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(Color.argb(70, 5, 14, 28))
+        }
+        desktop.addView(desktopBrand, FrameLayout.LayoutParams(
+            -2, dp(34), Gravity.TOP or Gravity.END
+        ).apply { setMargins(0, dp(10), dp(14), 0) })
+
+        val shortcuts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            setPadding(dp(5), dp(12), dp(5), dp(8))
-            setBackgroundColor(Color.rgb(19, 27, 39))
+            setPadding(dp(5), dp(8), dp(5), dp(8))
         }
-        nav(sidebar, "⌂", "Home") { showHome() }
-        nav(sidebar, "▧", "Scene") { showScene() }
-        nav(sidebar, "✎", "Code") { showCode() }
-        nav(sidebar, "▤", "Files") { showFiles() }
-        nav(sidebar, "▶", "Build") { showBuild() }
-        body.addView(sidebar, LinearLayout.LayoutParams(dp(76), -1))
+        addDesktopShortcut(shortcuts, "▧", "Мои проекты") {
+            launchDesktopApp("PROJECTS") { showHome() }
+        }
+        addDesktopShortcut(shortcuts, "◇", "3D Scene") {
+            launchDesktopApp("SCENE EDITOR") { showScene() }
+        }
+        addDesktopShortcut(shortcuts, "</>", "Код") {
+            launchDesktopApp("CODE EDITOR") { showCode() }
+        }
+        addDesktopShortcut(shortcuts, "▤", "Файлы") {
+            launchDesktopApp("FILE EXPLORER") { showFiles() }
+        }
+        addDesktopShortcut(shortcuts, "⚙", "Сборка") {
+            launchDesktopApp("ANDROID BUILD") { showBuild() }
+        }
+        desktop.addView(shortcuts, FrameLayout.LayoutParams(
+            dp(102), -2, Gravity.TOP or Gravity.START
+        ).apply { setMargins(dp(8), dp(13), 0, dp(8)) })
+
+        appWindow = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(24, 33, 48))
+            elevation = dp(18).toFloat()
+            visibility = View.GONE
+        }
+        val titleBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(5), 0)
+            setBackgroundColor(Color.rgb(21, 31, 47))
+        }
+        titleBar.addView(TextView(this).apply {
+            text = "◈"
+            textSize = 18f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(dp(28), dp(42)))
+        headerTitle = TextView(this).apply {
+            text = "PC GAME STUDIO"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(textMain)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleBar.addView(headerTitle, LinearLayout.LayoutParams(0, dp(42), 1f))
+        titleBar.addView(windowControl("—", "Свернуть") {
+            appWindow.visibility = View.GONE
+        })
+        titleBar.addView(windowControl("□", "Развернуть") {
+            windowExpanded = !windowExpanded
+            updateWindowBounds()
+        })
+        titleBar.addView(windowControl("×", "Закрыть") {
+            appWindow.visibility = View.GONE
+            windowExpanded = false
+            updateWindowBounds()
+        }.apply {
+            setTextColor(Color.rgb(255, 145, 145))
+        })
+        appWindow.addView(titleBar, LinearLayout.LayoutParams(-1, dp(44)))
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(Color.rgb(26, 34, 48))
         }
-        body.addView(content, LinearLayout.LayoutParams(0, -1, 1f))
-        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        appWindow.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        desktop.addView(appWindow, FrameLayout.LayoutParams(
+            -1, -1, Gravity.TOP or Gravity.END
+        ).apply {
+            leftMargin = dp(112)
+            topMargin = dp(48)
+            rightMargin = dp(12)
+            bottomMargin = dp(12)
+        })
+
+        startMenu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(22, 32, 49))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.rgb(65, 87, 118))
+            }
+            elevation = dp(22).toFloat()
+            visibility = View.GONE
+        }
+        startMenu.addView(heading("Добро пожаловать", 19f))
+        startMenu.addView(label(project.name, 12f, textMuted))
+        startMenu.addView(label("ПРИЛОЖЕНИЯ", 10f, accent).apply {
+            setPadding(0, dp(12), 0, dp(5))
+        })
+        startMenu.addView(startMenuItem("▧   Проекты") {
+            launchDesktopApp("PROJECTS") { showHome() }
+        })
+        startMenu.addView(startMenuItem("◇   Редактор сцен") {
+            launchDesktopApp("SCENE EDITOR") { showScene() }
+        })
+        startMenu.addView(startMenuItem("</>   Редактор кода") {
+            launchDesktopApp("CODE EDITOR") { showCode() }
+        })
+        startMenu.addView(startMenuItem("▤   Проводник") {
+            launchDesktopApp("FILE EXPLORER") { showFiles() }
+        })
+        startMenu.addView(startMenuItem("⚙   Сборка APK") {
+            launchDesktopApp("ANDROID BUILD") { showBuild() }
+        })
+        startMenu.addView(startMenuItem("⏻   Рабочий стол") {
+            showDesktop()
+        })
+        desktop.addView(startMenu, FrameLayout.LayoutParams(
+            dp(255), -2, Gravity.BOTTOM or Gravity.START
+        ).apply { setMargins(dp(10), 0, 0, dp(10)) })
+
+        root.addView(desktop, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val taskbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setBackgroundColor(Color.rgb(19, 27, 40))
+        }
+        val startButton = TextView(this).apply {
+            text = "⊞  Пуск"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, dp(12), 0)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(43, 76, 116))
+                cornerRadius = dp(10).toFloat()
+            }
+            setOnClickListener { toggleStartMenu() }
+        }
+        taskbar.addView(startButton, LinearLayout.LayoutParams(-2, dp(40)))
+        taskbar.addView(taskbarAppButton("▧", "Проекты") {
+            launchDesktopApp("PROJECTS") { showHome() }
+        })
+        taskbar.addView(taskbarAppButton("◇", "Сцена") {
+            launchDesktopApp("SCENE EDITOR") { showScene() }
+        })
+        taskbar.addView(taskbarAppButton("</>", "Код") {
+            launchDesktopApp("CODE EDITOR") { showCode() }
+        })
+        taskbar.addView(taskbarAppButton("▤", "Файлы") {
+            launchDesktopApp("FILE EXPLORER") { showFiles() }
+        })
+        val spacer = View(this)
+        taskbar.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
+        taskbar.addView(TextClock(this).apply {
+            format24Hour = "EEE  HH:mm"
+            format12Hour = "EEE  h:mm a"
+            textSize = 11f
+            setTextColor(Color.rgb(218, 228, 241))
+            gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(8), 0)
+        }, LinearLayout.LayoutParams(-2, dp(40)))
+        root.addView(taskbar, LinearLayout.LayoutParams(-1, dp(50)))
+
         setContentView(root)
+    }
+
+    private fun windowControl(symbol: String, description: String, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = symbol
+            contentDescription = description
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(textMain)
+            setOnClickListener { action() }
+            setBackgroundColor(Color.TRANSPARENT)
+        }.also {
+            it.layoutParams = LinearLayout.LayoutParams(dp(38), dp(40))
+        }
+
+    private fun addDesktopShortcut(
+        container: LinearLayout,
+        glyph: String,
+        caption: String,
+        action: () -> Unit
+    ) {
+        val shortcut = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(3), dp(6), dp(3), dp(6))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(8).toFloat()
+            }
+        }
+        val icon = TextView(this).apply {
+            text = glyph
+            textSize = 24f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(55, 119, 181), Color.rgb(37, 68, 112))
+            ).apply {
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.argb(100, 200, 225, 255))
+            }
+        }
+        shortcut.addView(icon, LinearLayout.LayoutParams(dp(44), dp(42)))
+        shortcut.addView(TextView(this).apply {
+            text = caption
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+            maxLines = 2
+        }, LinearLayout.LayoutParams(-1, dp(30)))
+        container.addView(shortcut, LinearLayout.LayoutParams(-1, dp(78)))
+    }
+
+    private fun startMenuItem(title: String, action: () -> Unit): View =
+        TextView(this).apply {
+            text = title
+            textSize = 13f
+            setTextColor(textMain)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener { action() }
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(8).toFloat()
+            }
+        }.also {
+            it.layoutParams = LinearLayout.LayoutParams(-1, dp(39))
+        }
+
+    private fun taskbarAppButton(glyph: String, description: String, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = glyph
+            contentDescription = description
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(210, 230, 250))
+            setOnClickListener { action() }
+        }.also {
+            it.layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        }
+
+    private fun updateWindowBounds() {
+        val params = appWindow.layoutParams as FrameLayout.LayoutParams
+        params.leftMargin = if (windowExpanded) dp(4) else dp(112)
+        params.topMargin = if (windowExpanded) dp(4) else dp(48)
+        params.rightMargin = if (windowExpanded) dp(4) else dp(12)
+        params.bottomMargin = if (windowExpanded) dp(4) else dp(12)
+        appWindow.layoutParams = params
+    }
+
+    private fun launchDesktopApp(title: String, render: () -> Unit) {
+        startMenu.visibility = View.GONE
+        appWindow.visibility = View.VISIBLE
+        windowExpanded = false
+        updateWindowBounds()
+        headerTitle.text = "PC GAME STUDIO  /  $title"
+        content.removeAllViews()
+        render()
+    }
+
+    private fun toggleStartMenu() {
+        startMenu.visibility = if (startMenu.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+    }
+
+    private fun showDesktop() {
+        appWindow.visibility = View.GONE
+        startMenu.visibility = View.GONE
+        windowExpanded = false
+        updateWindowBounds()
     }
 
     private fun nav(sidebar: LinearLayout, glyph: String, caption: String, action: () -> Unit) {
@@ -565,6 +835,53 @@ class MainActivity : Activity() {
         } catch (error: Exception) {
             Toast.makeText(this, "Не удалось экспортировать проект: ${error.message}", Toast.LENGTH_LONG).show()
         }
+    }
+}
+
+private class DesktopWallpaperView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        paint.shader = LinearGradient(
+            0f, 0f, w, h,
+            intArrayOf(
+                Color.rgb(8, 24, 48),
+                Color.rgb(15, 75, 112),
+                Color.rgb(23, 39, 82)
+            ),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+
+        glowPaint.shader = android.graphics.RadialGradient(
+            w * 0.76f, h * 0.38f, w * 0.55f,
+            intArrayOf(Color.argb(100, 56, 167, 224), Color.argb(0, 27, 77, 132)),
+            null,
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(w * 0.76f, h * 0.38f, w * 0.55f, glowPaint)
+        glowPaint.shader = null
+
+        paint.color = Color.argb(28, 180, 225, 255)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2f
+        val wave = Path().apply {
+            moveTo(w * 0.34f, h * 1.06f)
+            cubicTo(w * 0.48f, h * 0.28f, w * 0.82f, h * 0.12f, w * 1.08f, h * 0.48f)
+        }
+        canvas.drawPath(wave, paint)
+        paint.style = Paint.Style.FILL
+
+        paint.color = Color.argb(125, 232, 244, 255)
+        paint.textSize = 12f * resources.displayMetrics.density
+        paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        canvas.drawText("CREATE  •  BUILD  •  PLAY", w * 0.69f, h * 0.88f, paint)
     }
 }
 
