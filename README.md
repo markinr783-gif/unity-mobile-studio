@@ -247,3 +247,10 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Renaming validates the source project size and schema before changing anything.
 - When renaming the active project in place, the original is moved to a temporary backup first and restored if the replacement cannot be committed.
 - If moving a project to a new filename fails, the new copy is cleaned up and the original is preserved.
+
+
+## PC Game Studio 0.16.0
+
+- Project loading now reports success/failure to its callers; an invalid or damaged project no longer navigates away from the file list.
+- Startup migration only removes the legacy project file after the migrated copy has been saved successfully.
+- Project export now stops if saving fails, instead of potentially exporting stale on-disk data.
