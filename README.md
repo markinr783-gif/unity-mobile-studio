@@ -171,3 +171,12 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - Users can choose an `.exe` document through Android's system picker and save a private copy in the app.
 - Added a guarded "try to open" handoff to an installed compatible app when one is registered.
 - Important limitation: Android does not execute Windows EXE files natively. Wine/x86 compatibility runtime is not bundled, so this release provides EXE selection/import and handoff only, not a built-in Windows emulator.
+
+
+## PC Game Studio Mobile 0.5.0
+
+- Added a Windows EXE shortcut to the taskbar and made the window's app icon draggable along with its title.
+- EXE imports are now limited to 512 MB, copied through a temporary file, and checked for the Windows MZ/PE executable signature before being accepted.
+- The EXE screen identifies common PE targets (x86, x64, ARM32, ARM64), shows the imported file size, and restores the imported file from app-private storage after restart.
+- Duplicate imported filenames receive a unique suffix instead of overwriting an earlier file.
+- Windows execution is still not built in: this is safe import and PE inspection, not a Wine/Box64 runtime.
