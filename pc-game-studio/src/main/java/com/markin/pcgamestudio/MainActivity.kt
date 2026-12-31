@@ -51,6 +51,11 @@ private data class SceneObject(
     var material: Int = 0
 )
 
+private data class SceneSnapshot(
+    val objects: List<SceneObject>,
+    val selectedIndex: Int
+)
+
 private data class StudioProject(
     var name: String = "Starter Game",
     var script: String = DEFAULT_SCRIPT,
@@ -95,6 +100,9 @@ class MainActivity : Activity() {
         objects.add(SceneObject("cube-1", "Cube", "Cube"))
     }
     private var selectedIndex = 2
+    private val undoHistory = mutableListOf<SceneSnapshot>()
+    private val redoHistory = mutableListOf<SceneSnapshot>()
+    private val maxHistoryEntries = 30
     private val accent = Color.rgb(87, 164, 255)
     private val surface = Color.rgb(26, 34, 48)
     private val panel = Color.rgb(34, 45, 62)
@@ -685,6 +693,8 @@ class MainActivity : Activity() {
 
     private fun createProjectNamed(name: String) {
         project = StudioProject(name = name)
+        undoHistory.clear()
+        redoHistory.clear()
         project.objects.add(SceneObject("camera-1", "Main Camera", "Camera", 0f, 1f, 5f))
         project.objects.add(SceneObject("light-1", "Directional Light", "Light", 0f, 3f, 0f))
         project.objects.add(SceneObject("cube-1", "Cube", "Cube"))
@@ -702,6 +712,8 @@ class MainActivity : Activity() {
         tools.addView(actionButton("+ Sphere") { addObject("Sphere") })
         tools.addView(actionButton("+ Plane") { addObject("Plane") })
         tools.addView(actionButton("+ Light") { addObject("Light") })
+        tools.addView(actionButton("↶ Отмена") { undoSceneEdit() })
+        tools.addView(actionButton("↷ Повтор") { redoSceneEdit() })
         tools.addView(actionButton("Материал") { chooseSelectedMaterial() })
         tools.addView(actionButton("Delete") { deleteSelected() })
         tools.addView(actionButton("Save") { saveProject() })
@@ -870,14 +882,61 @@ class MainActivity : Activity() {
         showScene()
     }
 
-    // Keep scene edits transactional: if disk persistence fails, restore the in-memory scene too.
+    // Keep scene edits transactional and record only mutations that reached disk successfully.
     private fun persistSceneMutation(previousObjects: List<SceneObject>, previousSelection: Int): Boolean {
-        if (saveProject(showToast = false)) return true
+        if (saveProject(showToast = false)) {
+            undoHistory.add(SceneSnapshot(previousObjects.map { it.copy() }, previousSelection))
+            if (undoHistory.size > maxHistoryEntries) undoHistory.removeAt(0)
+            redoHistory.clear()
+            return true
+        }
         project.objects.clear()
         project.objects.addAll(previousObjects.map { it.copy() })
         selectedIndex = previousSelection.coerceAtMost(project.objects.lastIndex)
         showScene()
         return false
+    }
+
+    private fun restoreSceneSnapshot(snapshot: SceneSnapshot) {
+        project.objects.clear()
+        project.objects.addAll(snapshot.objects.map { it.copy() })
+        selectedIndex = snapshot.selectedIndex.coerceIn(-1, project.objects.lastIndex)
+    }
+
+    private fun undoSceneEdit() {
+        val target = undoHistory.removeLastOrNull() ?: run {
+            Toast.makeText(this, "Нет действий для отмены", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val current = SceneSnapshot(project.objects.map { it.copy() }, selectedIndex)
+        restoreSceneSnapshot(target)
+        if (!saveProject(showToast = false)) {
+            restoreSceneSnapshot(current)
+            undoHistory.add(target)
+            Toast.makeText(this, "Не удалось сохранить отмену", Toast.LENGTH_LONG).show()
+            return
+        }
+        redoHistory.add(current)
+        if (redoHistory.size > maxHistoryEntries) redoHistory.removeAt(0)
+        showScene()
+    }
+
+    private fun redoSceneEdit() {
+        val target = redoHistory.removeLastOrNull() ?: run {
+            Toast.makeText(this, "Нет действий для повтора", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val current = SceneSnapshot(project.objects.map { it.copy() }, selectedIndex)
+        restoreSceneSnapshot(target)
+        if (!saveProject(showToast = false)) {
+            restoreSceneSnapshot(current)
+            redoHistory.add(target)
+            Toast.makeText(this, "Не удалось сохранить повтор", Toast.LENGTH_LONG).show()
+            return
+        }
+        undoHistory.add(current)
+        if (undoHistory.size > maxHistoryEntries) undoHistory.removeAt(0)
+        showScene()
     }
 
     private fun editSelected() {
@@ -1599,6 +1658,8 @@ class MainActivity : Activity() {
             }
             project = loaded
             selectedIndex = project.objects.lastIndex
+            undoHistory.clear()
+            redoHistory.clear()
             getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
                 .putString("last_project", project.name).apply()
             if (::startMenuProjectLabel.isInitialized) startMenuProjectLabel.text = project.name
