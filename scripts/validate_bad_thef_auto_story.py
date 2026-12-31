@@ -86,6 +86,13 @@ if 'View.SYSTEM_UI_FLAG_FULLSCREEN' not in text or 'View.SYSTEM_UI_FLAG_HIDE_NAV
 if 'snapshotPlayerX, 1.95f, snapshotPlayerZ + 4.9f' not in text:
     errors.append("Third-person follow camera is still using the elevated editor-style framing.")
 
+
+# Campaign must not advertise rejected workshop/night-delivery branches.
+for stale in ("СЛЕДЫ В МАСТЕРСКОЙ", "НОЧНАЯ ДОСТАВКА", "NIGHT DELIVERY", "FOLLOW THE YELLOW BEACON"):
+    if stale in text:
+        errors.append(f"Rejected mission remains visible: {stale}.")
+if "Есть ещё одна мотоцикл" in text:
+    errors.append("Lamar's motorcycle dialogue has incorrect Russian gender agreement.")
 # Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")

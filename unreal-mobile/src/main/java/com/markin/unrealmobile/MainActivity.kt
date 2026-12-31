@@ -2622,12 +2622,12 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             4 -> "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nНайди отмеченный мотоцикл и сядь на него. После этого вернись к Ламару.\n\nЗАДАНИЕ: забери нужный мотоцикл."
             5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nМотоцикл найден. Вернись к Ламару и заверши работу.\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
             6 -> "МИССИЯ 2 ЗАВЕРШЕНА — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nМотоцикл возвращён, Ламар выплатил вознаграждение. Следующая сюжетная глава — «Сложности» — ещё готовится."
-            7 -> "МИССИЯ 3 — СЛЕДЫ В МАСТЕРСКОЙ\n\nЛамар передал Франклину координаты мастерской. Над въездом горит жёлтый маяк — он отмечает нужный гараж.\n\nЗАДАНИЕ: подъедь к жёлтому маяку на машине и нажми GARAGE, чтобы проверить автомобиль."
-            8 -> "МИССИЯ 3 ЗАВЕРШЕНА — НОВЫЙ СЛЕД\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Ламар предлагает новую ночную работу.\n\nЗАДАНИЕ: поговори с Ламаром."
-            9 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
-            10 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: УЙТИ ОТ ПАТРУЛЯ\n\nКоробка в фургоне. Полиция ищет машину после сообщения об угоне.\n\nЗАДАНИЕ: доберись до автобусного терминала на фургоне."
-            11 -> "МИССИЯ 4 — ПЕРЕДАЧА ГРУЗА\n\nТы добрался до терминала. Получатель ждёт возле бокового входа.\n\nЗАДАНИЕ: выйди из машины и поговори с получателем."
-            12 -> "МИССИЯ 4 ЗАВЕРШЕНА — НОЧНАЯ ДОСТАВКА\n\nГруз передан получателю. Эта глава завершена; следующая сюжетная миссия пока не добавлена."
+            7 -> "СЛОЖНОСТИ — СЛЕДУЮЩАЯ СЮЖЕТНАЯ ГЛАВА\n\nЛамар передал Франклину координаты мастерской. Над въездом горит жёлтый маяк — он отмечает нужный гараж.\n\nЗАДАНИЕ: подъедь к жёлтому маяку на машине и нажми GARAGE, чтобы проверить автомобиль."
+            8 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА ЕЩЁ РАЗРАБАТЫВАЕТСЯ\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Ламар предлагает новую ночную работу.\n\nЗАДАНИЕ: поговори с Ламаром."
+            9 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
+            10 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА: УЙТИ ОТ ПАТРУЛЯ\n\nКоробка в фургоне. Полиция ищет машину после сообщения об угоне.\n\nЗАДАНИЕ: доберись до автобусного терминала на фургоне."
+            11 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА\n\nТы добрался до терминала. Получатель ждёт возле бокового входа.\n\nЗАДАНИЕ: выйди из машины и поговори с получателем."
+            12 -> "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА\n\nГруз передан получателю. Эта глава завершена; следующая сюжетная миссия пока не добавлена."
             else -> "СЛЕДУЮЩАЯ ГЛАВА КАМПАНИИ БУДЕТ ДОСТУПНА ПОСЛЕ РАСШИРЕНИЯ СЮЖЕТА."
         }
     }
@@ -2662,12 +2662,12 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 4 -> if (driving && drivingVehicle?.style == 11) "REPOSSESSION: RETURN TO LAMAR" else "REPOSSESSION: FIND THE MARKED MOTORCYCLE"
                 5 -> "REPOSSESSION: RETURN TO LAMAR"
                 6 -> "REPOSSESSION COMPLETE / COMPLICATIONS NEXT"
-                7 -> "FOLLOW THE YELLOW BEACON / PRESS GARAGE"
-                8 -> "MISSION 3 COMPLETE / TALK TO LAMAR"
-                9 -> "NIGHT DELIVERY: PICK UP THE SEALED PACKAGE"
-                10 -> "NIGHT DELIVERY: DRIVE THE VAN TO THE BUS TERMINAL"
-                11 -> "NIGHT DELIVERY: EXIT THE VAN AND MEET THE RECEIVER"
-                12 -> "NIGHT DELIVERY COMPLETE"
+                7 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
+                8 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
+                9 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
+                10 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
+                11 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
+                12 -> "NEXT STORY: COMPLICATIONS — IN DEVELOPMENT"
                 else -> "NEXT STORY CHAPTER PENDING"
             }
             heroName() + "  /  " + (if (driving) "DRIVING" else if (covering) "IN COVER" else if (sprinting) "SPRINTING" else "ON FOOT") +
@@ -2991,7 +2991,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             return "НАЙДИ ПОЛУЧАТЕЛЯ У ТЕРМИНАЛА И ПОГОВОРИ С НИМ."
         }
         if (missionStage == 12) {
-            return "МИССИЯ 4 ЗАВЕРШЕНА — НОЧНАЯ ДОСТАВКА.\n\nГруз доставлен, получатель подтвердил выполнение. Ламар ждёт следующего разговора.\n\nКАМПАНИЯ ПРОДОЛЖИТСЯ В СЛЕДУЮЩЕМ ОБНОВЛЕНИИ."
+            return "СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА.\n\nГруз доставлен, получатель подтвердил выполнение. Ламар ждёт следующего разговора.\n\nКАМПАНИЯ ПРОДОЛЖИТСЯ В СЛЕДУЮЩЕМ ОБНОВЛЕНИИ."
         }
         if (missionStage == 0) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
@@ -3015,7 +3015,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                         )
                         actors.removeAll { it.kind == 19 && it.style == 11 }
                         actors.add(WorldActor(19, -11.5f, -8.5f, repossessionBike, paint = 1, style = 11))
-                        return "ЛАМАР: \"Есть ещё одна мотоцикл, который нужно вернуть владельцу. Забери его и приезжай обратно.\" / МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО"
+                        return "ЛАМАР: \"Есть ещё один мотоцикл, который нужно вернуть владельцу. Забери его и приезжай обратно.\" / МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО"
                     }
                     5 -> {
                         missionStage = 6
@@ -3041,7 +3041,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                         // style=10 marks the mission vehicle; other cars cannot complete this delivery.
                         actors.add(WorldActor(19, -18.0f, 24.0f, deliveryVan, paint = 4, style = 10))
                         actors.add(WorldActor(27, 27.0f, -11.0f, style = 4))
-                        return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / МИССИЯ 4 — НОЧНАЯ ДОСТАВКА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
+                        return "ЛАМАР: \"Есть ночная доставка. На складе оставили запечатанную коробку. Забери её и отвези получателю на автобусный терминал. Не задавай вопросов.\" / СЛОЖНОСТИ — СЮЖЕТНАЯ ГЛАВА / НОВЫЙ МАРШРУТ: СКЛАД → ТЕРМИНАЛ."
                     }
                 }
             }
@@ -3213,7 +3213,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             .put("trevorReturning", trevorReturning)
             .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
-.put("storyVersion", 12)
+.put("storyVersion", 13)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("magazineAmmo", magazineAmmo)
@@ -3326,7 +3326,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             angleY = if (savedCameraY.isFinite() && kotlin.math.abs(savedCameraY) <= 36_000.0) {
                 savedCameraY.toFloat() % 360f
             } else 25f
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 12)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 7)
             prologueComplete = root.optBoolean("prologueComplete", false)
             val savedStoryVersion = root.optInt("storyVersion", 0)
             if (cityWorld && prologueComplete && savedStoryVersion < 11) {
