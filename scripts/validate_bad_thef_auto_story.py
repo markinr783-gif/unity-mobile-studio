@@ -109,6 +109,16 @@ if ("val inputRight = dx / inputLength * inputMagnitude" not in text or
     errors.append("Player movement is not normalized and camera-relative.")
 
 
+# Stationary characters must have subtle idle breathing and weight-shift motion.
+for marker, label in (
+    ("val idleBreath = if (moving) 0f else sin(phase * 0.7f) * 0.012f", "idle breathing"),
+    ("val idleSway = if (moving) 0f else sin(phase * 0.55f) * 2.8f", "idle weight shift"),
+    ("0.46f + idleBreath", "breathing applied to the torso mesh"),
+    ("armSwing + idleSway * side * 0.45f", "idle arm sway"),
+):
+    if marker not in text:
+        errors.append(f"Character idle animation is missing {label}.")
+
 # Campaign must not advertise rejected workshop/night-delivery branches.
 for stale in ("СЛЕДЫ В МАСТЕРСКОЙ", "НОЧНАЯ ДОСТАВКА", "NIGHT DELIVERY", "FOLLOW THE YELLOW BEACON"):
     if stale in text:
