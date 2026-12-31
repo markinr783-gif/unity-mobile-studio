@@ -10,11 +10,11 @@ text = source.read_text(encoding="utf-8")
 errors = []
 
 # The displayed mission state and persisted state must cover the same stage range.
-if 'missionStage = root.optInt("missionStage", 0).coerceIn(0, 7)' not in text:
-    errors.append("Saved missionStage is not clamped to the supported 0..7 range.")
+if 'missionStage = root.optInt("missionStage", 0).coerceIn(0, 10)' not in text:
+    errors.append("Saved missionStage is not clamped to the supported 0..10 range.")
 if '.put("missionStage", missionStage)' not in text:
     errors.append("missionStage is not persisted.")
-if '.put("storyVersion", 13)' not in text:
+if '.put("storyVersion", 14)' not in text:
     errors.append("Story save version marker is missing or unexpectedly changed.")
 if 'require(currentVersion in 1..4)' not in text:
     errors.append("The OBJ loader does not accept city expansion version 4.")
@@ -36,7 +36,7 @@ if not story:
     errors.append("Could not locate the missionStage branch in storyText().")
 else:
     stages = {int(n) for n in re.findall(r'^\s*(\d+)\s*->', story.group(1), re.M)}
-    missing = sorted(set(range(8)) - stages)
+    missing = sorted(set(range(11)) - stages)
     if missing:
         errors.append(f"storyText() has no explicit description for mission stages: {missing}")
 
@@ -49,14 +49,28 @@ if "runCatching { renderer.save() }" not in text or "Autosave skipped; previous 
 
 # Every active early-city objective must have a matching non-blocking navigation target.
 for marker, label in (
-    ("0, 3, 5, 8 -> {", "Lamar objective navigation"),
+    ("0, 3, 5 -> {", "Lamar objective navigation"),
+    ("7, 9 -> {", "Simeon return/contact navigation"),
+    ("8 -> {", "marked De Santa SUV navigation"),
     ("1 -> objectiveKind = 19", "first vehicle objective navigation"),
     ("objectiveStyle = 11", "Repossession vehicle navigation"),
-    ("7 -> {\n                // Waiting for the next canonical story mission; no workshop marker.", "clean post-repossession waiting state"),
     ("if (objectiveKind >= 0)", "nearest-target selection for actor-based objectives"),
 ):
     if marker not in text:
         errors.append(f"Mission navigation is missing {label}.")
+
+# Complications must be playable end-to-end, not left as a story placeholder.
+for marker, label in (
+    ("missionStage == 8 -> 12", "Simeon SUV vehicle restriction"),
+    ("missionStage == 8 && nearest.style == 12", "SUV pickup mission transition"),
+    ("missionStage == 7", "Simeon briefing interaction"),
+    ("missionStage == 9", "Simeon vehicle return interaction"),
+    ("actors.add(WorldActor(19, 12.0f, -10.5f, suv, paint = 2, style = 12))", "mission SUV spawn"),
+    ("СИМЕОН: \\"Заберёшь внедорожник у дома Де Санта.", "original Complications briefing"),
+    ("СЛОЖНОСТИ ЗАВЕРШЕНЫ", "Complications completion"),
+):
+    if marker not in text:
+        errors.append(f"Complications mission is missing {label}.")
 
 # The first Los Santos pursuit should show a moving escape waypoint away
 # from the nearest police unit, not a marker that leads the player toward danger.
