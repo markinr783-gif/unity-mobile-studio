@@ -22,6 +22,13 @@ if 'cityExpansionVersion = root.optInt("cityExpansionVersion", 0).coerceIn(0, 4)
     errors.append("Saved city expansion version is not preserved through version 4.")
 if 'if (cityWorld && prologueComplete && cityExpansionVersion < 4)' not in text:
     errors.append("Existing city saves will not receive missing version 4 landmarks.")
+for marker, label in (
+    ("addStreetLamp(-3.4f, 20.8f)", "landmark street lighting"),
+    ("addCivilian(-3.45f, 23.8f, 1f)", "landmark pedestrians"),
+    ("addCityCar(-3.4f, 17.3f)", "landmark parked traffic"),
+):
+    if marker not in text:
+        errors.append(f"Version 4 city migration is missing {label}.")
 
 # storyText() must explicitly describe every supported post-prologue stage.
 story = re.search(r'fun storyText\(\).*?return when \(missionStage\) \{(.*?)\n        \}', text, re.S)
