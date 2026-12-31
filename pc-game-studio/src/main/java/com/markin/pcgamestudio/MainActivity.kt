@@ -1580,11 +1580,15 @@ class MainActivity : Activity() {
             saveOpenCodeEditor()
             require(saveProject(showToast = false)) { "Не удалось сохранить проект перед экспортом" }
             val file = fileFor(project.name)
-            require(file.isFile) { "Не удалось подготовить файл проекта для экспорта" }
+            require(file.isFile && file.length() in 1L..MAX_PROJECT_FILE_BYTES) {
+                "Файл проекта для экспорта отсутствует или имеет недопустимый размер"
+            }
+            val projectJson = file.readText(Charsets.UTF_8)
             val share = Intent(Intent.ACTION_SEND).apply {
-                type = "application/json"
+                // EXTRA_TEXT must use text/plain for broad Android Sharesheet compatibility.
+                type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "PC Game Studio — ${project.name}")
-                putExtra(Intent.EXTRA_TEXT, file.readText(Charsets.UTF_8))
+                putExtra(Intent.EXTRA_TEXT, projectJson)
             }
             startActivity(Intent.createChooser(share, "Экспорт проекта"))
         } catch (error: Exception) {
