@@ -3526,9 +3526,16 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         } catch (_: Exception) {
             // A damaged campaign save must never strand the player in the level editor.
             // If its metadata still identifies a city save, restart the story safely.
-            val shouldRecoverCampaign = data.length > 8_000_000 || runCatching {
-                JSONObject(data).optString("worldMode", "custom") == "city"
-            }.getOrDefault(false)
+            // A truncated JSON document may fail to parse even though its leading
+            // metadata still identifies it as a city campaign. Inspect those markers
+            // before falling back to the editor so damaged story saves restart safely.
+            val rawCampaignMarker =
+                Regex("\\"worldMode\\"\\s*:\\s*\\"city\\"").containsMatchIn(data) ||
+                    Regex("\\"prologueComplete\\"\\s*:\\s*true").containsMatchIn(data)
+            val shouldRecoverCampaign = data.length > 8_000_000 || rawCampaignMarker ||
+                runCatching {
+                    JSONObject(data).optString("worldMode", "custom") == "city"
+                }.getOrDefault(false)
             if (shouldRecoverCampaign) startCityGame() else resetLevelData()
         }
     }
