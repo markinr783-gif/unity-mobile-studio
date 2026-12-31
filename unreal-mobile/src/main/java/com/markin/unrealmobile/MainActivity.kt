@@ -2881,8 +2881,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                             if (michael != null) {
                                 val trevorX = playerX
                                 val trevorZ = playerZ
-                                playerX = michael.x
-                                playerZ = michael.z
+                                // Place Michael beside the getaway car so the next
+                                // DRIVE action can enter it without an extra detour.
+                                playerX = car.x
+                                playerZ = car.z
                                 michael.x = trevorX
                                 michael.z = trevorZ
                                 michael.style = 7
