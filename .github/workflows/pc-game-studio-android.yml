@@ -1,0 +1,74 @@
+name: PC Game Studio Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "pc-game-studio/**"
+      - "settings.gradle.kts"
+      - ".github/workflows/pc-game-studio-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-game-studio-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build PC Game Studio debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build debug APK
+        run: gradle --no-daemon :pc-game-studio:assembleDebug --stacktrace
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="$(find pc-game-studio/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          mkdir -p artifacts
+          cp "$APK_PATH" artifacts/PC-Game-Studio-debug.apk
+          test -s artifacts/PC-Game-Studio-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose artifacts/PC-Game-Studio-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging artifacts/PC-Game-Studio-debug.apk | grep -F "package: name='com.markin.pcgamestudio' versionCode='1' versionName='0.1.0'"
+          sha256sum artifacts/PC-Game-Studio-debug.apk > artifacts/SHA256SUMS.txt
+          ls -lh artifacts/PC-Game-Studio-debug.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PC-Game-Studio-Android-APK
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
