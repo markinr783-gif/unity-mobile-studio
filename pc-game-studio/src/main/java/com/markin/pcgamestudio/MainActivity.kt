@@ -1438,6 +1438,7 @@ class MainActivity : Activity() {
         }
     }
 
+    // Never migrate or remove a legacy file unless parsing and the replacement save both succeed.
     private fun loadLastProject() {
         val name = getSharedPreferences("pc-game-studio", MODE_PRIVATE).getString("last_project", null) ?: return
         val file = findProjectFile(name) ?: return
