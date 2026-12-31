@@ -1692,7 +1692,7 @@ private class SceneViewport(
             MotionEvent.ACTION_UP -> {
                 if (!moved) {
                     val now = SystemClock.uptimeMillis()
-                    val isDoubleTap = now - lastTapTime in 1..320 &&
+                    val isDoubleTap = now - lastTapTime in 1L..320L &&
                         kotlin.math.hypot((event.x - lastTapX).toDouble(), (event.y - lastTapY).toDouble()) < dp(32f)
                     if (isDoubleTap) {
                         orbit = 0.55f
