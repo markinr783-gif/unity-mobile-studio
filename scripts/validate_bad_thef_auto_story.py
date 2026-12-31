@@ -62,6 +62,15 @@ for marker, label in (
 # from the nearest police unit, not a marker that leads the player toward danger.
 if "if (missionStage == 2) {" not in text or "objectiveX = playerX + awayX / awayLength * 12f" not in text:
     errors.append("The first pursuit is missing its dynamic escape waypoint.")
+# Hero handoffs must preserve the inactive protagonist and put Michael at the getaway car.
+for marker, label in (
+    ("actors.add(WorldActor(27, trevorX, trevorZ, style = 7))", "Trevor retained after Michael is freed"),
+    ("playerX = car.x\n                                playerZ = car.z", "Michael positioned at the getaway vehicle"),
+    ("michael.style = 7", "Trevor retained as the companion after the driver handoff"),
+):
+    if marker not in text:
+        errors.append(f"North Yankton hero handoff is missing {label}.")
+
 # The North Yankton prologue must expose a live beacon for its key objectives.
 for marker, label in (
     ("0 -> { objectiveKind = 27; objectiveStyle = 9 }", "Brad at the opening"),
