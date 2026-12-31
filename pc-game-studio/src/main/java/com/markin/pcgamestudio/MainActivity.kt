@@ -1278,8 +1278,16 @@ class MainActivity : Activity() {
         val directory = projectsDirectory()
         directory.listFiles()?.filter { it.isFile && it.name.endsWith(".json.backup") }?.forEach { backup ->
             val target = File(directory, backup.name.removeSuffix(".backup"))
-            if (!target.exists()) {
-                backup.renameTo(target)
+            val targetIsValid = runCatching {
+                target.isFile && target.length() in 1L..MAX_PROJECT_FILE_BYTES &&
+                    JSONObject(target.readText(Charsets.UTF_8))
+                        .optString("schema") == "pc-game-studio/project-v1"
+            }.getOrDefault(false)
+            if (!targetIsValid && backup.isFile && backup.length() in 1L..MAX_PROJECT_FILE_BYTES) {
+                if (target.exists()) target.delete()
+                if (!backup.renameTo(target)) {
+                    Toast.makeText(this, "Не удалось восстановить резервную копию ${target.name}", Toast.LENGTH_LONG).show()
+                }
             } else {
                 backup.delete()
             }
@@ -1313,6 +1321,7 @@ class MainActivity : Activity() {
             require(project.name.isNotBlank() && project.name.length <= 64) { "Название проекта должно содержать от 1 до 64 символов" }
             require(project.script.length <= MAX_SCRIPT_CHARS) { "Скрипт проекта превышает 1 МБ" }
             require(project.objects.size <= MAX_SCENE_OBJECTS) { "В сцене превышен лимит объектов" }
+            require(project.objects.map { it.id }.toSet().size == project.objects.size) { "В сцене обнаружены повторяющиеся ID объектов" }
             project.objects.forEachIndexed { index, item ->
                 require(item.name.isNotBlank() && item.name.length <= 64) { "Некорректное имя объекта ${index + 1}" }
                 require(listOf(item.x, item.y, item.z, item.scale, item.rotation).all { it.isFinite() }) { "Некорректные числовые данные объекта ${index + 1}" }
