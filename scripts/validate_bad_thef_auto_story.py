@@ -11,7 +11,7 @@ errors = []
 
 # The displayed mission state and persisted state must cover the same stage range.
 if 'missionStage = root.optInt("missionStage", 0).coerceIn(0, 7)' not in text:
-    errors.append("Saved missionStage is not clamped to the supported 0..12 range.")
+    errors.append("Saved missionStage is not clamped to the supported 0..7 range.")
 if '.put("missionStage", missionStage)' not in text:
     errors.append("missionStage is not persisted.")
 if '.put("storyVersion", 13)' not in text:
@@ -70,6 +70,12 @@ for marker, label in (
 ):
     if marker not in text:
         errors.append(f"North Yankton hero handoff is missing {label}.")
+
+# The FIB ambush must recover missing actor records after interrupted saves.
+if "if (dave == null && !ambushResolved && now - ambushStartNanos > 1_000_000_000L)" not in text:
+    errors.append("The FIB ambush cannot recover a missing Dave actor.")
+if "if (ambushResolved && actors.none { it.kind == 29 && it.style == 9 })" not in text:
+    errors.append("The resolved FIB ambush cannot recover a missing Brad interaction target.")
 
 # The North Yankton prologue must expose a live beacon for its key objectives.
 for marker, label in (
