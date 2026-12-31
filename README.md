@@ -217,3 +217,9 @@ The existing project editor, scene manipulation, save/load and export flows rema
 
 - Scene inspector now shows object scale and rotation alongside position.
 - Object selection hit testing follows the current viewport zoom level, making taps more predictable when zoomed in or out.
+
+
+## PC Game Studio Mobile 0.11.0
+
+- Fixed deleting the currently open project: the workspace now switches to a fresh, uniquely named project instead of keeping deleted project data active in memory.
+- Prevents later editor autosaves from silently recreating the project file that the user deleted.
