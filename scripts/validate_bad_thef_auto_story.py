@@ -70,6 +70,8 @@ if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLIC
 # The removed pickup stage must now have a real, recoverable vehicle objective.
 if "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО" not in text or "missionStage == 4 && nearest.style == 11" not in text:
     errors.append("The Repossession mission is missing its vehicle objective or completion transition.")
+if "МОТОЦИКЛ" not in text or "repossessionBike" not in text or "actor.style == 11" not in text:
+    errors.append("The Repossession objective must be a motorcycle with a two-wheel visual.")
 
 # Optional pickups must remain independent from campaign progression.
 if "City pickups after the prologue are optional cash bonuses only." not in text:

@@ -2438,7 +2438,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             .minByOrNull { it.second }?.first
         if (nearest == null) {
             return when (requiredVehicleStyle) {
-                11 -> "НАЙДИ АВТОМОБИЛЬ ДЛЯ ВОЗВРАТА"
+                11 -> "НАЙДИ МОТОЦИКЛ ДЛЯ ВОЗВРАТА"
                 10 -> "НАЙДИ ФУРГОН ДЛЯ ДОСТАВКИ"
                 else -> "NO CAR NEARBY / CHECK CLEAR ACCESS"
             }
@@ -2464,7 +2464,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         }
         if (cityWorld && prologueComplete && missionStage == 4 && nearest.style == 11) {
             missionStage = 5
-            return "МАШИНА НАЙДЕНА. ВОЗВРАЩАЙСЯ К ЛАМАРУ."
+            return "МОТОЦИКЛ НАЙДЕН. ВОЗВРАЩАЙСЯ К ЛАМАРУ."
         }
         return "ENTERED VEHICLE"
     }
@@ -2609,9 +2609,9 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             1 -> "МИССИЯ 1 — ЗАБРАТЬ МАШИНУ\n\nЛамар нашёл нужную машину. Франклин должен сесть за руль и вывести её из квартала.\n\nЗАДАНИЕ: сядь в ближайшую машину."
             2 -> "МИССИЯ 1 — УЙТИ ОТ ПОЛИЦИИ\n\nСигнализация подняла шум, и патруль уже рядом. Выведи машину из района.\n\nЗАДАНИЕ: оторвись от полиции."
             3 -> "ПОСЛЕ ПОГОНИ — ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nИзбавившись от полиции, Франклин должен вернуться к Ламару и обсудить странности с угнанной машиной.\n\nЗАДАНИЕ: найди Ламара и поговори с ним."
-            4 -> "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nНайди отмеченный автомобиль и сядь за руль. После этого вернись к Ламару.\n\nЗАДАНИЕ: забери нужную машину."
-            5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nАвтомобиль найден. Вернись к Ламару и заверши работу.\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
-            6 -> "МИССИЯ 2 ЗАВЕРШЕНА — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nМашина возвращена, Ламар выплатил вознаграждение. Следующая сюжетная глава — «Сложности» — ещё готовится."
+            4 -> "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nНайди отмеченный мотоцикл и сядь на него. После этого вернись к Ламару.\n\nЗАДАНИЕ: забери нужный мотоцикл."
+            5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nМотоцикл найден. Вернись к Ламару и заверши работу.\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
+            6 -> "МИССИЯ 2 ЗАВЕРШЕНА — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nМотоцикл возвращён, Ламар выплатил вознаграждение. Следующая сюжетная глава — «Сложности» — ещё готовится."
             7 -> "МИССИЯ 3 — СЛЕДЫ В МАСТЕРСКОЙ\n\nЛамар передал Франклину координаты мастерской. Над въездом горит жёлтый маяк — он отмечает нужный гараж.\n\nЗАДАНИЕ: подъедь к жёлтому маяку на машине и нажми GARAGE, чтобы проверить автомобиль."
             8 -> "МИССИЯ 3 ЗАВЕРШЕНА — НОВЫЙ СЛЕД\n\nМастерская подтвердила, что автомобиль проходил через закрытую цепочку перепродаж. Ламар предлагает новую ночную работу.\n\nЗАДАНИЕ: поговори с Ламаром."
             9 -> "МИССИЯ 4 — НОЧНАЯ ДОСТАВКА: ЗАБРАТЬ ГРУЗ\n\nЗапечатанная коробка ждёт у склада в промышленном квартале. Рядом оставлен фургон.\n\nЗАДАНИЕ: забери коробку у склада."
@@ -2996,14 +2996,15 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 when (missionStage) {
                     3 -> {
                         missionStage = 4
-                        val repossessionCar = mergeCityMeshes(
-                            bankBox(0f, -0.22f, 0f, 0.78f, 0.24f, 1.34f),
-                            bankBox(0f, 0.10f, -0.24f, 0.66f, 0.36f, 0.62f),
-                            bankBox(0f, -0.02f, 0.78f, 0.55f, 0.18f, 0.22f),
-                            bankBox(0f, -0.02f, -0.78f, 0.55f, 0.18f, 0.22f)
+                        val repossessionBike = mergeCityMeshes(
+                            bankBox(0f, -0.18f, 0f, 0.16f, 0.16f, 0.78f),
+                            bankBox(0f, 0.02f, -0.18f, 0.34f, 0.08f, 0.26f),
+                            bankBox(0f, 0.12f, 0.38f, 0.12f, 0.28f, 0.12f),
+                            bankBox(0f, 0.20f, -0.42f, 0.10f, 0.20f, 0.10f),
+                            bankBox(-0.22f, 0.12f, 0.48f, 0.34f, 0.035f, 0.035f)
                         )
                         actors.removeAll { it.kind == 19 && it.style == 11 }
-                        actors.add(WorldActor(19, -11.5f, -8.5f, repossessionCar, paint = 1, style = 11))
+                        actors.add(WorldActor(19, -11.5f, -8.5f, repossessionBike, paint = 1, style = 11))
                         return "ЛАМАР: \"Есть ещё одна тачка, которую нужно вернуть владельцу. Забери её и приезжай обратно.\" / МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО"
                     }
                     5 -> {
@@ -3343,13 +3344,14 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             if (cityWorld && prologueComplete && missionStage == 4 &&
                 actors.none { it.kind == 19 && it.style == 11 }) {
                 // Restore the repossession target for older saves stranded in the removed pickup quest.
-                val repossessionCar = mergeCityMeshes(
-                    bankBox(0f, -0.22f, 0f, 0.78f, 0.24f, 1.34f),
-                    bankBox(0f, 0.10f, -0.24f, 0.66f, 0.36f, 0.62f),
-                    bankBox(0f, -0.02f, 0.78f, 0.55f, 0.18f, 0.22f),
-                    bankBox(0f, -0.02f, -0.78f, 0.55f, 0.18f, 0.22f)
+                val repossessionBike = mergeCityMeshes(
+                    bankBox(0f, -0.18f, 0f, 0.16f, 0.16f, 0.78f),
+                    bankBox(0f, 0.02f, -0.18f, 0.34f, 0.08f, 0.26f),
+                    bankBox(0f, 0.12f, 0.38f, 0.12f, 0.28f, 0.12f),
+                    bankBox(0f, 0.20f, -0.42f, 0.10f, 0.20f, 0.10f),
+                    bankBox(-0.22f, 0.12f, 0.48f, 0.34f, 0.035f, 0.035f)
                 )
-                actors.add(WorldActor(19, -11.5f, -8.5f, repossessionCar, paint = 1, style = 11))
+                actors.add(WorldActor(19, -11.5f, -8.5f, repossessionBike, paint = 1, style = 11))
             }
             if (cityWorld && prologueComplete && missionStage == 10 &&
                 actors.none { it.kind == 19 && it.style == 10 }) {
@@ -3949,11 +3951,16 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                             3 -> -90f
                             else -> 0f
                         } else 0f
-                        for (wheelIndex in 0 until 4) {
-                            val wheelX = if (wheelIndex < 2) -0.37f else 0.37f
-                            val wheelZ = if (wheelIndex % 2 == 0) -0.76f else 0.76f
-                            drawVehicleDetail(actor, heading, wheelX, -0.36f, wheelZ,
-                                0.14f, 0.14f, 0.11f, vehicleRubberColor, true)
+                        if (actor.style == 11) {
+                            drawVehicleDetail(actor, heading, 0f, -0.38f, -0.62f, 0.13f, 0.13f, 0.13f, vehicleRubberColor, true)
+                            drawVehicleDetail(actor, heading, 0f, -0.38f, 0.62f, 0.13f, 0.13f, 0.13f, vehicleRubberColor, true)
+                        } else {
+                            for (wheelIndex in 0 until 4) {
+                                val wheelX = if (wheelIndex < 2) -0.37f else 0.37f
+                                val wheelZ = if (wheelIndex % 2 == 0) -0.76f else 0.76f
+                                drawVehicleDetail(actor, heading, wheelX, -0.36f, wheelZ,
+                                    0.14f, 0.14f, 0.11f, vehicleRubberColor, true)
+                            }
                         }
                         // Front lamps and a broad windshield turn with horizontal traffic.
                         for (lampIndex in 0 until 2) {
