@@ -150,3 +150,15 @@ The Android app now opens into a PC-style desktop instead of the previous in-app
 - Shortcut layout compacted for landscape phone displays.
 
 The existing project editor, scene manipulation, save/load and export flows remain available inside their desktop launchers.
+
+
+## PC Game Studio Mobile 0.3.0 — Window and project workflow improvements
+
+- App windows can be moved by dragging the title bar, minimized, maximized and restored.
+- Android Back closes the Start menu first, then returns from an app window to the desktop.
+- Code editor contents are saved when switching apps, minimizing/closing the editor, or returning to the desktop.
+- Project file list now includes rename and delete actions with confirmation.
+- Fixed Unicode project filenames so Russian/Cyrillic names remain stable across app restarts.
+- Added migration lookup for projects saved by earlier builds with timestamp-based filenames.
+- Prevented duplication from exceeding the 300-object scene limit.
+- Creating a project with an existing filename now asks before replacing it.
