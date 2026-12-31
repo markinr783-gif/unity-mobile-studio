@@ -1614,6 +1614,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             // are placed at separate safe locations for real character switching.
             selectedHero = 1
         }
+        if (!forNewGame) {
+            // Simeon remains available as the next campaign contact after Repossession.
+            actors.add(WorldActor(27, -1.55f, 5.05f, style = 12))
+        }
         bankPart(5, bankBox(0f, -0.66f, 0f, 64f, 0.08f, 64f))
         // Perimeter avenues connect the original downtown blocks to the new districts.
         bankPart(14,
@@ -2464,6 +2468,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         }
         val requiredVehicleStyle = when {
             cityWorld && prologueComplete && missionStage == 4 -> 11
+            cityWorld && prologueComplete && missionStage == 8 -> 12
             else -> -1
         }
         // Scan once without filter/map/pair allocations; retain the closest reachable car.
@@ -2483,6 +2488,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             return when (requiredVehicleStyle) {
                 11 -> "НАЙДИ МОТОЦИКЛ ДЛЯ ВОЗВРАТА"
                 10 -> "НАЙДИ ФУРГОН ДЛЯ ДОСТАВКИ"
+                12 -> "НАЙДИ ВНЕДОРОЖНИК ДЛЯ СИМЕОНА"
                 else -> "NO CAR NEARBY / CHECK CLEAR ACCESS"
             }
         }
@@ -2508,6 +2514,10 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         if (cityWorld && prologueComplete && missionStage == 4 && nearest.style == 11) {
             missionStage = 5
             return "МОТОЦИКЛ НАЙДЕН. ВОЗВРАЩАЙСЯ К ЛАМАРУ."
+        }
+        if (cityWorld && prologueComplete && missionStage == 8 && nearest.style == 12) {
+            missionStage = 9
+            return "ВНЕДОРОЖНИК НАЙДЕН. ВЕРНИСЬ К СИМЕОНУ."
         }
         return "ENTERED VEHICLE"
     }
@@ -2652,8 +2662,11 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             3 -> "ПОСЛЕ ПОГОНИ — ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nИзбавившись от полиции, Франклин должен вернуться к Ламару и обсудить странности с угнанной машиной.\n\nЗАДАНИЕ: найди Ламара и поговори с ним."
             4 -> "МИССИЯ 2 — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nНайди отмеченный мотоцикл и сядь на него. После этого вернись к Ламару.\n\nЗАДАНИЕ: забери нужный мотоцикл."
             5 -> "ВОЗВРАЩЕНИЕ К ЛАМАРУ\n\nМотоцикл найден. Вернись к Ламару и заверши работу.\n\nЗАДАНИЕ: подойди к Ламару и нажми TALK."
-            6 -> "МИССИЯ 2 ЗАВЕРШЕНА — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nМотоцикл возвращён, Ламар выплатил вознаграждение. Следующая сюжетная глава — «Сложности» — ещё готовится."
-            7 -> "СЛОЖНОСТИ — СЛЕДУЮЩАЯ СЮЖЕТНАЯ МИССИЯ\n\nПосле возвращения мотоцикла Франклин получает новое поручение от Симеона. Полноценная миссия ещё не активирована.\n\nЗАДАНИЕ: продолжение кампании будет доступно после обновления."
+            6 -> "МИССИЯ 2 ЗАВЕРШЕНА — ВОЗВРАЩЕНИЕ УГНАННОГО\n\nМотоцикл возвращён, Ламар выплатил вознаграждение. Следующая миссия — «Сложности».\n\nЗАДАНИЕ: поговори с Симеоном у автосалона."
+            7 -> "МИССИЯ 3 — СЛОЖНОСТИ\n\nСимеон поручает Франклину забрать внедорожник из дома Майкла. Владелец машины — Джимми.\n\nЗАДАНИЕ: поговори с Симеоном."
+            8 -> "МИССИЯ 3 — МАШИНА ДЕ САНТЫ\n\nВнедорожник отмечен на карте. Доберись до дома Майкла и забери автомобиль.\n\nЗАДАНИЕ: сядь в отмеченный внедорожник."
+            9 -> "МИССИЯ 3 — ВОЗВРАЩЕНИЕ В АВТОСАЛОН\n\nМашина у тебя. Вернись к Симеону и закончи поручение.\n\nЗАДАНИЕ: вернись к автосалону и поговори с Симеоном."
+            10 -> "МИССИЯ 3 ЗАВЕРШЕНА — СЛОЖНОСТИ\n\nВнедорожник доставлен. Симеон недоволен тем, как всё прошло, а Франклин оказался втянут в конфликт с семьёй Де Санта. Следующая глава кампании готовится."
             else -> "СЛЕДУЮЩАЯ ГЛАВА КАМПАНИИ БУДЕТ ДОСТУПНА ПОСЛЕ РАСШИРЕНИЯ СЮЖЕТА."
         }
     }
@@ -3009,6 +3022,29 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 else -> "СЛЕДУЙ ТЕКУЩЕЙ ЦЕЛИ"
             }
         }
+        if (missionStage == 7) {
+            val simeon = actors.firstOrNull { it.kind == 27 && it.style == 12 }
+            if (simeon != null && distance(playerX, playerZ, simeon.x, simeon.z) < 2.5f) {
+                missionStage = 8
+                val suv = mergeCityMeshes(
+                    bankBox(0f, -0.36f, 0f, 0.84f, 0.34f, 1.38f),
+                    bankBox(0f, -0.05f, -0.12f, 0.52f, 0.31f, 0.72f),
+                    bankBox(0f, 0.13f, -0.12f, 0.50f, 0.045f, 0.16f)
+                )
+                actors.removeAll { it.kind == 19 && it.style == 12 }
+                actors.add(WorldActor(19, 12.0f, -10.5f, suv, paint = 2, style = 12))
+                return "СИМЕОН: \"Заберёшь внедорожник у дома Де Санта. Не задавай вопросов.\" / ФРАНКЛИН: \"Я просто заберу машину.\" / МИССИЯ 3 — СЛОЖНОСТИ"
+            }
+        }
+        if (missionStage == 9) {
+            val simeon = actors.firstOrNull { it.kind == 27 && it.style == 12 }
+            if (simeon != null && distance(playerX, playerZ, simeon.x, simeon.z) < 2.5f) {
+                missionStage = 10
+                cash += 1200
+                actors.removeAll { it.kind == 19 && it.style == 12 }
+                return "СИМЕОН: \"Это была моя сделка!\" / ФРАНКЛИН: \"Тогда разбирайся с владельцем сам.\" / CASH +1200 / СЛОЖНОСТИ ЗАВЕРШЕНЫ"
+            }
+        }
         if (missionStage == 0) {
             val lamar = actors.firstOrNull { it.kind == 27 && it.style == 10 }
             if (lamar != null && distance(playerX, playerZ, lamar.x, lamar.z) < 2.4f) {
@@ -3209,7 +3245,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             .put("trevorReturning", trevorReturning)
             .put("ambushResolved", ambushResolved)
             .put("prologueComplete", prologueComplete)
-.put("storyVersion", 13)
+.put("storyVersion", 14)
             .put("selectedHero", selectedHero)
             .put("cash", cash)
             .put("magazineAmmo", magazineAmmo)
@@ -3322,7 +3358,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             angleY = if (savedCameraY.isFinite() && kotlin.math.abs(savedCameraY) <= 36_000.0) {
                 savedCameraY.toFloat() % 360f
             } else 25f
-            missionStage = root.optInt("missionStage", 0).coerceIn(0, 7)
+            missionStage = root.optInt("missionStage", 0).coerceIn(0, 10)
             prologueComplete = root.optBoolean("prologueComplete", false)
             val savedStoryVersion = root.optInt("storyVersion", 0)
             if (cityWorld && prologueComplete && savedStoryVersion < 11) {
@@ -4001,7 +4037,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         var objectiveKind = -1
         var objectiveStyle = -1
         when (missionStage) {
-            0, 3, 5, 8 -> {
+            0, 3, 5 -> {
                 objectiveKind = 27 // Lamar
                 objectiveStyle = 10
             }
@@ -4010,8 +4046,13 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 objectiveKind = 19
                 objectiveStyle = 11
             }
-            7 -> {
-                // Waiting for the next canonical story mission; no workshop marker.
+            7, 9 -> {
+                objectiveKind = 27 // Simeon at the dealership
+                objectiveStyle = 12
+            }
+            8 -> {
+                objectiveKind = 19 // The marked De Santa SUV
+                objectiveStyle = 12
             }
             13 -> {
                 objectiveKind = 4
