@@ -129,6 +129,7 @@ class MainActivity : Activity() {
                 }.getOrNull()
             }
         if (selectedExeFile == null) selectedExeName = ""
+        recoverProjectBackups()
         loadLastProject()
         buildShell()
         showDesktop()
@@ -1247,6 +1248,18 @@ class MainActivity : Activity() {
 
     private fun projectsDirectory(): File = File(filesDir, "projects").apply { mkdirs() }
 
+    private fun recoverProjectBackups() {
+        val directory = projectsDirectory()
+        directory.listFiles()?.filter { it.isFile && it.name.endsWith(".json.backup") }?.forEach { backup ->
+            val target = File(directory, backup.name.removeSuffix(".backup"))
+            if (!target.exists()) {
+                backup.renameTo(target)
+            } else {
+                backup.delete()
+            }
+        }
+    }
+
     private fun fileFor(name: String): File {
         // Keep Cyrillic and other Unicode letters so the path is stable across launches.
         val slug = name.lowercase(Locale.ROOT)
@@ -1289,8 +1302,14 @@ class MainActivity : Activity() {
             val backup = File(projectsDirectory(), "${target.name}.backup")
             try {
                 temp.writeText(rootJson.toString(2), Charsets.UTF_8)
-                if (backup.exists() && !backup.delete()) {
-                    throw IllegalStateException("Не удалось очистить резервный файл")
+                if (backup.exists()) {
+                    if (!target.exists()) {
+                        if (!backup.renameTo(target)) {
+                            throw IllegalStateException("Не удалось восстановить резервную копию проекта")
+                        }
+                    } else if (!backup.delete()) {
+                        throw IllegalStateException("Не удалось очистить резервный файл")
+                    }
                 }
                 if (target.exists() && !target.renameTo(backup)) {
                     throw IllegalStateException("Не удалось подготовить предыдущую версию проекта")
@@ -1388,8 +1407,10 @@ class MainActivity : Activity() {
 
     private fun shareProject() {
         try {
+            saveOpenCodeEditor()
+            saveProject(showToast = false)
             val file = fileFor(project.name)
-            if (!file.exists()) saveProject()
+            require(file.isFile) { "Не удалось подготовить файл проекта для экспорта" }
             val share = Intent(Intent.ACTION_SEND).apply {
                 type = "application/json"
                 putExtra(Intent.EXTRA_SUBJECT, "PC Game Studio — ${project.name}")
