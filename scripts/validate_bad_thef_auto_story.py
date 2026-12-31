@@ -66,7 +66,7 @@ for marker, label in (
     ("missionStage == 7", "Simeon briefing interaction"),
     ("missionStage == 9", "Simeon vehicle return interaction"),
     ("actors.add(WorldActor(19, 12.0f, -10.5f, suv, paint = 2, style = 12))", "mission SUV spawn"),
-    ("СИМЕОН: \\"Заберёшь внедорожник у дома Де Санта.", "original Complications briefing"),
+    ('СИМЕОН: "Заберёшь внедорожник у дома Де Санта.', "original Complications briefing"),
     ("СЛОЖНОСТИ ЗАВЕРШЕНЫ", "Complications completion"),
 ):
     if marker not in text:
