@@ -118,6 +118,17 @@ for marker, label in (
     if marker not in text:
         errors.append(f"Vehicle detailing is missing {label}.")
 
+# Driving must keep the player and occupied vehicle in sync while respecting world collisions.
+for marker, label in (
+    ("fun movePlayer(dx: Float, dz: Float): Boolean", "shared player movement entry point"),
+    ("actorBlocksPosition(x, z, actor, driving)", "vehicle-aware obstacle collision checks"),
+    ("(actor.kind != 19 || !driving || actor !== drivingVehicle)", "occupied vehicle excluded from self-collision"),
+    ("drivingVehicle?.x = playerX", "occupied vehicle X position synchronization"),
+    ("drivingVehicle?.z = playerZ", "occupied vehicle Z position synchronization"),
+):
+    if marker not in text:
+        errors.append(f"Vehicle handling is missing {label}.")
+
 # Stationary characters must have subtle idle breathing and weight-shift motion.
 for marker, label in (
     ("val idleBreath = if (moving) 0f else sin(phase * 0.7f) * 0.012f", "idle breathing"),
