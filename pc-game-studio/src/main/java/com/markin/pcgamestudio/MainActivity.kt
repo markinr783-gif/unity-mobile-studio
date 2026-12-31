@@ -466,8 +466,10 @@ class MainActivity : Activity() {
         resetScreen("ANDROID BUILD")
         content.addView(heading("Сборка Android"))
         content.addView(label("PC Game Studio сохраняет редактируемые проекты на телефоне. Для сборки установочного APK нужен Android SDK и Gradle.", 14f, textMuted))
-        content.addView(sectionCard("DEBUG APK", "Проект настроен для автоматической сборки через GitHub Actions.") {})
-            .apply { content.addView(this, LinearLayout.LayoutParams(-1, dp(100)).apply { setMargins(0, dp(14), 0, dp(8)) }) }
+        val buildCard = sectionCard("DEBUG APK", "Проект настроен для автоматической сборки через GitHub Actions.") {}
+        content.addView(buildCard, LinearLayout.LayoutParams(-1, dp(100)).apply {
+            setMargins(0, dp(14), 0, dp(8))
+        })
         content.addView(label("После успешной сборки файл PC-Game-Studio-debug.apk будет доступен во вкладке Actions → Artifacts репозитория.", 12f, textMain))
         content.addView(actionButton("Сохранить проект перед сборкой") { saveProject() })
         content.addView(label("Важно: это приложение не эмулирует Windows и не запускает настольные версии Unity или Unreal. Это собственная облегчённая среда разработки для Android.", 11f, textMuted).apply {
