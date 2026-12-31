@@ -3497,10 +3497,13 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                     13 -> if (actors.none { it.kind == 6 && it.z > 4.0f }) {
                         actors.add(WorldActor(6, 0f, 5.35f, bankBox(0f, 0.05f, 0f, 2.4f, 0.9f, 0.16f)))
                     }
-                    14 -> if (actors.none { it.kind == 3 }) {
-                        actors.add(WorldActor(3, -2.0f, 7.1f, style = 4))
-                        actors.add(WorldActor(3, 0.0f, 7.8f, style = 5))
-                        actors.add(WorldActor(3, 2.0f, 7.1f, style = 6))
+                    14 -> {
+                        if (actors.none { it.kind == 3 }) {
+                            actors.add(WorldActor(3, -2.0f, 7.1f, style = 4))
+                            actors.add(WorldActor(3, 0.0f, 7.8f, style = 5))
+                            actors.add(WorldActor(3, 2.0f, 7.1f, style = 6))
+                        }
+                        // Recover police independently: a save may retain enemies but lose police actors.
                         if (actors.none { it.kind == 22 }) {
                             actors.add(WorldActor(22, -3.2f, 9.0f))
                             actors.add(WorldActor(22, 3.2f, 9.0f))
