@@ -31,6 +31,7 @@ import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
@@ -80,6 +81,7 @@ class MainActivity : Activity() {
     private lateinit var startMenuProjectLabel: TextView
     private var openCodeEditor: EditText? = null
     private var selectedExeUri: android.net.Uri? = null
+    private var selectedExeFile: File? = null
     private var selectedExeName: String = ""
     private var windowExpanded = false
     private var windowX = 0
@@ -117,6 +119,15 @@ class MainActivity : Activity() {
             .getString("last_exe_uri", null)?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
         selectedExeName = getSharedPreferences("pc-game-studio", MODE_PRIVATE)
             .getString("last_exe_name", "").orEmpty()
+        selectedExeFile = getSharedPreferences("pc-game-studio", MODE_PRIVATE)
+            .getString("last_exe_path", null)?.let { path ->
+                runCatching {
+                    val candidate = File(path).canonicalFile
+                    val base = File(filesDir, "windows-programs").canonicalFile
+                    candidate.takeIf { it.isFile && it.parentFile == base }
+                }.getOrNull()
+            }
+        if (selectedExeFile == null) selectedExeName = ""
         loadLastProject()
         buildShell()
         showDesktop()
@@ -202,12 +213,14 @@ class MainActivity : Activity() {
             setPadding(dp(10), 0, dp(5), 0)
             setBackgroundColor(Color.rgb(21, 31, 47))
         }
-        titleBar.addView(TextView(this).apply {
+        val windowMark = TextView(this).apply {
             text = "◈"
             textSize = 18f
             setTextColor(accent)
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(dp(28), dp(42)))
+        }
+        titleBar.addView(windowMark, LinearLayout.LayoutParams(dp(28), dp(42)))
+        attachWindowDrag(windowMark)
         headerTitle = TextView(this).apply {
             text = "PC GAME STUDIO"
             textSize = 12f
@@ -326,6 +339,9 @@ class MainActivity : Activity() {
         })
         taskbar.addView(taskbarAppButton("▤", "Файлы") {
             launchDesktopApp("FILE EXPLORER") { showFiles() }
+        })
+        taskbar.addView(taskbarAppButton("▣", "Windows EXE") {
+            launchDesktopApp("WINDOWS PROGRAMS") { showWindowsPrograms() }
         })
         val spacer = View(this)
         taskbar.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
@@ -1036,10 +1052,15 @@ class MainActivity : Activity() {
             setTextColor(textMain)
             setPadding(0, dp(8), 0, dp(4))
         })
-        fileCard.addView(label(
-            if (selectedExeName.isBlank()) "Поддерживается выбор файлов с расширением .exe." else "Копия сохранена в папке приложения.",
-            11f, textMuted
-        ))
+        val exeInfo = selectedExeFile?.let { inspectWindowsExe(it) }
+        val fileDescription = if (selectedExeFile?.isFile == true) {
+            "Размер: ${formatFileSize(selectedExeFile!!.length())}\\nТип: ${exeInfo ?: "Неизвестный формат PE"}"
+        } else {
+            "Выбери EXE-файл. Проверим сигнатуру и архитектуру перед импортом."
+        }
+        fileCard.addView(label(fileDescription, 11f, textMuted).apply {
+            setPadding(0, dp(4), 0, 0)
+        })
         content.addView(fileCard, LinearLayout.LayoutParams(-1, -2).apply {
             setMargins(0, dp(8), 0, dp(12))
         })
@@ -1048,9 +1069,10 @@ class MainActivity : Activity() {
         content.addView(actionButton("Попробовать открыть EXE") { tryOpenExe() })
         content.addView(actionButton("Очистить выбранный файл") {
             selectedExeUri = null
+            selectedExeFile = null
             selectedExeName = ""
             getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
-                .remove("last_exe_uri").remove("last_exe_name").apply()
+                .remove("last_exe_uri").remove("last_exe_name").remove("last_exe_path").apply()
             showWindowsPrograms()
         })
         content.addView(label(
@@ -1090,22 +1112,76 @@ class MainActivity : Activity() {
             val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             if (flags != 0) runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
             val directory = File(filesDir, "windows-programs").apply { mkdirs() }
-            val safeName = name.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").take(120)
-            val target = File(directory, safeName)
-            contentResolver.openInputStream(uri)?.use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Не удалось прочитать файл")
-            selectedExeUri = uri
-            selectedExeName = name
-            getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
-                .putString("last_exe_uri", uri.toString())
-                .putString("last_exe_name", name)
-                .apply()
-            Toast.makeText(this, "EXE сохранён: ${target.length() / 1024} КБ", Toast.LENGTH_SHORT).show()
-            showWindowsPrograms()
+            val safeName = name.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").take(100)
+            val targetName = if (File(directory, safeName).exists()) {
+                "${File(safeName).nameWithoutExtension}-${System.currentTimeMillis()}.${File(safeName).extension}"
+            } else safeName
+            val target = File(directory, targetName)
+            val temporary = File(directory, "$targetName.importing")
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    temporary.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > MAX_EXE_BYTES) throw IllegalArgumentException("Файл больше 512 МБ")
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                } ?: throw IllegalStateException("Не удалось прочитать файл")
+                val architecture = inspectWindowsExe(temporary)
+                    ?: throw IllegalArgumentException("Файл имеет расширение .exe, но не распознан как Windows PE-программа")
+                if (!temporary.renameTo(target)) throw IllegalStateException("Не удалось сохранить EXE")
+                selectedExeUri = uri
+                selectedExeFile = target
+                selectedExeName = name
+                getSharedPreferences("pc-game-studio", MODE_PRIVATE).edit()
+                    .putString("last_exe_uri", uri.toString())
+                    .putString("last_exe_name", name)
+                    .putString("last_exe_path", target.absolutePath)
+                    .apply()
+                Toast.makeText(this, "Импортировано: $architecture", Toast.LENGTH_SHORT).show()
+                showWindowsPrograms()
+            } finally {
+                if (temporary.exists()) temporary.delete()
+            }
         } catch (error: Exception) {
             Toast.makeText(this, "Ошибка импорта EXE: ${error.message}", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun inspectWindowsExe(file: File): String? {
+        return try {
+            RandomAccessFile(file, "r").use { input ->
+                if (input.length() < 64L || input.readUnsignedByte() != 0x4D ||
+                    input.readUnsignedByte() != 0x5A) return null
+                input.seek(0x3C)
+                val peOffset = Integer.reverseBytes(input.readInt()).toLong() and 0xFFFFFFFFL
+                if (peOffset < 64L || peOffset + 6L > input.length()) return null
+                input.seek(peOffset)
+                if (input.readUnsignedByte() != 0x50 || input.readUnsignedByte() != 0x45 ||
+                    input.readUnsignedByte() != 0 || input.readUnsignedByte() != 0) return null
+                val machine = java.lang.Short.reverseBytes(input.readShort()).toInt() and 0xFFFF
+                when (machine) {
+                    0x014C -> "Windows x86 · 32-bit"
+                    0x8664 -> "Windows x64 · 64-bit"
+                    0xAA64 -> "Windows ARM64"
+                    0x01C0, 0x01C4 -> "Windows ARM · 32-bit"
+                    else -> "Windows PE · архитектура 0x${machine.toString(16)}"
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun formatFileSize(bytes: Long): String {
+        if (bytes < 1024L) return "$bytes Б"
+        if (bytes < 1024L * 1024L) return String.format(Locale.ROOT, "%.1f КБ", bytes / 1024.0)
+        return String.format(Locale.ROOT, "%.1f МБ", bytes / (1024.0 * 1024.0))
     }
 
     private fun queryDisplayName(uri: android.net.Uri): String? {
@@ -1150,6 +1226,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_EXE_FILE = 4107
+        private const val MAX_EXE_BYTES = 512L * 1024L * 1024L
     }
 
     private fun showBuild() {
