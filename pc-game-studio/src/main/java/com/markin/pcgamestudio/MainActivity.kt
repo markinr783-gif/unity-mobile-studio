@@ -755,8 +755,8 @@ class MainActivity : Activity() {
     }
 
     private fun addObject(type: String) {
-        if (project.objects.size >= 300) {
-            Toast.makeText(this, "Лимит сцены — 300 объектов", Toast.LENGTH_SHORT).show()
+        if (project.objects.size >= MAX_SCENE_OBJECTS) {
+            Toast.makeText(this, "Лимит сцены — $MAX_SCENE_OBJECTS объектов", Toast.LENGTH_SHORT).show()
             return
         }
         val index = project.objects.count { it.type == type } + 1
@@ -769,6 +769,7 @@ class MainActivity : Activity() {
             z = -((project.objects.size / 5) % 5).toFloat()
         ))
         selectedIndex = project.objects.lastIndex
+        saveProject(showToast = false)
         showScene()
     }
 
@@ -779,23 +780,25 @@ class MainActivity : Activity() {
         }
         project.objects.removeAt(selectedIndex)
         selectedIndex = (selectedIndex - 1).coerceAtMost(project.objects.lastIndex)
+        saveProject(showToast = false)
         showScene()
     }
 
     private fun duplicateSelected() {
-        if (project.objects.size >= 300) {
-            Toast.makeText(this, "Лимит сцены — 300 объектов", Toast.LENGTH_SHORT).show()
+        if (project.objects.size >= MAX_SCENE_OBJECTS) {
+            Toast.makeText(this, "Лимит сцены — $MAX_SCENE_OBJECTS объектов", Toast.LENGTH_SHORT).show()
             return
         }
         val item = project.objects.getOrNull(selectedIndex) ?: return
         val copy = item.copy(
             id = UUID.randomUUID().toString(),
-            name = item.name + " Copy",
-            x = item.x + 0.6f,
-            z = item.z + 0.6f
+            name = (item.name + " Copy").take(64),
+            x = (item.x + 0.6f).coerceAtMost(1000f),
+            z = (item.z + 0.6f).coerceAtMost(1000f)
         )
         project.objects.add(copy)
         selectedIndex = project.objects.lastIndex
+        saveProject(showToast = false)
         showScene()
     }
 
@@ -804,16 +807,23 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Выбери объект в сцене", Toast.LENGTH_SHORT).show()
             return
         }
+        val nameField = EditText(this).apply {
+            hint = "Имя объекта"
+            setSingleLine(true)
+            setText(item.name)
+        }
         val fields = listOf(
             EditText(this).apply { hint = "X"; setText(item.x.toString()) },
             EditText(this).apply { hint = "Y"; setText(item.y.toString()) },
             EditText(this).apply { hint = "Z"; setText(item.z.toString()) },
-            EditText(this).apply { hint = "Scale"; setText(item.scale.toString()) }
+            EditText(this).apply { hint = "Scale"; setText(item.scale.toString()) },
+            EditText(this).apply { hint = "Rotation"; setText(item.rotation.toString()) }
         )
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), 0, dp(18), 0)
         }
+        box.addView(nameField)
         fields.forEach { field ->
             field.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
                 android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL or
@@ -822,28 +832,36 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Свойства: ${item.name}")
-            .setView(box)
+            .setView(ScrollView(this).apply { addView(box) })
             .setNegativeButton("Отмена", null)
             .setPositiveButton("Применить") { _, _ ->
                 try {
+                    val newName = nameField.text.toString().trim()
                     val newX = fields[0].text.toString().toFloat()
                     val newY = fields[1].text.toString().toFloat()
                     val newZ = fields[2].text.toString().toFloat()
                     val newScale = fields[3].text.toString().toFloat()
-                    require(listOf(newX, newY, newZ, newScale).all { it.isFinite() }) {
-                        "Координаты должны быть обычными конечными числами"
+                    val newRotation = fields[4].text.toString().toFloat()
+                    require(newName.isNotBlank() && newName.length <= 64) {
+                        "Имя должно содержать от 1 до 64 символов"
+                    }
+                    require(listOf(newX, newY, newZ, newScale, newRotation).all { it.isFinite() }) {
+                        "Введи обычные конечные числа"
                     }
                     require(listOf(newX, newY, newZ).all { it in -1000f..1000f }) {
                         "Координаты должны быть в диапазоне от -1000 до 1000"
                     }
+                    require(newScale in 0.1f..10f) { "Масштаб должен быть от 0.1 до 10" }
+                    item.name = newName
                     item.x = newX
                     item.y = newY
                     item.z = newZ
-                    item.scale = newScale.coerceIn(0.1f, 10f)
+                    item.scale = newScale
+                    item.rotation = newRotation
                     saveProject()
                     showScene()
-                } catch (_: Exception) {
-                    Toast.makeText(this, "Введи корректные числовые значения", Toast.LENGTH_LONG).show()
+                } catch (error: Exception) {
+                    Toast.makeText(this, error.message ?: "Проверь введённые значения", Toast.LENGTH_LONG).show()
                 }
             }
             .show()
