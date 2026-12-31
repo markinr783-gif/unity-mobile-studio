@@ -83,6 +83,7 @@ namespace BadThefAuto
             var body = player.AddComponent<Rigidbody>();
             body.constraints = RigidbodyConstraints.FreezeRotation;
             body.interpolation = RigidbodyInterpolation.Interpolate;
+            player.AddComponent<MobileJoystick>();
             player.AddComponent<PlayerController>();
             return player;
         }
