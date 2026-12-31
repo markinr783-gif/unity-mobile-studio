@@ -104,6 +104,20 @@ for marker, label in (
     if marker not in text:
         errors.append(f"North Yankton hero handoff is missing {label}.")
 
+# Interrupted North Yankton saves must recover the actor/objective for the active checkpoint.
+for marker, label in (
+    ("Recover only the actors required by the saved North Yankton checkpoint.", "checkpoint recovery entry"),
+    ("bagSpawns.forEach", "missing vault cash bag recovery"),
+    ("if (actors.none { it.kind == 27 && it.style == 6 })", "Michael actor recovery"),
+    ("if (actors.none { it.kind == 3 })", "active firefight enemy recovery"),
+    ("10 -> if (actors.none { it.kind == 27 && it.style == 4 })", "hostage scene recovery"),
+    ("12 -> if (actors.none { it.kind == 27 && it.style == 6 })", "funeral Michael recovery"),
+    ("13 -> if (actors.none { it.kind == 6 && it.z > 4.0f })", "outer gate recovery"),
+    ("5, 15 -> if (actors.none { it.kind == 19 })", "getaway car recovery"),
+):
+    if marker not in text:
+        errors.append(f"North Yankton save recovery is missing {label}.")
+
 # The FIB ambush must recover missing actor records after interrupted saves.
 if "if (dave == null && !ambushResolved && now - ambushStartNanos > 1_000_000_000L)" not in text:
     errors.append("The FIB ambush cannot recover a missing Dave actor.")
