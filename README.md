@@ -249,6 +249,10 @@ The existing project editor, scene manipulation, save/load and export flows rema
 - If moving a project to a new filename fails, the new copy is cleaned up and the original is preserved.
 
 
+## PC Game Studio 0.18.0
+
+- Scene mutations (add, delete, duplicate and edit) now roll back in-memory changes if saving fails, instead of leaving the editor showing changes that will disappear after restart.
+
 ## PC Game Studio 0.17.0
 
 - Saving now rejects invalid object IDs, unsupported object types and out-of-range materials instead of writing project data that would be altered on reload.
