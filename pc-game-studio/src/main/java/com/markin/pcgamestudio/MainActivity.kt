@@ -1371,7 +1371,11 @@ class MainActivity : Activity() {
             ?.filter { it.isFile && it.extension == "json" }
             ?.firstOrNull { candidate ->
                 runCatching {
-                    JSONObject(candidate.readText(Charsets.UTF_8)).optString("name") == name
+                    candidate.length() in 1L..MAX_PROJECT_FILE_BYTES &&
+                        JSONObject(candidate.readText(Charsets.UTF_8)).let { json ->
+                            json.optString("schema") == "pc-game-studio/project-v1" &&
+                                json.optString("name") == name
+                        }
                 }.getOrDefault(false)
             }
     }
