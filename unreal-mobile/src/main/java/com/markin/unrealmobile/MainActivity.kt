@@ -19,6 +19,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.PixelCopy
 import android.widget.Button
 import android.widget.EditText
@@ -69,6 +70,12 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(18, 24, 34)
         window.navigationBarColor = Color.rgb(18, 24, 34)
+        // Give the game viewport the full display; system bars overlapped the HUD.
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(23, 29, 40))
@@ -258,9 +265,12 @@ class MainActivity : Activity() {
                 .setNegativeButton("Закрыть", null)
                 .show()
         }
-        tool("DEV") {
-            developerScroll.visibility = if (developerScroll.visibility == android.view.View.VISIBLE)
-                android.view.View.GONE else android.view.View.VISIBLE
+        // Keep editor commands out of normal gameplay. Long-press the HUD title
+        // to reveal developer tools in development builds.
+        title.setOnLongClickListener {
+            developerScroll.visibility = if (developerScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            Toast.makeText(this, if (developerScroll.visibility == View.VISIBLE) "DEVELOPER TOOLS" else "GAME MODE", Toast.LENGTH_SHORT).show()
+            true
         }
         devTool("Day / Night") { refresh(renderer.toggleLighting()) }
         devTool("Import OBJ") {
@@ -3811,8 +3821,9 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
         val snapshotCount = renderActorSnapshotCount
         val snapshotPlayerX = renderSnapshotPlayerX
         val snapshotPlayerZ = renderSnapshotPlayerZ
-        Matrix.setLookAtM(view, 0, snapshotPlayerX, 2.6f, snapshotPlayerZ + 6.4f,
-            snapshotPlayerX, 0f, snapshotPlayerZ, 0f, 1f, 0f)
+        // Lower, closer third-person framing replaces the elevated editor-like view.
+        Matrix.setLookAtM(view, 0, snapshotPlayerX, 1.95f, snapshotPlayerZ + 4.9f,
+            snapshotPlayerX, 0.35f, snapshotPlayerZ, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, projection, 0, view, 0)
         Matrix.setIdentityM(model, 0)
         Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f)

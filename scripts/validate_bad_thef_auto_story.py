@@ -77,6 +77,15 @@ for marker, label in (
         errors.append(f"North Yankton navigation is missing {label}.")
 
 
+# Normal gameplay must not expose the level-editor toggle; developer tools stay hidden
+# behind a deliberate long-press gesture on the HUD.
+if 'tool("DEV")' in text or 'title.setOnLongClickListener' not in text:
+    errors.append("Developer/editor controls are exposed in the normal gameplay toolbar.")
+if 'View.SYSTEM_UI_FLAG_FULLSCREEN' not in text or 'View.SYSTEM_UI_FLAG_HIDE_NAVIGATION' not in text:
+    errors.append("Gameplay does not use immersive full-screen system-bar handling.")
+if 'snapshotPlayerX, 1.95f, snapshotPlayerZ + 4.9f' not in text:
+    errors.append("Third-person follow camera is still using the elevated editor-style framing.")
+
 # Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")
