@@ -323,6 +323,8 @@ elif texture_asset.stat().st_size != expected_texture_bytes:
 for marker, label in (
     ('assetManager.open("city_materials.rgb")', "texture asset loading"),
     ("GLES20.glTexImage2D(", "OpenGL texture upload"),
+    ("GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)", "city texture mipmap generation"),
+    ("GLES20.GL_LINEAR_MIPMAP_LINEAR", "mipmap-aware minification filter"),
     ("cityTextureEnabledHandle", "texture enable uniform"),
     ("val materialIndex = if (cityWorld && prologueComplete) when (actor.kind)", "Los Santos-only material toggle"),
     ("17 -> 0 // brick and weathered facade", "brick facade material"),
