@@ -1540,6 +1540,29 @@ private class WorldRenderer : GLSurfaceView.Renderer {
             for ((pickupX, pickupZ) in listOf(
                 Pair(0f, 18.2f), Pair(-24f, 10.5f), Pair(24f, -10.5f)
             )) actors.add(WorldActor(2, pickupX, pickupZ))
+
+            // Give each new landmark a small street scene. These use existing actor
+            // factories, so saved games receive the same traffic, pedestrians and lamps
+            // exactly once when they migrate to district pack v4.
+            addStreetLamp(-3.4f, 20.8f)
+            addStreetLamp(3.4f, 20.8f)
+            addStreetLamp(-27.5f, 13.2f)
+            addStreetLamp(-20.5f, 13.2f)
+            addStreetLamp(21.0f, -19.5f)
+            addStreetLamp(27.0f, -19.5f)
+
+            addCivilian(-3.45f, 23.8f, 1f)
+            addCivilian(3.45f, 23.8f, 3f)
+            addCivilian(-27.5f, 12.2f, 2f)
+            addCivilian(-20.5f, 12.2f, 4f)
+            addCivilian(20.5f, -19.8f, 0f)
+            addCivilian(27.5f, -19.8f, 3f)
+
+            // Parked cars stay outside the landmark collision bounds and do not
+            // become mission vehicles or alter the wanted level.
+            addCityCar(-3.4f, 17.3f)
+            addCityCar(-18.2f, 14.2f)
+            addCityCar(18.2f, -17.2f)
         }
     }
 
