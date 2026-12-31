@@ -3452,6 +3452,65 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 actors.removeAll { it.kind == 27 && it.style == 10 }
                 if (actors.none { it.kind == 27 && it.style == 9 }) actors.add(WorldActor(27, 1.55f, 0.75f, style = 9))
                 if (actors.none { it.kind == 27 && it.style == 7 }) actors.add(WorldActor(27, -1.55f, 0.75f, style = 7))
+
+                // Recover only the actors required by the saved North Yankton checkpoint.
+                // This prevents a partial actor list from leaving a mission permanently stuck.
+                when (prologueStage) {
+                    3 -> {
+                        val bagSpawns = arrayOf(-1.45f to -4.65f, 0f to -4.4f, 1.45f to -4.65f)
+                        bagSpawns.forEach { (x, z) ->
+                            if (actors.none { it.kind == 2 && distance(it.x, it.z, x, z) < 0.45f }) {
+                                actors.add(WorldActor(2, x, z))
+                            }
+                        }
+                    }
+                    4 -> {
+                        if (actors.none { it.kind == 27 && it.style == 6 }) {
+                            actors.add(WorldActor(27, 0f, -2.0f, style = 6))
+                        }
+                        if (actors.none { it.kind == 3 }) {
+                            actors.add(WorldActor(3, 1.3f, -2.0f, style = 4))
+                        }
+                    }
+                    8 -> {
+                        if (actors.none { it.kind == 27 && it.style == 9 }) {
+                            actors.add(WorldActor(27, 3.35f, -13.2f, style = 9))
+                        }
+                        if (actors.none { it.kind == 27 && it.style == 6 }) {
+                            actors.add(WorldActor(27, -1.45f, -11.2f, style = 6))
+                        }
+                        if (actors.none { it.kind == 3 }) {
+                            actors.add(WorldActor(3, -1.8f, -8.0f, style = 4))
+                            actors.add(WorldActor(3, 1.8f, -8.1f, style = 5))
+                        }
+                        if (actors.none { it.kind == 22 }) {
+                            actors.add(WorldActor(22, -3.2f, 9.0f))
+                            actors.add(WorldActor(22, 3.2f, 9.0f))
+                        }
+                    }
+                    10 -> if (actors.none { it.kind == 27 && it.style == 4 }) {
+                        actors.add(WorldActor(27, 5.1f, -13.0f, style = 4))
+                    }
+                    12 -> if (actors.none { it.kind == 27 && it.style == 6 }) {
+                        actors.add(WorldActor(27, -2.2f, -1.0f, style = 6))
+                    }
+                    13 -> if (actors.none { it.kind == 6 && it.z > 4.0f }) {
+                        actors.add(WorldActor(6, 0f, 5.35f, bankBox(0f, 0.05f, 0f, 2.4f, 0.9f, 0.16f)))
+                    }
+                    14 -> if (actors.none { it.kind == 3 }) {
+                        actors.add(WorldActor(3, -2.0f, 7.1f, style = 4))
+                        actors.add(WorldActor(3, 0.0f, 7.8f, style = 5))
+                        actors.add(WorldActor(3, 2.0f, 7.1f, style = 6))
+                        if (actors.none { it.kind == 22 }) {
+                            actors.add(WorldActor(22, -3.2f, 9.0f))
+                            actors.add(WorldActor(22, 3.2f, 9.0f))
+                        }
+                    }
+                    5, 15 -> if (actors.none { it.kind == 19 }) {
+                        addCityCar(0f, 7.2f)
+                        actors.last().paint = 3
+                    }
+                }
             } else if (cityWorld && actors.none { it.kind == 27 && it.style == 10 }) {
                 actors.add(WorldActor(27, 1.55f, 5.05f, style = 10))
             }
