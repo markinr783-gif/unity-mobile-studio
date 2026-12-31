@@ -2435,25 +2435,29 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 cityWorld -> 31.5f
                 else -> 15.2f
             }
-            val exitCandidates = listOf(
-                (playerX + 1.25f).coerceIn(-worldLimit, worldLimit) to playerZ,
-                (playerX - 1.25f).coerceIn(-worldLimit, worldLimit) to playerZ,
-                playerX to (playerZ + 1.25f).coerceIn(-worldLimit, worldLimit),
-                playerX to (playerZ - 1.25f).coerceIn(-worldLimit, worldLimit)
-            )
-            val exitPoint = exitCandidates.firstOrNull { candidate ->
-                // At the world boundary a clamped side-step can collapse back to the
-                // vehicle centre. Reject it, otherwise the player exits inside the car
-                // and collision resolution can trap them there.
-                distance(candidate.first, candidate.second, vehicle.x, vehicle.z) >= 1.0f &&
-                    // Include the current vehicle in collision checks as well: the exit
-                    // point must be outside its mesh bounds, not merely away from its centre.
-                    actors.none { actor ->
-                        actorBlocksPosition(candidate.first, candidate.second, actor, vehicleMode = false)
-                    }
-            } ?: return "NO ROOM TO EXIT"
-            playerX = exitPoint.first
-            playerZ = exitPoint.second
+            // Probe four deterministic exit points without allocating a List, Pair objects,
+            // or predicate closures every time the player presses the vehicle action.
+            var exitX = 0f
+            var exitZ = 0f
+            var exitFound = false
+            fun considerExit(candidateX: Float, candidateZ: Float) {
+                if (exitFound ||
+                    distance(candidateX, candidateZ, vehicle.x, vehicle.z) < 1.0f
+                ) return
+                for (actor in actors) {
+                    if (actorBlocksPosition(candidateX, candidateZ, actor, vehicleMode = false)) return
+                }
+                exitX = candidateX
+                exitZ = candidateZ
+                exitFound = true
+            }
+            considerExit((playerX + 1.25f).coerceIn(-worldLimit, worldLimit), playerZ)
+            considerExit((playerX - 1.25f).coerceIn(-worldLimit, worldLimit), playerZ)
+            considerExit(playerX, (playerZ + 1.25f).coerceIn(-worldLimit, worldLimit))
+            considerExit(playerX, (playerZ - 1.25f).coerceIn(-worldLimit, worldLimit))
+            if (!exitFound) return "NO ROOM TO EXIT"
+            playerX = exitX
+            playerZ = exitZ
             driving = false
             drivingVehicle = null
             return "EXITED VEHICLE"
@@ -2462,11 +2466,19 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
             cityWorld && prologueComplete && missionStage == 4 -> 11
             else -> -1
         }
-        val nearest = actors.filter { actor ->
-            actor.kind == 19 && (requiredVehicleStyle < 0 || actor.style == requiredVehicleStyle)
-        }.map { it to distance(playerX, playerZ, it.x, it.z) }
-            .filter { it.second < 2.0f && hasClearShot(it.first) }
-            .minByOrNull { it.second }?.first
+        // Scan once without filter/map/pair allocations; retain the closest reachable car.
+        var nearest: WorldActor? = null
+        var nearestDistance = 2.0f
+        for (actor in actors) {
+            if (actor.kind != 19 ||
+                (requiredVehicleStyle >= 0 && actor.style != requiredVehicleStyle)
+            ) continue
+            val range = distance(playerX, playerZ, actor.x, actor.z)
+            if (range < nearestDistance && hasClearShot(actor)) {
+                nearest = actor
+                nearestDistance = range
+            }
+        }
         if (nearest == null) {
             return when (requiredVehicleStyle) {
                 11 -> "НАЙДИ МОТОЦИКЛ ДЛЯ ВОЗВРАТА"
