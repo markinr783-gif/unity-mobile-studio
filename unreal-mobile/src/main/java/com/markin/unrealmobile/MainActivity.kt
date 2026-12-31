@@ -3305,7 +3305,7 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 }
                 val kind = item.optInt("kind", 1).coerceIn(1, 37)
                 val paint = item.optInt("paint", 0).coerceIn(0, 4)
-                val style = item.optInt("style", 0).coerceIn(0, 10)
+                val style = item.optInt("style", 0).coerceIn(0, 12)
                 // Older saves stored all bank wall/counter boxes in one mesh. Split
                 // those known box streams on load so their collision bounds stay exact.
                 val canSplitBankBoxes = mesh != null &&
