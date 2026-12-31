@@ -1491,8 +1491,11 @@ class MainActivity : Activity() {
             require(loadedName.isNotBlank() && loadedName.length <= 64) {
                 "Некорректное название проекта"
             }
+            require(!json.has("script") || json.opt("script") is String) {
+                "Некорректный формат скрипта проекта"
+            }
             val loadedScript = json.optString("script", StudioProject.DEFAULT_SCRIPT)
-            require(loadedScript.length <= 1_000_000) { "Скрипт проекта превышает 1 МБ" }
+            require(loadedScript.length <= MAX_SCRIPT_CHARS) { "Скрипт проекта превышает 1 МБ" }
             val loaded = StudioProject(name = loadedName, script = loadedScript)
             require(json.has("objects") && json.optJSONArray("objects") != null) {
                 "В файле отсутствует корректный список объектов; проект не загружен, чтобы не потерять данные"
@@ -1503,6 +1506,9 @@ class MainActivity : Activity() {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
                 fun finiteNumber(key: String, default: Double): Float {
+                    require(!item.has(key) || item.opt(key) is Number) {
+                        "Поле $key объекта ${i + 1} должно быть числом"
+                    }
                     val value = item.optDouble(key, default)
                     require(value.isFinite()) { "Некорректное значение $key у объекта ${i + 1}" }
                     val result = value.toFloat()
@@ -1518,18 +1524,35 @@ class MainActivity : Activity() {
                     "Координаты объекта ${i + 1} вне допустимого диапазона"
                 }
                 require(scale in 0.1f..10f) { "Некорректный масштаб объекта ${i + 1}" }
+                require(!item.has("id") || item.opt("id") is String) {
+                    "Некорректный ID объекта ${i + 1}"
+                }
                 val rawId = item.optString("id", "")
-                val id = rawId.takeIf { it.isNotBlank() && usedIds.add(it) }
+                val id = rawId.takeIf { it.isNotBlank() && it.length <= 128 && usedIds.add(it) }
                     ?: UUID.randomUUID().toString().also { usedIds.add(it) }
+                require(!item.has("type") || item.opt("type") is String) {
+                    "Некорректный тип объекта ${i + 1}"
+                }
                 val rawType = item.optString("type", "Cube")
                 require(rawType in setOf("Cube", "Sphere", "Plane", "Light", "Camera")) {
                     "Неизвестный тип объекта ${i + 1}"
                 }
-                val material = item.optInt("material", 0)
+                require(!item.has("material") || item.opt("material") is Number) {
+                    "Материал объекта ${i + 1} должен быть числом"
+                }
+                val materialValue = item.optDouble("material", 0.0)
+                require(materialValue.isFinite() && materialValue % 1.0 == 0.0) {
+                    "Некорректный материал объекта ${i + 1}"
+                }
+                val material = materialValue.toInt()
                 require(material in 0..4) { "Некорректный материал объекта ${i + 1}" }
+                require(!item.has("name") || item.opt("name") is String) {
+                    "Имя объекта ${i + 1} должно быть текстом"
+                }
+                val loadedObjectName = item.optString("name", "Object ${i + 1}").take(64).ifBlank { "Object ${i + 1}" }
                 loaded.objects.add(SceneObject(
                     id = id,
-                    name = item.optString("name", "Object ${i + 1}").take(64).ifBlank { "Object ${i + 1}" },
+                    name = loadedObjectName,
                     type = rawType,
                     x = x,
                     y = y,
