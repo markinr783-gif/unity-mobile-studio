@@ -93,7 +93,12 @@ for stale in ("СЛЕДЫ В МАСТЕРСКОЙ", "НОЧНАЯ ДОСТАВК
         errors.append(f"Rejected mission remains visible: {stale}.")
 if "Есть ещё одна мотоцикл" in text:
     errors.append("Lamar's motorcycle dialogue has incorrect Russian gender agreement.")
-# Rejected placeholder jobs must not remain in dialogue or active mission logic.\nfor stale in ("следы в мастерской", "ночная доставка", "автобусный терминал", "запечатанную коробку", "deliveryVan", "NIGHT DELIVERY"):\n    if stale.lower() in text.lower():\n        errors.append(f"Rejected placeholder mission remains: {stale}.")\n\n# Never add a remaining-police counter to combat UI.
+# Rejected placeholder jobs must not remain in dialogue or active mission logic.
+for stale in ("следы в мастерской", "ночная доставка", "автобусный терминал", "запечатанную коробку", "deliveryVan", "NIGHT DELIVERY"):
+    if stale.lower() in text.lower():
+        errors.append(f"Rejected placeholder mission remains: {stale}.")
+
+# Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")
 
