@@ -234,3 +234,9 @@ The existing project editor, scene manipulation, save/load and export flows rema
 
 - Improved scene object selection: tap targets now follow each object's visible center and scale instead of using a fixed offset and a zoom-inflated hit radius.
 - Small objects are less likely to steal taps from nearby larger objects, and zooming no longer makes distant objects easier to select.
+
+## PC Game Studio Mobile 0.14.0
+
+- Added a compact scene-editor layout for narrow phone screens: the object list becomes a horizontal strip, the viewport keeps the main available area, and inspector actions move below it.
+- Kept the wider-screen three-column editor layout for larger displays.
+- The scene toolbar remains horizontally scrollable so its actions do not get clipped on small screens.
