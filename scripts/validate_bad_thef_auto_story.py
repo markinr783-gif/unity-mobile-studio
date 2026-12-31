@@ -68,7 +68,7 @@ for marker, label in (
     ("actors.add(WorldActor(19, 12.0f, -10.5f, suv, paint = 2, style = 12))", "mission SUV spawn"),
     ("Заберёшь внедорожник у дома Де Санта.", "original Complications briefing"),
     ("СЛОЖНОСТИ ЗАВЕРШЕНЫ", "Complications completion"),
-    ("missionStage in 7..9 && actors.none { it.kind == 27 && it.style == 12 }", "Simeon save recovery"),
+    ("missionStage in 6..9 && actors.none { it.kind == 27 && it.style == 12 }", "Simeon save recovery including post-Repossession saves"),
     ("missionStage in 8..9 && actors.none { it.kind == 19 && it.style == 12 }", "SUV save recovery"),
     ('7 -> "COMPLICATIONS: TALK TO SIMEON"', "Simeon mission HUD objective"),
     ('8 -> "COMPLICATIONS: FIND THE DE SANTA SUV"', "SUV mission HUD objective"),
@@ -343,5 +343,5 @@ if errors:
     sys.exit(1)
 
 print("Bad Thef Auto validation passed.")
-print("Checked: save bounds/version, all 8 supported mission UI stages, no police-left counter,")
+print("Checked: save bounds/version, all 11 supported mission UI stages, no police-left counter,")
 print("optional pickup isolation, v4 save migration, city OBJ integrity and live RGB texture materials.")
