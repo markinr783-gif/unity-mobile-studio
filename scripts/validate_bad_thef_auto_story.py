@@ -40,6 +40,13 @@ else:
     if missing:
         errors.append(f"storyText() has no explicit description for mission stages: {missing}")
 
+# Activity lifecycle must stop and release held movement callbacks, and autosave
+# serialization failures must not escape Android's onPause callback.
+if "stopMovementActions.clear()" not in text:
+    errors.append("Paused Activity retains obsolete movement callbacks.")
+if "runCatching { renderer.save() }" not in text or "Autosave skipped; previous save was preserved" not in text:
+    errors.append("onPause autosave is not protected against serialization failures.")
+
 # Never add a remaining-police counter to combat UI.
 if re.search(r'(?:ОСТАЛОСЬ|ОСТАЛОСЬ ПОЛИЦЕЙСКИХ|POLICE LEFT)\s*:?\s*\d+', text, re.I):
     errors.append("A forbidden remaining-police counter string was found.")

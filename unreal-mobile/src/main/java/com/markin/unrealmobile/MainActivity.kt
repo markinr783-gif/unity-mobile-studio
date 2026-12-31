@@ -640,12 +640,22 @@ class MainActivity : Activity() {
         if (::title.isInitialized) title.removeCallbacks(hudRefresh)
         synchronized(stopMovementActions) {
             stopMovementActions.toList().forEach { stop -> runCatching { stop() } }
+            // Do not retain obsolete touch handlers across Activity pause/resume cycles.
+            stopMovementActions.clear()
         }
         // Stop the GL thread first so AI/world updates cannot race the saved snapshot.
         if (::viewport.isInitialized) viewport.onPause()
         if (::renderer.isInitialized) {
-            getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
-                .putString("level", renderer.save()).apply()
+            // A malformed or unexpectedly large snapshot must never crash Android's
+            // lifecycle callback. Keep the previous valid save if serialization fails.
+            runCatching { renderer.save() }
+                .onSuccess { snapshot ->
+                    getSharedPreferences("unrealmobile", MODE_PRIVATE).edit()
+                        .putString("level", snapshot).apply()
+                }
+                .onFailure { error ->
+                    android.util.Log.e("BadThefAuto", "Autosave skipped; previous save was preserved", error)
+                }
         }
         super.onPause()
     }
