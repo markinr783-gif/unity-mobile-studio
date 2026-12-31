@@ -150,6 +150,30 @@ else:
     if total_faces == 0:
         errors.append("City OBJ contains no usable geometry.")
 
+# The RGB atlas must be present at the exact dimensions expected by the GLES2 loader.
+texture_asset = Path("unreal-mobile/src/main/assets/city_materials.rgb")
+expected_texture_bytes = 512 * 512 * 3
+if not texture_asset.is_file():
+    errors.append("The bundled city_materials.rgb texture atlas is missing.")
+elif texture_asset.stat().st_size != expected_texture_bytes:
+    errors.append(
+        f"City material atlas size is {texture_asset.stat().st_size}; "
+        f"renderer expects exactly {expected_texture_bytes} bytes."
+    )
+
+# Ensure materials are uploaded and actually assigned to roads, walls, glass and trim.
+for marker, label in (
+    ('assetManager.open("city_materials.rgb")', "texture asset loading"),
+    ("GLES20.glTexImage2D(", "OpenGL texture upload"),
+    ("cityTextureEnabledHandle", "texture enable uniform"),
+    ("17 -> 0 // brick and weathered facade", "brick facade material"),
+    ("18 -> 1 // reflective blue glass", "glass material"),
+    ("14 -> 3 // asphalt road surface", "road material"),
+    ("15, 26 -> 2 // concrete sidewalks and architectural trim", "concrete material"),
+):
+    if marker not in text:
+        errors.append(f"Renderer is missing {label}.")
+
 if errors:
     print("Bad Thef Auto validation FAILED:")
     for error in errors:
@@ -158,4 +182,4 @@ if errors:
 
 print("Bad Thef Auto validation passed.")
 print("Checked: save bounds/version, all 13 mission UI stages, no police-left counter,")
-print("optional pickup isolation, v4 save migration, and city OBJ groups/vertices/faces/index/mesh limits.")
+print("optional pickup isolation, v4 save migration, city OBJ integrity and live RGB texture materials.")
