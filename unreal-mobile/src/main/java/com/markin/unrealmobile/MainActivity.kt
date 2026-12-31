@@ -3385,6 +3385,14 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                             distance(actor.x, actor.z, 1.4f, 22.8f) < 2.0f)
                 }
             }
+            if (cityWorld && prologueComplete && missionStage == 4) {
+                // Before style 11 was preserved by the loader, old saves downgraded the bike
+                // to style 10. Remove only that known spawn-point duplicate before recovery.
+                actors.removeAll {
+                    it.kind == 19 && it.style == 10 &&
+                        distance(it.x, it.z, -11.5f, -8.5f) < 0.75f
+                }
+            }
             if (cityWorld && prologueComplete && missionStage == 4 &&
                 actors.none { it.kind == 19 && it.style == 11 }) {
                 // Restore the repossession target for older saves stranded in the removed pickup quest.
@@ -3469,6 +3477,14 @@ private class WorldRenderer(private val assetManager: AssetManager) : GLSurfaceV
                 // or interrupted save lost either mission actor.
                 if (missionStage in 6..9 && actors.none { it.kind == 27 && it.style == 12 }) {
                     actors.add(WorldActor(27, -1.55f, 5.05f, style = 12))
+                }
+                if (missionStage in 8..9) {
+                    // Older saves downgraded the marked SUV's style 12 to 10. Remove
+                    // only the duplicate at its fixed mission spawn before restoring it.
+                    actors.removeAll {
+                        it.kind == 19 && it.style == 10 &&
+                            distance(it.x, it.z, 12.0f, -10.5f) < 0.75f
+                    }
                 }
                 if (missionStage in 8..9 && actors.none { it.kind == 19 && it.style == 12 }) {
                     val suv = mergeCityMeshes(
