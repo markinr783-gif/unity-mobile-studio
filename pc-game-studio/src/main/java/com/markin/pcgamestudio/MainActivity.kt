@@ -142,7 +142,7 @@ class MainActivity : Activity() {
             launchDesktopApp("ANDROID BUILD") { showBuild() }
         }
         desktop.addView(shortcuts, FrameLayout.LayoutParams(
-            dp(102), -2, Gravity.TOP or Gravity.START
+            dp(86), -2, Gravity.TOP or Gravity.START
         ).apply { setMargins(dp(8), dp(13), 0, dp(8)) })
 
         appWindow = LinearLayout(this).apply {
@@ -333,7 +333,7 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.argb(100, 200, 225, 255))
             }
         }
-        shortcut.addView(icon, LinearLayout.LayoutParams(dp(44), dp(42)))
+        shortcut.addView(icon, LinearLayout.LayoutParams(dp(34), dp(32)))
         shortcut.addView(TextView(this).apply {
             text = caption
             textSize = 10f
@@ -341,8 +341,8 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
             maxLines = 2
-        }, LinearLayout.LayoutParams(-1, dp(30)))
-        container.addView(shortcut, LinearLayout.LayoutParams(-1, dp(78)))
+        }, LinearLayout.LayoutParams(-1, dp(23)))
+        container.addView(shortcut, LinearLayout.LayoutParams(-1, dp(60)))
     }
 
     private fun startMenuItem(title: String, action: () -> Unit): View =
@@ -375,7 +375,7 @@ class MainActivity : Activity() {
 
     private fun updateWindowBounds() {
         val params = appWindow.layoutParams as FrameLayout.LayoutParams
-        params.leftMargin = if (windowExpanded) dp(4) else dp(112)
+        params.leftMargin = if (windowExpanded) dp(4) else dp(94)
         params.topMargin = if (windowExpanded) dp(4) else dp(48)
         params.rightMargin = if (windowExpanded) dp(4) else dp(12)
         params.bottomMargin = if (windowExpanded) dp(4) else dp(12)
