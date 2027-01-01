@@ -27,6 +27,7 @@ namespace BadThefAuto
         private float autosaveTimer;
         private int collectedBags;
         private string dialogueLine = "Майкл: «Спокойно. Держимся плана.»";
+        private GUIStyle interactionButtonStyle;
 
         public void Initialize(GameWorld gameWorld, Text objectiveLabel, Text dialogueLabel)
         {
@@ -260,11 +261,17 @@ namespace BadThefAuto
                 step != PrologueStep.DetonateVault &&
                 step != PrologueStep.ReachGetawayCar) return;
 
-            float width = Mathf.Min(420f, Screen.width * 0.34f);
-            float height = 76f;
-            var rect = new Rect(Screen.width - width - 26f,
-                Screen.height - height - 28f, width, height);
-            if (GUI.Button(rect, "E   ВЗАИМОДЕЙСТВИЕ"))
+            float width = Mathf.Min(250f, Screen.width * 0.25f);
+            float height = 48f;
+            var rect = new Rect(Screen.width - width - 18f,
+                Screen.height - height - 18f, width, height);
+            if (interactionButtonStyle == null)
+            {
+                interactionButtonStyle = new GUIStyle(GUI.skin.button);
+                interactionButtonStyle.fontSize = Mathf.Clamp(Screen.width / 58, 12, 18);
+                interactionButtonStyle.fontStyle = FontStyle.Bold;
+            }
+            if (GUI.Button(rect, "E  ВЗАИМОДЕЙСТВИЕ", interactionButtonStyle))
                 Interact();
         }
 
