@@ -279,17 +279,17 @@ namespace BadThefAuto
                 step != PrologueStep.DetonateVault &&
                 step != PrologueStep.ReachGetawayCar) return;
 
-            float width = Mathf.Min(250f, Screen.width * 0.25f);
-            float height = 48f;
-            var rect = new Rect(Screen.width - width - 18f,
-                Screen.height - height - 18f, width, height);
+            float width = Mathf.Min(220f, Mathf.Max(150f, Screen.width * 0.34f));
+            float height = 44f;
+            var rect = new Rect(Screen.width - width - 14f,
+                Screen.height - height - 14f, width, height);
             if (interactionButtonStyle == null)
             {
                 interactionButtonStyle = new GUIStyle(GUI.skin.button);
-                interactionButtonStyle.fontSize = Mathf.Clamp(Screen.width / 58, 12, 18);
+                interactionButtonStyle.fontSize = Mathf.Clamp(Screen.width / 62, 11, 16);
                 interactionButtonStyle.fontStyle = FontStyle.Bold;
             }
-            if (GUI.Button(rect, "E  ВЗАИМОДЕЙСТВИЕ", interactionButtonStyle))
+            if (GUI.Button(rect, "E  ДЕЙСТВИЕ", interactionButtonStyle))
                 Interact();
         }
 
