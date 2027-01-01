@@ -10,6 +10,7 @@ namespace BadThefAuto
         private Material michaelJacket, trevorJacket, bradJacket, pants, skin, hair, money, red, amber, pineDark, pineLight;
         private Transform player, brad, trevor, vaultDoor, detonator, getawayCar;
         private Transform[] bags;
+        private int collectedBagMask;
         private FollowCamera cameraRig;
         private Text objectiveText, dialogueText;
         private bool explosionPlayed;
@@ -19,6 +20,7 @@ namespace BadThefAuto
         public Transform Trevor => trevor;
         public Transform Detonator => detonator;
         public Transform GetawayCar => getawayCar;
+        public int CollectedCashBagMask => collectedBagMask;
 
         private void Start()
         {
@@ -51,8 +53,12 @@ namespace BadThefAuto
 
         private Material NewMaterial(Color color, float smoothness = 0.12f)
         {
-            Shader shader = Shader.Find("Standard");
-            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            if (shader == null)
+                throw new System.InvalidOperationException(
+                    "No supported material shader found. Check the active Unity render pipeline.");
             var material = new Material(shader);
             material.color = color;
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);
@@ -611,24 +617,39 @@ namespace BadThefAuto
         {
             int collected = 0;
             if (bags == null) return collected;
-            foreach (var bag in bags)
+
+            for (int i = 0; i < bags.Length; i++)
             {
+                Transform bag = bags[i];
                 if (bag == null || !bag.gameObject.activeSelf) continue;
-                if (Vector3.Distance(position, bag.position) <= 1.8f)
-                {
-                    bag.gameObject.SetActive(false);
-                    collected++;
-                }
+                if (Vector3.Distance(position, bag.position) > 1.8f) continue;
+
+                bag.gameObject.SetActive(false);
+                collectedBagMask |= 1 << i;
+                collected++;
             }
             return collected;
         }
 
-        public void RestoreCashBagProgress(int collected)
+        public void RestoreCashBagMask(int mask)
         {
             if (bags == null) return;
-            int count = Mathf.Clamp(collected, 0, bags.Length);
+
+            int validMask = (1 << bags.Length) - 1;
+            collectedBagMask = mask & validMask;
             for (int i = 0; i < bags.Length; i++)
-                if (bags[i] != null) bags[i].gameObject.SetActive(i >= count);
+            {
+                if (bags[i] == null) continue;
+                bool wasCollected = (collectedBagMask & (1 << i)) != 0;
+                bags[i].gameObject.SetActive(!wasCollected);
+            }
+        }
+
+        // Compatibility helper for checkpoints written by older project versions.
+        public void RestoreCashBagProgress(int collected)
+        {
+            int count = bags == null ? 0 : Mathf.Clamp(collected, 0, bags.Length);
+            RestoreCashBagMask((1 << count) - 1);
         }
 
         public void RestorePlayerPosition(Vector3 position)
