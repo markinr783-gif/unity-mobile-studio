@@ -671,12 +671,26 @@ namespace BadThefAuto
 
         public void OpenVault()
         {
+            SetVaultOpen(true);
+        }
+
+        public void RestoreVaultOpen()
+        {
+            // Loading a checkpoint must restore the opened vault without replaying
+            // the breach flash every time the player resumes the game.
+            SetVaultOpen(false);
+            explosionPlayed = true;
+        }
+
+        private void SetVaultOpen(bool playExplosion)
+        {
             if (vaultDoor != null)
                 vaultDoor.localRotation = Quaternion.Euler(0f, -104f, 0f);
             if (bags != null)
                 foreach (var bag in bags)
                     if (bag != null) bag.gameObject.SetActive(true);
-            if (!explosionPlayed)
+
+            if (playExplosion && !explosionPlayed)
             {
                 explosionPlayed = true;
                 StartCoroutine(ExplosionFlash());
