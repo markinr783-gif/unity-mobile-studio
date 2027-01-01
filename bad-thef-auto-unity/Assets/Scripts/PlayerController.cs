@@ -147,12 +147,34 @@ namespace BadThefAuto
             Vector3 direction = desired - focus;
             float distance = direction.magnitude;
 
-            if (distance > 0.01f && Physics.SphereCast(
-                focus, 0.22f, direction.normalized, out RaycastHit hit,
-                distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (distance > 0.01f)
             {
-                desired = focus + direction.normalized *
-                    Mathf.Max(0.65f, hit.distance - collisionPadding);
+                int hitCount = Physics.SphereCastNonAlloc(
+                    focus, 0.22f, direction.normalized, cameraHits,
+                    distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                float nearestDistance = distance;
+                bool blocked = false;
+
+                for (int i = 0; i < hitCount; i++)
+                {
+                    Transform hitTransform = cameraHits[i].transform;
+                    // Ignore the player and all of its visual/physics child objects.
+                    // Otherwise the camera can collide with its own character capsule.
+                    if (hitTransform == Target || hitTransform.IsChildOf(Target))
+                        continue;
+
+                    if (cameraHits[i].distance < nearestDistance)
+                    {
+                        nearestDistance = cameraHits[i].distance;
+                        blocked = true;
+                    }
+                }
+
+                if (blocked)
+                {
+                    desired = focus + direction.normalized *
+                        Mathf.Max(0.65f, nearestDistance - collisionPadding);
+                }
             }
 
             transform.position = Vector3.Lerp(
