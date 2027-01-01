@@ -184,6 +184,8 @@ namespace BadThefAuto
             PlayerPrefs.SetInt(SavePrefix + "bagMask", world.CollectedCashBagMask);
             SaveVector("player", world.Player.position);
             SaveVector("car", world.GetawayCar.position);
+            SaveFloat("playerYaw", world.Player.eulerAngles.y);
+            SaveFloat("carYaw", world.GetawayCar.eulerAngles.y);
             PlayerPrefs.Save();
         }
 
@@ -192,6 +194,16 @@ namespace BadThefAuto
             PlayerPrefs.SetFloat(SavePrefix + key + ".x", value.x);
             PlayerPrefs.SetFloat(SavePrefix + key + ".y", value.y);
             PlayerPrefs.SetFloat(SavePrefix + key + ".z", value.z);
+        }
+
+        private void SaveFloat(string key, float value)
+        {
+            PlayerPrefs.SetFloat(SavePrefix + key, value);
+        }
+
+        private float LoadFloat(string key, float fallback)
+        {
+            return PlayerPrefs.GetFloat(SavePrefix + key, fallback);
         }
 
         private Vector3 LoadVector(string key, Vector3 fallback)
@@ -216,6 +228,8 @@ namespace BadThefAuto
             collectedBags = CountCollectedBits(savedBagMask);
             Vector3 savedPlayer = LoadVector("player", world.Player.position);
             Vector3 savedCar = LoadVector("car", world.GetawayCar.position);
+            float savedPlayerYaw = LoadFloat("playerYaw", world.Player.eulerAngles.y);
+            float savedCarYaw = LoadFloat("carYaw", world.GetawayCar.eulerAngles.y);
 
             if (step == PrologueStep.TrevorPlantsCharge)
                 step = PrologueStep.DetonateVault;
@@ -236,10 +250,14 @@ namespace BadThefAuto
             }
 
             if ((int)step < (int)PrologueStep.DriveAway)
+            {
                 world.RestorePlayerPosition(savedPlayer);
+                world.RestorePlayerRotation(savedPlayerYaw);
+            }
             else
             {
                 world.RestoreGetawayCarPosition(savedCar);
+                world.RestoreGetawayCarRotation(savedCarYaw);
                 world.EnterGetawayCar();
             }
 
