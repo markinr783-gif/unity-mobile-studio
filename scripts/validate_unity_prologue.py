@@ -148,6 +148,13 @@ require("CollectedCashBagMask" in world and "RestoreCashBagMask" in world
         "each cash bag pickup must persist and restore its exact identity")
 require("RestoreVaultOpen()" in world and "world.RestoreVaultOpen()" in mission,
         "checkpoint loading must restore the vault without replaying its breach effect")
+require("RestorePlayerRotation(float yaw)" in world and "RestoreGetawayCarRotation(float yaw)" in world,
+        "checkpoint loading must restore player and car heading")
+require('SaveFloat("playerYaw"' in mission and 'SaveFloat("carYaw"' in mission
+        and 'LoadFloat("playerYaw"' in mission and 'LoadFloat("carYaw"' in mission,
+        "checkpoint must persist player and car heading")
+require("body.angularVelocity = Vector3.zero" in world,
+        "checkpoint restoration must clear stale rigidbody angular velocity")
 require("coastDeceleration" in car and "reverseFactor" in car,
         "car coasting and reverse steering must be configured")
 require("particleShader == null" in world and "renderer.enabled = false" in world,
