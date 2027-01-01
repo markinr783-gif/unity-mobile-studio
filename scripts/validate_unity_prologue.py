@@ -101,6 +101,15 @@ for name, source in [
 ]:
     balanced_delimiters(source, name)
 
+
+for marker in [
+    "BuildCharacterFace(root, characterName)", "BuildOutfitDetails(root, characterName)",
+    '"Eye white"', '"Eye iris"', '"Eyebrow"', '"Nose"', '"Mouth"',
+    '"Jacket lapel"', '"Jacket pocket"', '"Gloved hand"',
+    '"Trevor"', '"Brad"', '"Michael"'
+]:
+    require(marker in world, f"character detail system is missing: {marker}")
+
 for marker in [
     "BuildWinterTown()", "BuildBank()", "CreateSnowfall()",
     "FLECCA COUNTY BANK", "LUDENDORFF", "CreateCharacter(\"Michael\"",
@@ -196,6 +205,7 @@ print("- Michael, Brad and Trevor runtime character models")
 print("- robbery objective states through the getaway drive")
 print("- Unity 6 movement APIs, Android touch joystick and mobile sprint control")
 print("- procedural character limb animation while walking and running")
+print("- runtime facial features, hair variations and layered character outfits")
 print("- live world-space objective beacon follows the current story target")
 print("- Android build defaults to landscape orientation")
 print("- no leftover greybox test waypoint or police remaining counter")
