@@ -13,9 +13,14 @@ namespace BadThefAuto.Editor
     {
         private const string ScenePath = "Assets/Scenes/BadThefAuto.unity";
 
+        [MenuItem("Bad Theft Auto/Build Android APK")]
         public static void Build()
         {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+                throw new BuildFailedException("Install Android Build Support, Android SDK & NDK Tools, and OpenJDK in Unity Hub.");
+
             EnsureSceneIsIncluded();
+            System.IO.Directory.CreateDirectory("Build");
             PlayerSettings.companyName = "BadThefAuto";
             PlayerSettings.productName = "Bad Theft Auto";
             PlayerSettings.SetApplicationIdentifier(
