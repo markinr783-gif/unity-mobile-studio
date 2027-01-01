@@ -79,6 +79,7 @@ mission = read("Assets/Scripts/MissionDirector.cs")
 player = read("Assets/Scripts/PlayerController.cs")
 car = read("Assets/Scripts/CarController.cs")
 joystick = read("Assets/Scripts/MobileJoystick.cs")
+android_build = read("Assets/Editor/AndroidBuild.cs")
 version = read("ProjectSettings/ProjectVersion.txt")
 manifest_text = read("Packages/manifest.json")
 
@@ -94,7 +95,7 @@ require("AddComponent<GameWorld>()" in bootstrap, "bootstrap must start GameWorl
 for name, source in [
     ("GameWorld.cs", world), ("MissionDirector.cs", mission),
     ("PlayerController.cs", player), ("CarController.cs", car),
-    ("MobileJoystick.cs", joystick)
+    ("MobileJoystick.cs", joystick), ("AndroidBuild.cs", android_build)
 ]:
     balanced_delimiters(source, name)
 
@@ -121,6 +122,10 @@ for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()",
 
 require("body.linearVelocity" in player, "player movement must use Unity 6 Rigidbody API")
 require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
+require('[MenuItem("Bad Theft Auto/Build Android APK")]' in android_build,
+        "Android APK build menu command is missing")
+require("Directory.CreateDirectory(\"Build\")" in android_build,
+        "Android APK output directory must be created before building")
 require("Input.GetKeyDown(KeyCode.E)" in mission, "keyboard interaction key E is missing")
 require("Input.touchCount" in joystick, "Android touch joystick path is missing")
 require("OnApplicationPause" in mission, "mobile pause save hook is missing")
