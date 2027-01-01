@@ -13,6 +13,9 @@ namespace BadThefAuto
         private Rigidbody body;
         private MobileJoystick mobileJoystick;
         private Vector3 desiredDirection;
+        private Transform leftLeg, rightLeg, leftArm, rightArm;
+        private float animationPhase;
+        private float animationBlend;
 
         private void Awake()
         {
@@ -21,6 +24,16 @@ namespace BadThefAuto
             body.constraints = RigidbodyConstraints.FreezeRotation;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            foreach (Transform child in GetComponentsInChildren<Transform>(true))
+            {
+                switch (child.name)
+                {
+                    case "Left leg": leftLeg = child; break;
+                    case "Right leg": rightLeg = child; break;
+                    case "Left arm": leftArm = child; break;
+                    case "Right arm": rightArm = child; break;
+                }
+            }
         }
 
         private void Update()
@@ -53,10 +66,32 @@ namespace BadThefAuto
             }
         }
 
+        private void LateUpdate()
+        {
+            float movement = Mathf.Clamp01(desiredDirection.magnitude);
+            animationBlend = Mathf.MoveTowards(animationBlend, movement, Time.deltaTime * 7f);
+            animationPhase += Time.deltaTime * (Input.GetKey(KeyCode.LeftShift) ? 11f : 7.5f);
+            float swing = Mathf.Sin(animationPhase) * 34f * animationBlend;
+            ApplyLimbSwing(leftLeg, swing);
+            ApplyLimbSwing(rightLeg, -swing);
+            ApplyLimbSwing(leftArm, -swing * 0.72f);
+            ApplyLimbSwing(rightArm, swing * 0.72f);
+        }
+
+        private void ApplyLimbSwing(Transform limb, float angle)
+        {
+            if (limb == null) return;
+            Quaternion target = Quaternion.Euler(angle, 0f, 0f);
+            limb.localRotation = Quaternion.Slerp(
+                limb.localRotation, target, 1f - Mathf.Exp(-14f * Time.deltaTime));
+        }
+
         private void FixedUpdate()
         {
             float speed = moveSpeed;
-            if (Input.GetKey(KeyCode.LeftShift)) speed *= sprintMultiplier;
+            if (Input.GetKey(KeyCode.LeftShift) ||
+                (mobileJoystick != null && mobileJoystick.IsSprinting))
+                speed *= sprintMultiplier;
             Vector3 targetVelocity = desiredDirection * speed;
             Vector3 currentVelocity = body.linearVelocity;
             Vector3 horizontal = Vector3.MoveTowards(
