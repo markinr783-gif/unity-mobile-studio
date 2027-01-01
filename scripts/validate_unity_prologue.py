@@ -106,6 +106,8 @@ for marker in [
     "FLECCA COUNTY BANK", "LUDENDORFF", "CreateCharacter(\"Michael\"",
     "CreateCharacter(\"Brad\"", "CreateCharacter(\"Trevor\"",
     "BuildCashBags()", "BuildDetonator()", "EnterGetawayCar()",
+    "BuildObjectiveBeacon()", "SetObjectiveTarget(", "GetNextCashBagTarget(",
+    "BankExitTarget", "EscapeRoadTarget",
     "CollectCashBags(", "BuildHeistWeapon", "RestoreCashBagProgress",
     "RestorePlayerPosition", "RestoreGetawayCarPosition", "PlaceTrevorAtCharge"
 ]:
@@ -132,6 +134,11 @@ require("Input.GetKeyDown(KeyCode.E)" in mission, "keyboard interaction key E is
 require("Input.touchCount" in joystick, "Android touch joystick path is missing")
 require("OnApplicationPause" in mission, "mobile pause save hook is missing")
 require("OnApplicationQuit" in mission, "application shutdown save hook is missing")
+require("RefreshObjectiveMarker" in mission, "mission must update the world-space objective beacon")
+require("UIOrientation.LandscapeLeft" in android_build,
+        "Android APK must default to landscape orientation")
+require("allowedAutorotateToPortrait = false" in android_build,
+        "Android APK must disable portrait auto-rotation")
 require("ParticleSystemRenderMode" not in world,
         "use Unity default particle billboard mode; explicit enum causes a compile failure in this project")
 require("TEST SCENE" not in mission.upper(), "temporary test mission label remains")
@@ -151,4 +158,6 @@ print("- North Yankton environment, bank and snowfall systems")
 print("- Michael, Brad and Trevor runtime character models")
 print("- robbery objective states through the getaway drive")
 print("- Unity 6 movement APIs and Android touch joystick")
+print("- live world-space objective beacon follows the current story target")
+print("- Android build defaults to landscape orientation")
 print("- no leftover greybox test waypoint or police remaining counter")
