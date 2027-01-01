@@ -374,6 +374,11 @@ namespace BadThefAuto
             }
 
             BuildHumanoid(root, jacket, trousers);
+            if (controllable)
+            {
+                var playerController = root.GetComponent<PlayerController>();
+                if (playerController != null) playerController.InitializeAnimationRig();
+            }
             if (characterName == "Michael" || characterName == "Trevor" || characterName == "Brad")
                 BuildHeistWeapon(root);
             CreateCharacterLabel(characterName, root);
