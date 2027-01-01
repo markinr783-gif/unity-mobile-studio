@@ -5,15 +5,15 @@ namespace BadThefAuto
     /// <summary>On-screen movement stick for Android and mouse testing in the Editor.</summary>
     public sealed class MobileJoystick : MonoBehaviour
     {
-        [SerializeField] private float radius = 62f;
+        [SerializeField] private float radius = 48f;
         [SerializeField] private float deadZone = 0.12f;
         private int activeFingerId = -1;
         private bool mouseActive;
         private Vector2 value;
 
         public Vector2 Value => value;
-        private Rect StickRect => new Rect(24f, Screen.height - 164f, 140f, 140f);
-        private Vector2 Center => new Vector2(94f, Screen.height - 94f);
+        private Rect StickRect => new Rect(18f, Screen.height - 130f, 112f, 112f);
+        private Vector2 Center => new Vector2(74f, Screen.height - 74f);
 
         private void Update()
         {
