@@ -129,6 +129,8 @@ require("ApplyLimbSwing" in player and "LateUpdate()" in player,
         "player procedural walk/run animation is missing")
 require("IsSprinting" in player and "GUI.RepeatButton" in joystick,
         "mobile sprint control must be wired to player movement")
+require("SetSprintButtonVisible(false)" in car and "joystick.enabled = false" not in car,
+        "vehicle joystick must remain enabled while hiding the sprint-only button")
 require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
 require('[MenuItem("Bad Theft Auto/Build Android APK")]' in android_build,
         "Android APK build menu command is missing")
