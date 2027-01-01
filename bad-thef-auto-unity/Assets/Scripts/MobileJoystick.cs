@@ -90,14 +90,15 @@ namespace BadThefAuto
             Vector2 knob = Center + value * radius;
             GUI.Box(new Rect(knob.x - 24f, knob.y - 24f, 48f, 48f), "");
 
-            float buttonWidth = Mathf.Clamp(Screen.width * 0.17f, 112f, 176f);
-            float buttonHeight = Mathf.Clamp(Screen.height * 0.075f, 48f, 68f);
-            float buttonX = Screen.width - buttonWidth - 22f;
+            // Keep the touch controls compact so they do not cover the driving view.
+            float buttonWidth = Mathf.Clamp(Screen.width * 0.13f, 92f, 142f);
+            float buttonHeight = Mathf.Clamp(Screen.height * 0.065f, 42f, 56f);
+            float buttonX = Screen.width - buttonWidth - 18f;
 
             if (showInteractButton)
             {
                 var interactRect = new Rect(
-                    buttonX, Screen.height - buttonHeight * 2f - 38f,
+                    buttonX, Screen.height - buttonHeight * 2f - 30f,
                     buttonWidth, buttonHeight);
                 if (GUI.Button(interactRect, "ACTION"))
                     interactPressed = true;
@@ -107,7 +108,7 @@ namespace BadThefAuto
             if (showSprintButton)
             {
                 var sprintRect = new Rect(
-                    buttonX, Screen.height - buttonHeight - 24f,
+                    buttonX, Screen.height - buttonHeight - 18f,
                     buttonWidth, buttonHeight);
                 IsSprinting = GUI.RepeatButton(sprintRect, "SPRINT");
             }
