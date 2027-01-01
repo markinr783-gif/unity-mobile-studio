@@ -13,7 +13,9 @@ namespace BadThefAuto
         private Rigidbody body;
         private MobileJoystick mobileJoystick;
         private Vector3 desiredDirection;
+        private Quaternion desiredRotation;
         private Transform leftLeg, rightLeg, leftArm, rightArm;
+        private Quaternion leftLegRest, rightLegRest, leftArmRest, rightArmRest;
         private float animationPhase;
         private float animationBlend;
 
@@ -24,16 +26,32 @@ namespace BadThefAuto
             body.constraints = RigidbodyConstraints.FreezeRotation;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            desiredRotation = body.rotation;
+        }
+
+        // GameWorld calls this after constructing the character hierarchy.
+        // Awake runs when PlayerController is added, before the limb pivots exist.
+        public void InitializeAnimationRig()
+        {
+            leftLeg = FindLimb("Left leg");
+            rightLeg = FindLimb("Right leg");
+            leftArm = FindLimb("Left arm");
+            rightArm = FindLimb("Right arm");
+
+            leftLegRest = leftLeg != null ? leftLeg.localRotation : Quaternion.identity;
+            rightLegRest = rightLeg != null ? rightLeg.localRotation : Quaternion.identity;
+            leftArmRest = leftArm != null ? leftArm.localRotation : Quaternion.identity;
+            rightArmRest = rightArm != null ? rightArm.localRotation : Quaternion.identity;
+        }
+
+        private Transform FindLimb(string limbName)
+        {
             foreach (Transform child in GetComponentsInChildren<Transform>(true))
             {
-                switch (child.name)
-                {
-                    case "Left leg": leftLeg = child; break;
-                    case "Right leg": rightLeg = child; break;
-                    case "Left arm": leftArm = child; break;
-                    case "Right arm": rightArm = child; break;
-                }
+                if (child != transform && child.name == limbName)
+                    return child;
             }
+            return null;
         }
 
         private void Update()
@@ -50,8 +68,8 @@ namespace BadThefAuto
 
             input = Vector2.ClampMagnitude(input, 1f);
             Transform cameraTransform = Camera.main != null ? Camera.main.transform : null;
-            Vector3 forward = cameraTransform != null ? cameraTransform.forward : Vector3.forward;
-            Vector3 right = cameraTransform != null ? cameraTransform.right : Vector3.right;
+            Vector3 forward = cameraTransform != null ? cameraTransform.forward : transform.forward;
+            Vector3 right = cameraTransform != null ? cameraTransform.right : transform.right;
             forward.y = 0f;
             right.y = 0f;
             forward.Normalize();
@@ -59,39 +77,43 @@ namespace BadThefAuto
 
             desiredDirection = (forward * input.y + right * input.x).normalized;
             if (desiredDirection.sqrMagnitude > 0.001f)
-            {
-                Quaternion target = Quaternion.LookRotation(desiredDirection, Vector3.up);
-                transform.rotation = Quaternion.RotateTowards(
-                    transform.rotation, target, turnSpeed * Time.deltaTime);
-            }
+                desiredRotation = Quaternion.LookRotation(desiredDirection, Vector3.up);
         }
 
         private void LateUpdate()
         {
+            bool sprinting = Input.GetKey(KeyCode.LeftShift) ||
+                (mobileJoystick != null && mobileJoystick.IsSprinting);
             float movement = Mathf.Clamp01(desiredDirection.magnitude);
             animationBlend = Mathf.MoveTowards(animationBlend, movement, Time.deltaTime * 7f);
-            animationPhase += Time.deltaTime * (Input.GetKey(KeyCode.LeftShift) ? 11f : 7.5f);
-            float swing = Mathf.Sin(animationPhase) * 34f * animationBlend;
-            ApplyLimbSwing(leftLeg, swing);
-            ApplyLimbSwing(rightLeg, -swing);
-            ApplyLimbSwing(leftArm, -swing * 0.72f);
-            ApplyLimbSwing(rightArm, swing * 0.72f);
+            animationPhase += Time.deltaTime * (sprinting ? 12.5f : 8.2f);
+
+            float stride = (sprinting ? 43f : 31f) * animationBlend;
+            float swing = Mathf.Sin(animationPhase) * stride;
+            ApplyLimbSwing(leftLeg, leftLegRest, swing);
+            ApplyLimbSwing(rightLeg, rightLegRest, -swing);
+            ApplyLimbSwing(leftArm, leftArmRest, -swing * 0.72f);
+            ApplyLimbSwing(rightArm, rightArmRest, swing * 0.72f);
         }
 
-        private void ApplyLimbSwing(Transform limb, float angle)
+        private void ApplyLimbSwing(Transform limb, Quaternion restRotation, float angle)
         {
             if (limb == null) return;
-            Quaternion target = Quaternion.Euler(angle, 0f, 0f);
+            Quaternion target = restRotation * Quaternion.Euler(angle, 0f, 0f);
             limb.localRotation = Quaternion.Slerp(
                 limb.localRotation, target, 1f - Mathf.Exp(-14f * Time.deltaTime));
         }
 
         private void FixedUpdate()
         {
+            body.MoveRotation(Quaternion.RotateTowards(
+                body.rotation, desiredRotation, turnSpeed * Time.fixedDeltaTime));
+
             float speed = moveSpeed;
             if (Input.GetKey(KeyCode.LeftShift) ||
                 (mobileJoystick != null && mobileJoystick.IsSprinting))
                 speed *= sprintMultiplier;
+
             Vector3 targetVelocity = desiredDirection * speed;
             Vector3 currentVelocity = body.linearVelocity;
             Vector3 horizontal = Vector3.MoveTowards(
