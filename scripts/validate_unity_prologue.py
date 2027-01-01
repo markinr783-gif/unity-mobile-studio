@@ -124,13 +124,23 @@ for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()",
                "SaveCheckpoint()", "LoadCheckpoint()", "PlayerPrefs.Save()"]:
     require(action in world or action in mission, f"mission interaction missing: {action}")
 
-require("body.linearVelocity" in player, "player movement must use Unity 6 Rigidbody API")
+require("body.linearVelocity" in player and "body.MoveRotation" in player,
+        "player must use Unity 6 Rigidbody movement and physics-driven turning")
 require("ApplyLimbSwing" in player and "LateUpdate()" in player,
         "player procedural walk/run animation is missing")
+require("InitializeAnimationRig" in player and "leftLegRest" in player,
+        "player animation rig must bind limbs and preserve their rest rotations")
+require("CreateLimbPivot(" in world and "playerController.InitializeAnimationRig()" in world,
+        "character joints must be created and bound after the model hierarchy exists")
 require("IsSprinting" in player and "GUI.RepeatButton" in joystick,
         "mobile sprint control must be wired to player movement")
-require("SetSprintButtonVisible(false)" in car and "joystick.enabled = false" not in car,
-        "vehicle joystick must remain enabled while hiding the sprint-only button")
+require("ConsumeInteractPressed" in joystick and 'GUI.Button(interactRect, "ACTION")' in joystick,
+        "Android action button must expose a one-shot interaction press")
+require("playerControls.ConsumeInteractPressed()" in mission,
+        "prologue interactions must accept the Android action button")
+require("SetSprintButtonVisible(false)" in car and "SetInteractButtonVisible(false)" in car
+        and "joystick.enabled = false" not in car,
+        "vehicle joystick must stay enabled while on-foot buttons are hidden")
 require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
 require('[MenuItem("Bad Theft Auto/Build Android APK")]' in android_build,
         "Android APK build menu command is missing")
