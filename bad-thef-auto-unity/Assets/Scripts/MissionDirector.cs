@@ -18,11 +18,13 @@ namespace BadThefAuto
             EscapeSegmentComplete
         }
 
+        private const string SavePrefix = "BadThefAuto.NorthYankton.";
         private GameWorld world;
         private Text objective;
         private Text dialogue;
         private PrologueStep step;
         private float plantTimer;
+        private float autosaveTimer;
         private int collectedBags;
         private string dialogueLine = "Майкл: «Спокойно. Держимся плана.»";
 
@@ -32,6 +34,7 @@ namespace BadThefAuto
             objective = objectiveLabel;
             dialogue = dialogueLabel;
             step = PrologueStep.TalkToBrad;
+            LoadCheckpoint();
             RefreshHud();
         }
 
@@ -52,9 +55,11 @@ namespace BadThefAuto
                         collectedBags += amount;
                         if (collectedBags >= 3)
                         {
+                            collectedBags = 3;
                             step = PrologueStep.LeaveBank;
                             dialogueLine = "Брэд: «Сумки у нас. Теперь к выходу!»";
                         }
+                        SaveCheckpoint();
                         RefreshHud();
                     }
                     break;
@@ -63,6 +68,7 @@ namespace BadThefAuto
                     {
                         step = PrologueStep.ReachGetawayCar;
                         dialogueLine = "Тревор: «Машина ждёт снаружи. Живее!»";
+                        SaveCheckpoint();
                         RefreshHud();
                     }
                     break;
@@ -71,9 +77,17 @@ namespace BadThefAuto
                     {
                         step = PrologueStep.EscapeSegmentComplete;
                         dialogueLine = "Майкл: «Не сбавляй скорость. Уходим отсюда.»";
+                        SaveCheckpoint();
                         RefreshHud();
                     }
                     break;
+            }
+
+            autosaveTimer += Time.deltaTime;
+            if (autosaveTimer >= 3f)
+            {
+                autosaveTimer = 0f;
+                SaveCheckpoint();
             }
         }
 
@@ -92,6 +106,8 @@ namespace BadThefAuto
             {
                 step = PrologueStep.DetonateVault;
                 dialogueLine = "Тревор: «Заряд установлен. Майкл, жми детонатор!»";
+                world.PlaceTrevorAtCharge();
+                SaveCheckpoint();
                 RefreshHud();
             }
         }
@@ -104,6 +120,7 @@ namespace BadThefAuto
                 dialogueLine = "Брэд: «Я прикрою вход. Тревор, приготовь заряд.»";
                 step = PrologueStep.TrevorPlantsCharge;
                 plantTimer = 0f;
+                SaveCheckpoint();
                 RefreshHud();
                 return;
             }
@@ -119,6 +136,7 @@ namespace BadThefAuto
                 world.OpenVault();
                 dialogueLine = "Майкл: «Назад! Сейчас рванёт!»";
                 step = PrologueStep.CollectCash;
+                SaveCheckpoint();
                 RefreshHud();
                 return;
             }
@@ -134,8 +152,73 @@ namespace BadThefAuto
                 world.EnterGetawayCar();
                 step = PrologueStep.DriveAway;
                 dialogueLine = "Тревор: «Давай, уезжаем!»";
+                SaveCheckpoint();
                 RefreshHud();
             }
+        }
+
+        private void SaveCheckpoint()
+        {
+            if (world == null || world.Player == null || world.GetawayCar == null) return;
+            PlayerPrefs.SetInt(SavePrefix + "step", (int)step);
+            PlayerPrefs.SetInt(SavePrefix + "bags", collectedBags);
+            SaveVector("player", world.Player.position);
+            SaveVector("car", world.GetawayCar.position);
+            PlayerPrefs.Save();
+        }
+
+        private void SaveVector(string key, Vector3 value)
+        {
+            PlayerPrefs.SetFloat(SavePrefix + key + ".x", value.x);
+            PlayerPrefs.SetFloat(SavePrefix + key + ".y", value.y);
+            PlayerPrefs.SetFloat(SavePrefix + key + ".z", value.z);
+        }
+
+        private Vector3 LoadVector(string key, Vector3 fallback)
+        {
+            return new Vector3(
+                PlayerPrefs.GetFloat(SavePrefix + key + ".x", fallback.x),
+                PlayerPrefs.GetFloat(SavePrefix + key + ".y", fallback.y),
+                PlayerPrefs.GetFloat(SavePrefix + key + ".z", fallback.z));
+        }
+
+        private void LoadCheckpoint()
+        {
+            if (!PlayerPrefs.HasKey(SavePrefix + "step")) return;
+
+            int savedStep = PlayerPrefs.GetInt(SavePrefix + "step", 0);
+            step = (PrologueStep)Mathf.Clamp(savedStep, 0, (int)PrologueStep.EscapeSegmentComplete);
+            collectedBags = Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix + "bags", 0), 0, 3);
+            Vector3 savedPlayer = LoadVector("player", world.Player.position);
+            Vector3 savedCar = LoadVector("car", world.GetawayCar.position);
+
+            if (step == PrologueStep.TrevorPlantsCharge)
+                step = PrologueStep.DetonateVault;
+
+            if ((int)step >= (int)PrologueStep.DetonateVault)
+                world.PlaceTrevorAtCharge();
+
+            if ((int)step >= (int)PrologueStep.CollectCash)
+            {
+                world.OpenVault();
+                world.RestoreCashBagProgress(collectedBags);
+            }
+
+            if ((int)step >= (int)PrologueStep.LeaveBank)
+            {
+                collectedBags = 3;
+                world.RestoreCashBagProgress(3);
+            }
+
+            if ((int)step < (int)PrologueStep.DriveAway)
+                world.RestorePlayerPosition(savedPlayer);
+            else
+            {
+                world.RestoreGetawayCarPosition(savedCar);
+                world.EnterGetawayCar();
+            }
+
+            dialogueLine = "Сохранение Норт-Янктона загружено.";
         }
 
         private void RefreshHud()
@@ -183,6 +266,16 @@ namespace BadThefAuto
                 Screen.height - height - 28f, width, height);
             if (GUI.Button(rect, "E   ВЗАИМОДЕЙСТВИЕ"))
                 Interact();
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveCheckpoint();
+        }
+
+        private void OnApplicationQuit()
+        {
+            SaveCheckpoint();
         }
     }
 }
