@@ -9,6 +9,7 @@ namespace BadThefAuto
         private Material snow, asphalt, concrete, brick, dark, glass, steel, wood;
         private Material michaelJacket, trevorJacket, bradJacket, pants, skin, hair, money, red, amber, pineDark, pineLight;
         private Material eyeWhite, eyeIris, eyePupil, facialHair, shirtFabric, jacketTrim, gloveLeather;
+        private Material bradHair, bradPants, bradHoodie, bradJacketTrim;
         private Transform player, brad, trevor, vaultDoor, detonator, getawayCar;
         private Transform[] bags;
         private int collectedBagMask;
@@ -90,7 +91,7 @@ namespace BadThefAuto
             BuildObjectiveBeacon();
 
             player = CreateCharacter("Michael", new Vector3(0f, 0.08f, 26f), michaelJacket, pants, true);
-            brad = CreateCharacter("Brad", new Vector3(-3.2f, 0.08f, 28.2f), bradJacket, pants, false);
+            brad = CreateCharacter("Brad", new Vector3(-3.2f, 0.08f, 28.2f), bradJacket, bradPants, false);
             trevor = CreateCharacter("Trevor", new Vector3(3.8f, 0.08f, 31.5f), trevorJacket, pants, false);
             CreateCharacter("Bank guard", new Vector3(7.2f, 0.08f, 27.2f), dark, pants, false);
             CreateCharacter("Hostage", new Vector3(-8.2f, 0.08f, 25.8f),
@@ -135,7 +136,11 @@ namespace BadThefAuto
             wood = NewMaterial(new Color(0.24f, 0.16f, 0.12f));
             michaelJacket = NewMaterial(new Color(0.12f, 0.24f, 0.39f));
             trevorJacket = NewMaterial(new Color(0.48f, 0.39f, 0.25f));
-            bradJacket = NewMaterial(new Color(0.15f, 0.17f, 0.2f));
+            bradJacket = NewMaterial(new Color(0.62f, 0.43f, 0.23f), 0.22f);
+            bradHair = NewMaterial(new Color(0.72f, 0.55f, 0.29f), 0.2f);
+            bradPants = NewMaterial(new Color(0.25f, 0.26f, 0.27f));
+            bradHoodie = NewMaterial(new Color(0.68f, 0.69f, 0.66f));
+            bradJacketTrim = NewMaterial(new Color(0.38f, 0.27f, 0.18f));
             pants = NewMaterial(new Color(0.12f, 0.14f, 0.18f));
             skin = NewMaterial(new Color(0.73f, 0.53f, 0.39f));
             hair = NewMaterial(new Color(0.17f, 0.14f, 0.12f));
@@ -381,7 +386,7 @@ namespace BadThefAuto
             root.position = position;
             var capsule = root.gameObject.AddComponent<CapsuleCollider>();
             capsule.height = 1.85f;
-            capsule.radius = 0.34f;
+            capsule.radius = characterName == "Brad" ? 0.41f : 0.34f;
             capsule.center = new Vector3(0f, 0.92f, 0f);
 
             if (controllable)
@@ -431,36 +436,42 @@ namespace BadThefAuto
 
         private void BuildHumanoid(Transform root, Material jacket, Material trousers, string characterName)
         {
+            bool isBrad = characterName == "Brad";
+            Material characterHair = isBrad ? bradHair : hair;
             CreatePart(PrimitiveType.Capsule, "Torso", root,
-                new Vector3(0f, 1.14f, 0f), new Vector3(0.69f, 0.58f, 0.42f), jacket);
+                new Vector3(0f, 1.14f, 0f),
+                isBrad ? new Vector3(0.84f, 0.62f, 0.49f) : new Vector3(0.69f, 0.58f, 0.42f), jacket);
             CreatePart(PrimitiveType.Sphere, "Head", root,
-                new Vector3(0f, 1.94f, 0.02f), new Vector3(0.48f, 0.55f, 0.44f), skin);
+                new Vector3(0f, 1.94f, 0.02f),
+                isBrad ? new Vector3(0.53f, 0.55f, 0.47f) : new Vector3(0.48f, 0.55f, 0.44f), skin);
             CreatePart(PrimitiveType.Sphere, "Hair", root,
-                new Vector3(0f, 2.18f, -0.015f), new Vector3(0.49f, 0.22f, 0.45f), hair);
+                new Vector3(0f, 2.18f, -0.015f), new Vector3(0.51f, 0.22f, 0.46f), characterHair);
 
             // Move each limb mesh beneath a shoulder/hip pivot so walking animation
             // swings from the joints instead of rotating the capsule around its centre.
             Transform leftLeg = CreateLimbPivot("Left leg", root,
-                new Vector3(-0.19f, 0.89f, 0f), Quaternion.identity);
+                new Vector3(isBrad ? -0.23f : -0.19f, 0.89f, 0f), Quaternion.identity);
             Transform rightLeg = CreateLimbPivot("Right leg", root,
-                new Vector3(0.19f, 0.89f, 0f), Quaternion.identity);
+                new Vector3(isBrad ? 0.23f : 0.19f, 0.89f, 0f), Quaternion.identity);
+            Vector3 legScale = isBrad ? new Vector3(0.29f, 0.52f, 0.3f) : new Vector3(0.25f, 0.52f, 0.27f);
             CreatePart(PrimitiveType.Capsule, "Left leg mesh", leftLeg,
-                new Vector3(0f, -0.39f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
+                new Vector3(0f, -0.39f, 0f), legScale, trousers);
             CreatePart(PrimitiveType.Capsule, "Right leg mesh", rightLeg,
-                new Vector3(0f, -0.39f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
+                new Vector3(0f, -0.39f, 0f), legScale, trousers);
             CreatePart(PrimitiveType.Cube, "Left winter boot", leftLeg,
                 new Vector3(0f, -0.76f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
             CreatePart(PrimitiveType.Cube, "Right winter boot", rightLeg,
                 new Vector3(0f, -0.76f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
 
             Transform leftArm = CreateLimbPivot("Left arm", root,
-                new Vector3(-0.35f, 1.42f, 0.02f), Quaternion.Euler(0f, 0f, -10f));
+                new Vector3(isBrad ? -0.4f : -0.35f, 1.42f, 0.02f), Quaternion.Euler(0f, 0f, -10f));
             Transform rightArm = CreateLimbPivot("Right arm", root,
-                new Vector3(0.35f, 1.42f, 0.02f), Quaternion.Euler(0f, 0f, 10f));
+                new Vector3(isBrad ? 0.4f : 0.35f, 1.42f, 0.02f), Quaternion.Euler(0f, 0f, 10f));
+            Vector3 armScale = isBrad ? new Vector3(0.25f, 0.5f, 0.25f) : new Vector3(0.22f, 0.48f, 0.23f);
             CreatePart(PrimitiveType.Capsule, "Left arm mesh", leftArm,
-                new Vector3(-0.12f, -0.29f, 0f), new Vector3(0.22f, 0.48f, 0.23f), jacket);
+                new Vector3(-0.12f, -0.29f, 0f), armScale, jacket);
             CreatePart(PrimitiveType.Capsule, "Right arm mesh", rightArm,
-                new Vector3(0.12f, -0.29f, 0f), new Vector3(0.22f, 0.48f, 0.23f), jacket);
+                new Vector3(0.12f, -0.29f, 0f), armScale, jacket);
 
             BuildCharacterFace(root, characterName);
             BuildOutfitDetails(root, characterName);
@@ -482,9 +493,10 @@ namespace BadThefAuto
                 CreatePart(PrimitiveType.Sphere, "Eye pupil", root,
                     new Vector3(x, 2.005f, 0.292f),
                     new Vector3(0.021f, 0.03f, 0.012f), eyePupil);
+                Material browMaterial = characterName == "Brad" ? bradJacketTrim : hair;
                 var brow = CreatePart(PrimitiveType.Cube, "Eyebrow", root,
                     new Vector3(x, 2.105f, 0.238f),
-                    new Vector3(0.135f, 0.027f, 0.045f), hair);
+                    new Vector3(0.135f, 0.027f, 0.045f), browMaterial);
                 brow.transform.localRotation = Quaternion.Euler(0f, 0f, -side * 7f);
                 CreatePart(PrimitiveType.Sphere, "Ear", root,
                     new Vector3(side * 0.235f, 1.94f, 0.015f),
@@ -514,9 +526,10 @@ namespace BadThefAuto
             }
             else if (characterName == "Brad")
             {
-                CreatePart(PrimitiveType.Sphere, "Brad beard", root,
-                    new Vector3(0f, 1.79f, 0.19f),
-                    new Vector3(0.22f, 0.095f, 0.06f), facialHair);
+                // Brad is clean-shaven in the reference look; keep the jaw visible.
+                CreatePart(PrimitiveType.Sphere, "Brad short blonde side sweep", root,
+                    new Vector3(0.02f, 2.27f, 0.02f),
+                    new Vector3(0.27f, 0.09f, 0.31f), bradHair);
             }
             else if (characterName == "Michael")
             {
@@ -529,6 +542,12 @@ namespace BadThefAuto
 
         private void BuildOutfitDetails(Transform root, string characterName)
         {
+            if (characterName == "Brad")
+            {
+                BuildBradOutfitDetails(root);
+                return;
+            }
+
             // Layered shirt, jacket fronts, pockets and cuffs provide depth without
             // replacing the current character controller or limb hierarchy.
             CreatePart(PrimitiveType.Cube, "Visible shirt panel", root,
@@ -570,6 +589,36 @@ namespace BadThefAuto
                     CreatePart(PrimitiveType.Cube, "Tactical vest strap", root,
                         new Vector3(side * 0.2f, 1.18f, 0.27f),
                         new Vector3(0.065f, 0.48f, 0.045f), dark);
+            }
+        }
+
+        private void BuildBradOutfitDetails(Transform root)
+        {
+            // Brad's silhouette is broad and his outfit layers a pale hoodie
+            // under a sand-coloured winter jacket, with no tactical vest.
+            CreatePart(PrimitiveType.Sphere, "Brad hoodie hood", root,
+                new Vector3(0f, 1.48f, -0.18f),
+                new Vector3(0.46f, 0.36f, 0.22f), bradHoodie);
+            CreatePart(PrimitiveType.Cube, "Brad pale hoodie front", root,
+                new Vector3(0f, 1.17f, 0.246f),
+                new Vector3(0.43f, 0.53f, 0.065f), bradHoodie);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                CreatePart(PrimitiveType.Cube, "Brad open jacket front", root,
+                    new Vector3(side * 0.235f, 1.18f, 0.245f),
+                    new Vector3(0.16f, 0.51f, 0.07f), bradJacketTrim);
+                CreatePart(PrimitiveType.Cube, "Brad jacket pocket", root,
+                    new Vector3(side * 0.28f, 1.1f, 0.29f),
+                    new Vector3(0.15f, 0.14f, 0.035f), bradJacket);
+                CreatePart(PrimitiveType.Cylinder, "Brad hoodie drawstring", root,
+                    new Vector3(side * 0.075f, 1.39f, 0.29f),
+                    new Vector3(0.012f, 0.1f, 0.012f), bradJacketTrim);
+                CreatePart(PrimitiveType.Cube, "Brad dark glove", root,
+                    new Vector3(side * 0.5f, 0.62f, 0.045f),
+                    new Vector3(0.15f, 0.14f, 0.15f), gloveLeather);
+                CreatePart(PrimitiveType.Cube, "Brad jacket cuff", root,
+                    new Vector3(side * 0.47f, 0.77f, 0.02f),
+                    new Vector3(0.25f, 0.08f, 0.24f), bradJacketTrim);
             }
         }
 
