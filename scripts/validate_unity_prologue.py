@@ -103,7 +103,8 @@ for marker in [
     "FLECCA COUNTY BANK", "LUDENDORFF", "CreateCharacter(\"Michael\"",
     "CreateCharacter(\"Brad\"", "CreateCharacter(\"Trevor\"",
     "BuildCashBags()", "BuildDetonator()", "EnterGetawayCar()",
-    "CollectCashBags("
+    "CollectCashBags(", "BuildHeistWeapon", "RestoreCashBagProgress",
+    "RestorePlayerPosition", "RestoreGetawayCarPosition", "PlaceTrevorAtCharge"
 ]:
     require(marker in world, f"world is missing required scene feature: {marker}")
 
@@ -114,13 +115,16 @@ for stage in [
 ]:
     require(stage in mission, f"mission sequence is missing state: {stage}")
 
-for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()"]:
+for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()",
+               "SaveCheckpoint()", "LoadCheckpoint()", "PlayerPrefs.Save()"]:
     require(action in world or action in mission, f"mission interaction missing: {action}")
 
 require("body.linearVelocity" in player, "player movement must use Unity 6 Rigidbody API")
 require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
 require("Input.GetKeyDown(KeyCode.E)" in mission, "keyboard interaction key E is missing")
 require("Input.touchCount" in joystick, "Android touch joystick path is missing")
+require("OnApplicationPause" in mission, "mobile pause save hook is missing")
+require("OnApplicationQuit" in mission, "application shutdown save hook is missing")
 require("TEST SCENE" not in mission.upper(), "temporary test mission label remains")
 require("TestMarker" not in mission, "temporary waypoint mission remains")
 require("ОСТАЛОСЬ:" not in world + mission, "police remaining counter must not be shown")
