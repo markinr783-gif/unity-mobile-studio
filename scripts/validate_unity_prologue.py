@@ -1,0 +1,141 @@
+from pathlib import Path
+import json
+import sys
+
+ROOT = Path("bad-thef-auto-unity")
+errors = []
+
+def require(condition, message):
+    if not condition:
+        errors.append(message)
+
+def read(relative):
+    path = ROOT / relative
+    require(path.is_file(), f"missing project file: {path}")
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+def balanced_delimiters(source, label):
+    pairs = {"(": ")", "{": "}", "[": "]"}
+    stack = []
+    state = "code"
+    escaped = False
+    i = 0
+    while i < len(source):
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < len(source) else ""
+        if state == "line_comment":
+            if ch == "\n":
+                state = "code"
+            i += 1
+            continue
+        if state == "block_comment":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                i += 2
+            else:
+                i += 1
+            continue
+        if state in ("string", "char"):
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif (state == "string" and ch == '"') or (state == "char" and ch == "'"):
+                state = "code"
+            i += 1
+            continue
+        if ch == "/" and nxt == "/":
+            state = "line_comment"
+            i += 2
+            continue
+        if ch == "/" and nxt == "*":
+            state = "block_comment"
+            i += 2
+            continue
+        if ch == '"':
+            state = "string"
+            i += 1
+            continue
+        if ch == "'":
+            state = "char"
+            i += 1
+            continue
+        if ch in pairs:
+            stack.append((ch, i))
+        elif ch in pairs.values():
+            if not stack or pairs[stack[-1][0]] != ch:
+                errors.append(f"{label}: unexpected closing delimiter {ch} at {i}")
+                return
+            stack.pop()
+        i += 1
+    if stack:
+        errors.append(f"{label}: unclosed delimiter {stack[-1][0]} at {stack[-1][1]}")
+    if state in ("string", "char", "block_comment"):
+        errors.append(f"{label}: unterminated {state}")
+
+bootstrap = read("Assets/Scripts/BadThefAutoBootstrap.cs")
+world = read("Assets/Scripts/GameWorld.cs")
+mission = read("Assets/Scripts/MissionDirector.cs")
+player = read("Assets/Scripts/PlayerController.cs")
+car = read("Assets/Scripts/CarController.cs")
+joystick = read("Assets/Scripts/MobileJoystick.cs")
+version = read("ProjectSettings/ProjectVersion.txt")
+manifest_text = read("Packages/manifest.json")
+
+require("6000.0.30f1" in version, "Unity editor version must remain 6000.0.30f1")
+try:
+    manifest = json.loads(manifest_text)
+    require("com.unity.ugui" in manifest.get("dependencies", {}),
+            "Unity UI package com.unity.ugui is required by the HUD")
+except json.JSONDecodeError as exc:
+    errors.append(f"Packages/manifest.json is invalid JSON: {exc}")
+
+require("AddComponent<GameWorld>()" in bootstrap, "bootstrap must start GameWorld")
+for name, source in [
+    ("GameWorld.cs", world), ("MissionDirector.cs", mission),
+    ("PlayerController.cs", player), ("CarController.cs", car),
+    ("MobileJoystick.cs", joystick)
+]:
+    balanced_delimiters(source, name)
+
+for marker in [
+    "BuildWinterTown()", "BuildBank()", "CreateSnowfall()",
+    "FLECCA COUNTY BANK", "LUDENDORFF", "CreateCharacter(\"Michael\"",
+    "CreateCharacter(\"Brad\"", "CreateCharacter(\"Trevor\"",
+    "BuildCashBags()", "BuildDetonator()", "EnterGetawayCar()",
+    "CollectCashBags("
+]:
+    require(marker in world, f"world is missing required scene feature: {marker}")
+
+for stage in [
+    "TalkToBrad", "TrevorPlantsCharge", "DetonateVault",
+    "CollectCash", "LeaveBank", "ReachGetawayCar",
+    "DriveAway", "EscapeSegmentComplete"
+]:
+    require(stage in mission, f"mission sequence is missing state: {stage}")
+
+for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()"]:
+    require(action in world or action in mission, f"mission interaction missing: {action}")
+
+require("body.linearVelocity" in player, "player movement must use Unity 6 Rigidbody API")
+require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
+require("Input.GetKeyDown(KeyCode.E)" in mission, "keyboard interaction key E is missing")
+require("Input.touchCount" in joystick, "Android touch joystick path is missing")
+require("TEST SCENE" not in mission.upper(), "temporary test mission label remains")
+require("TestMarker" not in mission, "temporary waypoint mission remains")
+require("ОСТАЛОСЬ:" not in world + mission, "police remaining counter must not be shown")
+
+if errors:
+    print("Unity prologue source validation FAILED:")
+    for error in errors:
+        print(" - " + error)
+    sys.exit(1)
+
+print("Unity prologue source validation PASSED")
+print("- Unity 6000.0.30f1 project configuration")
+print("- UGUI dependency for the mission HUD")
+print("- North Yankton environment, bank and snowfall systems")
+print("- Michael, Brad and Trevor runtime character models")
+print("- robbery objective states through the getaway drive")
+print("- Unity 6 movement APIs and Android touch joystick")
+print("- no leftover greybox test waypoint or police remaining counter")
