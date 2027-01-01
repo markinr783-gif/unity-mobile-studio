@@ -225,7 +225,7 @@ namespace BadThefAuto
 
             if ((int)step >= (int)PrologueStep.CollectCash)
             {
-                world.OpenVault();
+                world.RestoreVaultOpen();
                 world.RestoreCashBagMask(savedBagMask);
             }
 
