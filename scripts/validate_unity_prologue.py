@@ -126,6 +126,9 @@ for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()",
 
 require("body.linearVelocity" in player and "body.MoveRotation" in player,
         "player must use Unity 6 Rigidbody movement and physics-driven turning")
+require("RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ" in player
+        and "RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ" in world,
+        "player rigidbody must allow yaw rotation while keeping tilt locked")
 require("ApplyLimbSwing" in player and "LateUpdate()" in player,
         "player procedural walk/run animation is missing")
 require("InitializeAnimationRig" in player and "leftLegRest" in player,
