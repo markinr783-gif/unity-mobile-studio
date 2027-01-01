@@ -313,8 +313,25 @@ namespace BadThefAuto
             }
 
             BuildHumanoid(root, jacket, trousers);
+            if (characterName == "Michael" || characterName == "Trevor" || characterName == "Brad")
+                BuildHeistWeapon(root);
             CreateCharacterLabel(characterName, root);
             return root;
+        }
+
+        private void BuildHeistWeapon(Transform root)
+        {
+            CreatePart(PrimitiveType.Cube, "Rifle stock", root,
+                new Vector3(0.53f, 1.02f, 0.16f), new Vector3(0.12f, 0.13f, 0.36f), dark);
+            CreatePart(PrimitiveType.Cube, "Rifle receiver", root,
+                new Vector3(0.53f, 1.02f, 0.47f), new Vector3(0.15f, 0.17f, 0.38f), steel);
+            CreatePart(PrimitiveType.Cylinder, "Rifle barrel", root,
+                new Vector3(0.53f, 1.04f, 0.83f), new Vector3(0.045f, 0.32f, 0.045f), dark)
+                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            CreatePart(PrimitiveType.Cube, "Rifle magazine", root,
+                new Vector3(0.53f, 0.84f, 0.47f), new Vector3(0.1f, 0.22f, 0.14f), dark);
+            CreatePart(PrimitiveType.Cube, "Rifle handguard", root,
+                new Vector3(0.53f, 1.02f, 0.72f), new Vector3(0.18f, 0.13f, 0.29f), dark);
         }
 
         private void BuildHumanoid(Transform root, Material jacket, Material trousers)
@@ -607,6 +624,43 @@ namespace BadThefAuto
             return collected;
         }
 
+        public void RestoreCashBagProgress(int collected)
+        {
+            if (bags == null) return;
+            int count = Mathf.Clamp(collected, 0, bags.Length);
+            for (int i = 0; i < bags.Length; i++)
+                if (bags[i] != null) bags[i].gameObject.SetActive(i >= count);
+        }
+
+        public void RestorePlayerPosition(Vector3 position)
+        {
+            if (player == null) return;
+            player.position = position;
+            var body = player.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.position = position;
+                body.linearVelocity = Vector3.zero;
+            }
+        }
+
+        public void RestoreGetawayCarPosition(Vector3 position)
+        {
+            if (getawayCar == null) return;
+            getawayCar.position = position;
+            var body = getawayCar.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.position = position;
+                body.linearVelocity = Vector3.zero;
+            }
+        }
+
+        public void PlaceTrevorAtCharge()
+        {
+            if (trevor != null) trevor.position = new Vector3(0f, 0.08f, 36.2f);
+        }
+
         public void EnterGetawayCar()
         {
             var playerController = player.GetComponent<PlayerController>();
@@ -624,9 +678,12 @@ namespace BadThefAuto
             foreach (var renderer in player.GetComponentsInChildren<Renderer>())
                 renderer.enabled = false;
 
-            var carJoystick = getawayCar.gameObject.AddComponent<MobileJoystick>();
-            var controller = getawayCar.gameObject.AddComponent<CarController>();
-            controller.Initialize(carJoystick);
+            if (getawayCar.GetComponent<CarController>() == null)
+            {
+                var carJoystick = getawayCar.gameObject.AddComponent<MobileJoystick>();
+                var controller = getawayCar.gameObject.AddComponent<CarController>();
+                controller.Initialize(carJoystick);
+            }
             cameraRig.Target = getawayCar;
             cameraRig.SetOffset(new Vector3(0f, 5.3f, -8.5f));
         }
