@@ -7,7 +7,7 @@ namespace BadThefAuto
     public sealed class GameWorld : MonoBehaviour
     {
         private Material snow, asphalt, concrete, brick, dark, glass, steel, wood;
-        private Material michaelJacket, trevorJacket, bradJacket, pants, skin, hair, money, red, amber;
+        private Material michaelJacket, trevorJacket, bradJacket, pants, skin, hair, money, red, amber, pineDark, pineLight;
         private Transform player, brad, trevor, vaultDoor, detonator, getawayCar;
         private Transform[] bags;
         private FollowCamera cameraRig;
@@ -79,6 +79,8 @@ namespace BadThefAuto
             money = NewMaterial(new Color(0.19f, 0.37f, 0.24f));
             red = NewMaterial(new Color(0.58f, 0.08f, 0.055f));
             amber = NewMaterial(new Color(0.95f, 0.78f, 0.45f), 0.8f);
+            pineDark = NewMaterial(new Color(0.17f, 0.27f, 0.27f));
+            pineLight = NewMaterial(new Color(0.2f, 0.31f, 0.3f));
         }
 
         private void ConfigureWinterLighting()
@@ -132,7 +134,8 @@ namespace BadThefAuto
             velocity.y = new ParticleSystem.MinMaxCurve(-0.8f, -0.25f);
             var renderer = particleObject.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.material = NewMaterial(Color.white);
+            Shader particleShader = Shader.Find("Particles/Standard Unlit");
+            renderer.material = new Material(particleShader != null ? particleShader : Shader.Find("Standard"));
             ps.Play();
         }
 
@@ -144,9 +147,9 @@ namespace BadThefAuto
             ground.transform.localScale = new Vector3(42f, 1f, 42f);
             ground.GetComponent<Renderer>().sharedMaterial = snow;
 
-            CreateBox("Snowy main road", new Vector3(0f, 0.005f, -5f),
-                new Vector3(13f, 0.12f, 250f), asphalt);
-            for (int z = -120; z <= 110; z += 13)
+            CreateBox("Snowy main road", new Vector3(0f, 0.005f, -69.5f),
+                new Vector3(13f, 0.12f, 171f), asphalt);
+            for (int z = -143; z <= -13; z += 13)
                 CreateBox("Road centre dash", new Vector3(0f, 0.075f, z),
                     new Vector3(0.16f, 0.025f, 5f), amber);
 
@@ -188,10 +191,10 @@ namespace BadThefAuto
                 new Vector3(0f, 2.2f * scale, 0f), new Vector3(1.9f, 1.7f, 1.9f) * scale, snow);
             CreatePart(PrimitiveType.Sphere, "Middle pine branches", root,
                 new Vector3(0f, 3.25f * scale, 0f), new Vector3(1.5f, 1.65f, 1.5f) * scale,
-                NewMaterial(new Color(0.17f, 0.27f, 0.27f)));
+                pineDark);
             CreatePart(PrimitiveType.Sphere, "Upper pine branches", root,
                 new Vector3(0f, 4.25f * scale, 0f), new Vector3(1.05f, 1.4f, 1.05f) * scale,
-                NewMaterial(new Color(0.2f, 0.31f, 0.3f)));
+                pineLight);
         }
 
         private void CreateTownHouse(Vector3 position, Vector3 size, Color color)
@@ -277,7 +280,7 @@ namespace BadThefAuto
         {
             CreateVehicle("Abandoned winter car", new Vector3(-4.8f, 0.05f, -48f),
                 Quaternion.identity, new Color(0.25f, 0.28f, 0.31f));
-            CreateVehicle("Old pickup", new Vector3(4.4f, 0.05f, -76f),
+            CreateVehicle("Old pickup", new Vector3(-4.4f, 0.05f, -76f),
                 Quaternion.Euler(0f, 180f, 0f), new Color(0.34f, 0.25f, 0.18f));
         }
 
