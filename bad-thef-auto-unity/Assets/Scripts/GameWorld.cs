@@ -195,8 +195,29 @@ namespace BadThefAuto
             velocity.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
             velocity.y = new ParticleSystem.MinMaxCurve(-0.8f, -0.25f);
             var renderer = particleObject.GetComponent<ParticleSystemRenderer>();
-            Shader particleShader = Shader.Find("Particles/Standard Unlit");
-            renderer.material = new Material(particleShader != null ? particleShader : Shader.Find("Standard"));
+            if (renderer == null)
+            {
+                ps.Stop();
+                particleObject.SetActive(false);
+                return;
+            }
+
+            Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (particleShader == null) particleShader = Shader.Find("Particles/Standard Unlit");
+            if (particleShader == null) particleShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (particleShader == null) particleShader = Shader.Find("Unlit/Color");
+            if (particleShader == null) particleShader = Shader.Find("Standard");
+
+            if (particleShader == null)
+            {
+                // Snow is decorative; never prevent the playable scene from starting
+                // just because a render pipeline does not expose a particle shader.
+                renderer.enabled = false;
+                ps.Stop();
+                return;
+            }
+
+            renderer.sharedMaterial = new Material(particleShader);
             ps.Play();
         }
 
