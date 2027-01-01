@@ -1,0 +1,27 @@
+name: Unity Prologue Source Validation
+
+on:
+  push:
+    branches:
+      - bad-thef-auto-unity
+    paths:
+      - "bad-thef-auto-unity/**"
+      - "scripts/validate_unity_prologue.py"
+      - ".github/workflows/unity-prologue-source-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-unity-prologue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Unity project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Unity project and story flow
+        run: python3 scripts/validate_unity_prologue.py
