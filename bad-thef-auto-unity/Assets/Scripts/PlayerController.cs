@@ -75,9 +75,13 @@ namespace BadThefAuto
             forward.Normalize();
             right.Normalize();
 
-            desiredDirection = (forward * input.y + right * input.x).normalized;
+            // Preserve the joystick's analog magnitude. Normalizing here made even
+            // a tiny touch produce full-speed movement on mobile.
+            desiredDirection = Vector3.ClampMagnitude(
+                forward * input.y + right * input.x, 1f);
             if (desiredDirection.sqrMagnitude > 0.001f)
-                desiredRotation = Quaternion.LookRotation(desiredDirection, Vector3.up);
+                desiredRotation = Quaternion.LookRotation(
+                    desiredDirection.normalized, Vector3.up);
         }
 
         private void LateUpdate()
