@@ -4,7 +4,7 @@ This is a **separate Unity project**. The existing Kotlin/OpenGL Android prototy
 
 ## Editor
 
-- Unity 6.0.35f1
+- Unity 6.0.30f1 (matches the installed editor version)
 - Target: Android
 - Language: C#
 - Rendering: built-in renderer (initial prototype)
