@@ -5,10 +5,10 @@ namespace BadThefAuto
     [RequireComponent(typeof(Rigidbody))]
     public sealed class PlayerController : MonoBehaviour
     {
-        [SerializeField] private float moveSpeed = 5.5f;
-        [SerializeField] private float sprintMultiplier = 1.5f;
+        [SerializeField] private float moveSpeed = 5.2f;
+        [SerializeField] private float sprintMultiplier = 1.48f;
         [SerializeField] private float turnSpeed = 540f;
-        [SerializeField] private float acceleration = 18f;
+        [SerializeField] private float acceleration = 20f;
 
         private Rigidbody body;
         private MobileJoystick mobileJoystick;
@@ -56,9 +56,7 @@ namespace BadThefAuto
         private void FixedUpdate()
         {
             float speed = moveSpeed;
-            if (Input.GetKey(KeyCode.LeftShift))
-                speed *= sprintMultiplier;
-
+            if (Input.GetKey(KeyCode.LeftShift)) speed *= sprintMultiplier;
             Vector3 targetVelocity = desiredDirection * speed;
             Vector3 currentVelocity = body.linearVelocity;
             Vector3 horizontal = Vector3.MoveTowards(
@@ -71,25 +69,29 @@ namespace BadThefAuto
     public sealed class FollowCamera : MonoBehaviour
     {
         public Transform Target { get; set; }
-        [SerializeField] private Vector3 offset = new Vector3(0f, 5f, -7f);
+        [SerializeField] private Vector3 offset = new Vector3(0f, 5.2f, -7.5f);
         [SerializeField] private float followSharpness = 7f;
-        [SerializeField] private float collisionPadding = 0.25f;
+        [SerializeField] private float collisionPadding = 0.28f;
+
+        public void SetOffset(Vector3 newOffset)
+        {
+            offset = newOffset;
+        }
 
         private void LateUpdate()
         {
             if (Target == null) return;
-
-            Vector3 focus = Target.position + Vector3.up * 0.8f;
-            Vector3 desired = Target.position + offset;
+            Vector3 focus = Target.position + Vector3.up * 1.15f;
+            Vector3 desired = Target.TransformPoint(offset);
             Vector3 direction = desired - focus;
             float distance = direction.magnitude;
 
             if (distance > 0.01f && Physics.SphereCast(
-                focus, 0.2f, direction.normalized, out RaycastHit hit,
+                focus, 0.22f, direction.normalized, out RaycastHit hit,
                 distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
                 desired = focus + direction.normalized *
-                    Mathf.Max(0.5f, hit.distance - collisionPadding);
+                    Mathf.Max(0.65f, hit.distance - collisionPadding);
             }
 
             transform.position = Vector3.Lerp(
