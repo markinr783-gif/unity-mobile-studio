@@ -110,6 +110,17 @@ for marker in [
 ]:
     require(marker in world, f"character detail system is missing: {marker}")
 
+
+for marker in [
+    "Brad pale hoodie front", "Brad hoodie hood", "Brad open jacket front",
+    "Brad short blonde side sweep", "bradHair", "bradPants",
+    'capsule.radius = characterName == "Brad" ? 0.41f : 0.34f',
+    "BuildBradOutfitDetails(root)"
+]:
+    require(marker in world, f"Brad-specific visual correction is missing: {marker}")
+require("Brad tactical vest strap" not in world,
+        "Brad should not use the tactical vest design from the inaccurate concept art")
+
 for marker in [
     "BuildWinterTown()", "BuildBank()", "CreateSnowfall()",
     "FLECCA COUNTY BANK", "LUDENDORFF", "CreateCharacter(\"Michael\"",
@@ -206,6 +217,7 @@ print("- robbery objective states through the getaway drive")
 print("- Unity 6 movement APIs, Android touch joystick and mobile sprint control")
 print("- procedural character limb animation while walking and running")
 print("- runtime facial features, hair variations and layered character outfits")
+print("- Brad-specific broad build, blond hair, tan jacket and pale hoodie")
 print("- live world-space objective beacon follows the current story target")
 print("- Android build defaults to landscape orientation")
 print("- no leftover greybox test waypoint or police remaining counter")
