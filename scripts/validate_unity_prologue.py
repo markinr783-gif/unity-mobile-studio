@@ -125,6 +125,10 @@ for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()",
     require(action in world or action in mission, f"mission interaction missing: {action}")
 
 require("body.linearVelocity" in player, "player movement must use Unity 6 Rigidbody API")
+require("ApplyLimbSwing" in player and "LateUpdate()" in player,
+        "player procedural walk/run animation is missing")
+require("IsSprinting" in player and "GUI.RepeatButton" in joystick,
+        "mobile sprint control must be wired to player movement")
 require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
 require('[MenuItem("Bad Theft Auto/Build Android APK")]' in android_build,
         "Android APK build menu command is missing")
@@ -157,7 +161,8 @@ print("- UGUI dependency for the mission HUD")
 print("- North Yankton environment, bank and snowfall systems")
 print("- Michael, Brad and Trevor runtime character models")
 print("- robbery objective states through the getaway drive")
-print("- Unity 6 movement APIs and Android touch joystick")
+print("- Unity 6 movement APIs, Android touch joystick and mobile sprint control")
+print("- procedural character limb animation while walking and running")
 print("- live world-space objective beacon follows the current story target")
 print("- Android build defaults to landscape orientation")
 print("- no leftover greybox test waypoint or police remaining counter")
