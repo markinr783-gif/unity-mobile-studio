@@ -12,6 +12,7 @@
 - Separate low-poly stand-ins for Brad, Trevor, a bank guard and hostages; the three heist characters carry visible prop rifles.
 - Story sequence: speak to Brad → Trevor plants the charge → detonate the vault → collect three money bags → leave the bank → reach the getaway sedan → drive away.
 - Russian mission objectives and original dialogue captions.
+- A pulsing world-space objective beacon follows the current target through the bank sequence and getaway drive.
 - Keyboard and Android joystick input; E/Space or the on-screen interaction button.
 - PlayerPrefs checkpoint saving, including current stage, collected bags and player/car positions; saves on pause and quit.
 
@@ -24,7 +25,7 @@
 
 Extract the archive, then in Unity Hub choose Add → Add project from disk and select this folder. Use Unity 6000.0.30f1.
 
-Install Android Build Support, Android SDK & NDK Tools and OpenJDK from Unity Hub. Then use **Bad Theft Auto → Build Android APK** in the Unity menu; the build is saved to `Build/BadTheftAuto.apk`.
+Install Android Build Support, Android SDK & NDK Tools and OpenJDK from Unity Hub. Then use **Bad Theft Auto → Build Android APK** in the Unity menu; the build is saved to `Build/BadTheftAuto.apk`. Android builds default to landscape, with both landscape sides allowed.
 
 ## Honest status
 
