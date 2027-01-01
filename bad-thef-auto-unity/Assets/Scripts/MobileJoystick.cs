@@ -2,14 +2,16 @@ using UnityEngine;
 
 namespace BadThefAuto
 {
-    /// <summary>On-screen movement stick for Android and mouse testing in the Editor.</summary>
+    /// <summary>On-screen movement and action controls for Android and Editor testing.</summary>
     public sealed class MobileJoystick : MonoBehaviour
     {
         [SerializeField] private float radius = 48f;
         [SerializeField] private float deadZone = 0.12f;
         [SerializeField] private bool showSprintButton = true;
+        [SerializeField] private bool showInteractButton = true;
         private int activeFingerId = -1;
         private bool mouseActive;
+        private bool interactPressed;
         private Vector2 value;
 
         public Vector2 Value => value;
@@ -20,6 +22,20 @@ namespace BadThefAuto
             showSprintButton = visible;
             if (!visible) IsSprinting = false;
         }
+
+        public void SetInteractButtonVisible(bool visible)
+        {
+            showInteractButton = visible;
+            if (!visible) interactPressed = false;
+        }
+
+        public bool ConsumeInteractPressed()
+        {
+            bool pressed = interactPressed;
+            interactPressed = false;
+            return pressed;
+        }
+
         private Rect StickRect => new Rect(18f, Screen.height - 130f, 112f, 112f);
         private Vector2 Center => new Vector2(74f, Screen.height - 74f);
 
@@ -74,14 +90,24 @@ namespace BadThefAuto
             Vector2 knob = Center + value * radius;
             GUI.Box(new Rect(knob.x - 24f, knob.y - 24f, 48f, 48f), "");
 
+            float buttonWidth = Mathf.Clamp(Screen.width * 0.17f, 112f, 176f);
+            float buttonHeight = Mathf.Clamp(Screen.height * 0.075f, 48f, 68f);
+            float buttonX = Screen.width - buttonWidth - 22f;
+
+            if (showInteractButton)
+            {
+                var interactRect = new Rect(
+                    buttonX, Screen.height - buttonHeight * 2f - 38f,
+                    buttonWidth, buttonHeight);
+                if (GUI.Button(interactRect, "ACTION"))
+                    interactPressed = true;
+            }
+
             IsSprinting = false;
             if (showSprintButton)
             {
-                float buttonWidth = Mathf.Clamp(Screen.width * 0.17f, 112f, 176f);
-                float buttonHeight = Mathf.Clamp(Screen.height * 0.075f, 48f, 68f);
                 var sprintRect = new Rect(
-                    Screen.width - buttonWidth - 22f,
-                    Screen.height - buttonHeight - 24f,
+                    buttonX, Screen.height - buttonHeight - 24f,
                     buttonWidth, buttonHeight);
                 IsSprinting = GUI.RepeatButton(sprintRect, "SPRINT");
             }
