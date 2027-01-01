@@ -141,6 +141,17 @@ require("ConsumeInteractPressed" in joystick and 'GUI.Button(interactRect, "ACTI
         "Android action button must expose a one-shot interaction press")
 require("playerControls.ConsumeInteractPressed()" in mission,
         "prologue interactions must accept the Android action button")
+require("SetInteractButtonVisible(false)" in mission,
+        "mission action button must not be duplicated by the joystick UI")
+require("CollectedCashBagMask" in world and "RestoreCashBagMask" in world
+        and 'SavePrefix + "bagMask"' in mission,
+        "each cash bag pickup must persist and restore its exact identity")
+require("RestoreVaultOpen()" in world and "world.RestoreVaultOpen()" in mission,
+        "checkpoint loading must restore the vault without replaying its breach effect")
+require("coastDeceleration" in car and "reverseFactor" in car,
+        "car coasting and reverse steering must be configured")
+require("particleShader == null" in world and "renderer.enabled = false" in world,
+        "snowfall must fail safely when no supported particle shader is available")
 require("SetSprintButtonVisible(false)" in car and "SetInteractButtonVisible(false)" in car
         and "joystick.enabled = false" not in car,
         "vehicle joystick must stay enabled while on-foot buttons are hidden")
