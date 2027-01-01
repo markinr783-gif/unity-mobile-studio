@@ -18,8 +18,9 @@
 
 ## Controls
 
-**On foot:** WASD / arrows to move, Left Shift to sprint, E or Space to interact.  
-**Driving:** WASD / arrows to steer and accelerate, mobile joystick on Android.
+**On foot (Editor):** WASD / arrows to move, Left Shift to sprint, E or Space to interact.  
+**On foot (Android):** left MOVE stick, ACTION button to talk/use/interact, SPRINT button to run.  
+**Driving:** WASD / arrows or the left MOVE stick to steer and accelerate; on-foot ACTION and SPRINT buttons are hidden while driving.
 
 ## Open and build
 
