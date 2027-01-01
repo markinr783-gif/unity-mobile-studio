@@ -14,6 +14,7 @@ namespace BadThefAuto
         private FollowCamera cameraRig;
         private Text objectiveText, dialogueText;
         private bool explosionPlayed;
+        private Transform objectiveMarker, objectiveTarget, bankExitTarget, escapeRoadTarget;
 
         public Transform Player => player;
         public Transform Brad => brad;
@@ -21,6 +22,60 @@ namespace BadThefAuto
         public Transform Detonator => detonator;
         public Transform GetawayCar => getawayCar;
         public int CollectedCashBagMask => collectedBagMask;
+        public Transform BankExitTarget => bankExitTarget;
+        public Transform EscapeRoadTarget => escapeRoadTarget;
+
+        public void SetObjectiveTarget(Transform target)
+        {
+            objectiveTarget = target;
+            if (objectiveMarker != null)
+                objectiveMarker.gameObject.SetActive(target != null);
+        }
+
+        private void Update()
+        {
+            if (objectiveMarker == null || objectiveTarget == null) return;
+            float bob = Mathf.Sin(Time.time * 2.6f) * 0.08f;
+            objectiveMarker.position = new Vector3(
+                objectiveTarget.position.x, objectiveTarget.position.y + 0.04f + bob,
+                objectiveTarget.position.z);
+            objectiveMarker.rotation = Quaternion.Euler(0f, Time.time * 54f, 0f);
+        }
+
+        private void BuildObjectiveBeacon()
+        {
+            bankExitTarget = CreateMarkerTarget(
+                "Bank exit objective", new Vector3(0f, 0.08f, 14.4f));
+            escapeRoadTarget = CreateMarkerTarget(
+                "Getaway road objective", new Vector3(0f, 0.08f, -73f));
+
+            objectiveMarker = new GameObject("Active objective beacon").transform;
+            Material markerMaterial = NewMaterial(new Color(1f, 0.55f, 0.08f), 0.82f);
+            markerMaterial.EnableKeyword("_EMISSION");
+            if (markerMaterial.HasProperty("_EmissionColor"))
+                markerMaterial.SetColor("_EmissionColor", new Color(1f, 0.38f, 0.025f) * 1.8f);
+
+            CreatePart(PrimitiveType.Cube, "Beacon ring north", objectiveMarker,
+                new Vector3(0f, 0.03f, 0.68f), new Vector3(1.48f, 0.07f, 0.09f), markerMaterial);
+            CreatePart(PrimitiveType.Cube, "Beacon ring south", objectiveMarker,
+                new Vector3(0f, 0.03f, -0.68f), new Vector3(1.48f, 0.07f, 0.09f), markerMaterial);
+            CreatePart(PrimitiveType.Cube, "Beacon ring east", objectiveMarker,
+                new Vector3(0.68f, 0.03f, 0f), new Vector3(0.09f, 0.07f, 1.48f), markerMaterial);
+            CreatePart(PrimitiveType.Cube, "Beacon ring west", objectiveMarker,
+                new Vector3(-0.68f, 0.03f, 0f), new Vector3(0.09f, 0.07f, 1.48f), markerMaterial);
+            GameObject gem = CreatePart(PrimitiveType.Cube, "Beacon floating diamond",
+                objectiveMarker, new Vector3(0f, 1.02f, 0f),
+                new Vector3(0.34f, 0.34f, 0.34f), markerMaterial);
+            gem.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+            objectiveMarker.gameObject.SetActive(false);
+        }
+
+        private Transform CreateMarkerTarget(string title, Vector3 position)
+        {
+            Transform target = new GameObject(title).transform;
+            target.position = position;
+            return target;
+        }
 
         private void Start()
         {
@@ -31,6 +86,7 @@ namespace BadThefAuto
             BuildWinterTown();
             BuildBank();
             BuildStreetProps();
+            BuildObjectiveBeacon();
 
             player = CreateCharacter("Michael", new Vector3(0f, 0.08f, 26f), michaelJacket, pants, true);
             brad = CreateCharacter("Brad", new Vector3(-3.2f, 0.08f, 28.2f), bradJacket, pants, false);
@@ -629,6 +685,24 @@ namespace BadThefAuto
                 collected++;
             }
             return collected;
+        }
+
+        public Transform GetNextCashBagTarget(Vector3 fromPosition)
+        {
+            if (bags == null) return null;
+            Transform nearest = null;
+            float nearestDistance = float.MaxValue;
+            foreach (Transform bag in bags)
+            {
+                if (bag == null || !bag.gameObject.activeSelf) continue;
+                float distance = (bag.position - fromPosition).sqrMagnitude;
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearest = bag;
+                }
+            }
+            return nearest;
         }
 
         public void RestoreCashBagMask(int mask)
