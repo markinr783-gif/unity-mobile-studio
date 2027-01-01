@@ -23,7 +23,7 @@ namespace BadThefAuto
         {
             body = GetComponent<Rigidbody>();
             mobileJoystick = GetComponent<MobileJoystick>();
-            body.constraints = RigidbodyConstraints.FreezeRotation;
+            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             desiredRotation = body.rotation;
