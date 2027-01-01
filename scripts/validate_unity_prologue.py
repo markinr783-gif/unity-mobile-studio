@@ -146,6 +146,12 @@ for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()",
 
 require("body.linearVelocity" in player and "body.MoveRotation" in player,
         "player must use Unity 6 Rigidbody movement and physics-driven turning")
+require("Vector3.ClampMagnitude(" in player and
+        "desiredDirection = (forward * input.y + right * input.x).normalized" not in player,
+        "player movement must preserve analog joystick magnitude")
+require("Screen.width * 0.13f, 92f, 142f" in joystick and
+        "Screen.height * 0.065f, 42f, 56f" in joystick,
+        "mobile controls must use compact touch buttons")
 require("Physics.SphereCastNonAlloc" in player
         and "hitTransform.IsChildOf(Target)" in player,
         "third-person camera must ignore the player hierarchy during collision checks")
@@ -166,6 +172,8 @@ require("playerControls.ConsumeInteractPressed()" in mission,
         "prologue interactions must accept the Android action button")
 require("SetInteractButtonVisible(false)" in mission,
         "mission action button must not be duplicated by the joystick UI")
+require("Mathf.Max(124f, Screen.width * 0.27f)" in mission and "float height = 40f" in mission,
+        "contextual action button must stay compact on mobile screens")
 require("CollectedCashBagMask" in world and "RestoreCashBagMask" in world
         and 'SavePrefix + "bagMask"' in mission,
         "each cash bag pickup must persist and restore its exact identity")
