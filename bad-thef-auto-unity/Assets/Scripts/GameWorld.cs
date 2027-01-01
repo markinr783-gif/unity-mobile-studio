@@ -8,6 +8,7 @@ namespace BadThefAuto
     {
         private Material snow, asphalt, concrete, brick, dark, glass, steel, wood;
         private Material michaelJacket, trevorJacket, bradJacket, pants, skin, hair, money, red, amber, pineDark, pineLight;
+        private Material eyeWhite, eyeIris, eyePupil, facialHair, shirtFabric, jacketTrim, gloveLeather;
         private Transform player, brad, trevor, vaultDoor, detonator, getawayCar;
         private Transform[] bags;
         private int collectedBagMask;
@@ -138,6 +139,13 @@ namespace BadThefAuto
             pants = NewMaterial(new Color(0.12f, 0.14f, 0.18f));
             skin = NewMaterial(new Color(0.73f, 0.53f, 0.39f));
             hair = NewMaterial(new Color(0.17f, 0.14f, 0.12f));
+            eyeWhite = NewMaterial(new Color(0.92f, 0.9f, 0.82f), 0.28f);
+            eyeIris = NewMaterial(new Color(0.27f, 0.19f, 0.12f), 0.38f);
+            eyePupil = NewMaterial(new Color(0.025f, 0.02f, 0.018f), 0.48f);
+            facialHair = NewMaterial(new Color(0.12f, 0.105f, 0.09f));
+            shirtFabric = NewMaterial(new Color(0.67f, 0.68f, 0.65f));
+            jacketTrim = NewMaterial(new Color(0.27f, 0.3f, 0.33f));
+            gloveLeather = NewMaterial(new Color(0.075f, 0.085f, 0.095f), 0.32f);
             money = NewMaterial(new Color(0.19f, 0.37f, 0.24f));
             red = NewMaterial(new Color(0.58f, 0.08f, 0.055f));
             amber = NewMaterial(new Color(0.95f, 0.78f, 0.45f), 0.8f);
@@ -394,7 +402,7 @@ namespace BadThefAuto
                 npcBody.constraints = RigidbodyConstraints.FreezeRotation;
             }
 
-            BuildHumanoid(root, jacket, trousers);
+            BuildHumanoid(root, jacket, trousers, characterName);
             if (controllable)
             {
                 var playerController = root.GetComponent<PlayerController>();
@@ -421,7 +429,7 @@ namespace BadThefAuto
                 new Vector3(0.53f, 1.02f, 0.72f), new Vector3(0.18f, 0.13f, 0.29f), dark);
         }
 
-        private void BuildHumanoid(Transform root, Material jacket, Material trousers)
+        private void BuildHumanoid(Transform root, Material jacket, Material trousers, string characterName)
         {
             CreatePart(PrimitiveType.Capsule, "Torso", root,
                 new Vector3(0f, 1.14f, 0f), new Vector3(0.69f, 0.58f, 0.42f), jacket);
@@ -453,6 +461,116 @@ namespace BadThefAuto
                 new Vector3(-0.12f, -0.29f, 0f), new Vector3(0.22f, 0.48f, 0.23f), jacket);
             CreatePart(PrimitiveType.Capsule, "Right arm mesh", rightArm,
                 new Vector3(0.12f, -0.29f, 0f), new Vector3(0.22f, 0.48f, 0.23f), jacket);
+
+            BuildCharacterFace(root, characterName);
+            BuildOutfitDetails(root, characterName);
+        }
+
+        private void BuildCharacterFace(Transform root, string characterName)
+        {
+            // The face is deliberately built from small, low-cost meshes so it remains
+            // compatible with the project's primitive-only mobile greybox renderer.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 0.115f;
+                CreatePart(PrimitiveType.Sphere, "Eye white", root,
+                    new Vector3(x, 2.005f, 0.235f),
+                    new Vector3(0.105f, 0.072f, 0.043f), eyeWhite);
+                CreatePart(PrimitiveType.Sphere, "Eye iris", root,
+                    new Vector3(x, 2.005f, 0.274f),
+                    new Vector3(0.048f, 0.051f, 0.022f), eyeIris);
+                CreatePart(PrimitiveType.Sphere, "Eye pupil", root,
+                    new Vector3(x, 2.005f, 0.292f),
+                    new Vector3(0.021f, 0.03f, 0.012f), eyePupil);
+                var brow = CreatePart(PrimitiveType.Cube, "Eyebrow", root,
+                    new Vector3(x, 2.105f, 0.238f),
+                    new Vector3(0.135f, 0.027f, 0.045f), hair);
+                brow.transform.localRotation = Quaternion.Euler(0f, 0f, -side * 7f);
+                CreatePart(PrimitiveType.Sphere, "Ear", root,
+                    new Vector3(side * 0.235f, 1.94f, 0.015f),
+                    new Vector3(0.09f, 0.14f, 0.1f), skin);
+            }
+
+            CreatePart(PrimitiveType.Sphere, "Nose", root,
+                new Vector3(0f, 1.89f, 0.278f),
+                new Vector3(0.082f, 0.115f, 0.075f), skin);
+            CreatePart(PrimitiveType.Cube, "Mouth", root,
+                new Vector3(0f, 1.765f, 0.246f),
+                new Vector3(0.13f, 0.022f, 0.026f), facialHair);
+
+            if (characterName == "Trevor")
+            {
+                // Trevor has a rough stubble line and a small chin beard.
+                CreatePart(PrimitiveType.Sphere, "Rugged chin stubble", root,
+                    new Vector3(0f, 1.735f, 0.205f),
+                    new Vector3(0.245f, 0.13f, 0.055f), facialHair);
+                for (int side = -1; side <= 1; side += 2)
+                    CreatePart(PrimitiveType.Sphere, "Sideburn", root,
+                        new Vector3(side * 0.205f, 1.84f, 0.12f),
+                        new Vector3(0.065f, 0.19f, 0.12f), facialHair);
+                CreatePart(PrimitiveType.Sphere, "Rough hair tuft", root,
+                    new Vector3(0.035f, 2.31f, -0.015f),
+                    new Vector3(0.17f, 0.09f, 0.16f), hair);
+            }
+            else if (characterName == "Brad")
+            {
+                CreatePart(PrimitiveType.Sphere, "Brad beard", root,
+                    new Vector3(0f, 1.79f, 0.19f),
+                    new Vector3(0.22f, 0.095f, 0.06f), facialHair);
+            }
+            else if (characterName == "Michael")
+            {
+                // A slightly fuller front hairline distinguishes Michael's silhouette.
+                CreatePart(PrimitiveType.Sphere, "Front hairline", root,
+                    new Vector3(0f, 2.255f, 0.105f),
+                    new Vector3(0.34f, 0.09f, 0.3f), hair);
+            }
+        }
+
+        private void BuildOutfitDetails(Transform root, string characterName)
+        {
+            // Layered shirt, jacket fronts, pockets and cuffs provide depth without
+            // replacing the current character controller or limb hierarchy.
+            CreatePart(PrimitiveType.Cube, "Visible shirt panel", root,
+                new Vector3(0f, 1.18f, 0.222f),
+                new Vector3(0.29f, 0.43f, 0.035f), shirtFabric);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var lapel = CreatePart(PrimitiveType.Cube, "Jacket lapel", root,
+                    new Vector3(side * 0.17f, 1.31f, 0.244f),
+                    new Vector3(0.12f, 0.31f, 0.055f), jacketTrim);
+                lapel.transform.localRotation = Quaternion.Euler(0f, 0f, -side * 13f);
+
+                CreatePart(PrimitiveType.Cube, "Jacket pocket", root,
+                    new Vector3(side * 0.22f, 1.12f, 0.247f),
+                    new Vector3(0.14f, 0.12f, 0.045f), jacketTrim);
+                CreatePart(PrimitiveType.Sphere, "Gloved hand", root,
+                    new Vector3(side * 0.47f, 0.62f, 0.045f),
+                    new Vector3(0.14f, 0.13f, 0.14f), gloveLeather);
+                CreatePart(PrimitiveType.Cube, "Sleeve cuff", root,
+                    new Vector3(side * 0.45f, 0.77f, 0.02f),
+                    new Vector3(0.22f, 0.075f, 0.23f), jacketTrim);
+            }
+
+            for (int button = 0; button < 3; button++)
+                CreatePart(PrimitiveType.Sphere, "Shirt button", root,
+                    new Vector3(0f, 1.31f - button * 0.105f, 0.257f),
+                    new Vector3(0.022f, 0.022f, 0.018f), steel);
+
+            if (characterName == "Trevor")
+            {
+                CreatePart(PrimitiveType.Cylinder, "Worn jacket collar", root,
+                    new Vector3(0f, 1.48f, 0.01f),
+                    new Vector3(0.19f, 0.065f, 0.19f), jacketTrim);
+            }
+            else if (characterName == "Brad")
+            {
+                for (int side = -1; side <= 1; side += 2)
+                    CreatePart(PrimitiveType.Cube, "Tactical vest strap", root,
+                        new Vector3(side * 0.2f, 1.18f, 0.27f),
+                        new Vector3(0.065f, 0.48f, 0.045f), dark);
+            }
         }
 
         private Transform CreateLimbPivot(string title, Transform parent,
