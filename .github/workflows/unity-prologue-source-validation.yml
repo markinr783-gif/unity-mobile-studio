@@ -25,3 +25,17 @@ jobs:
           python-version: "3.12"
       - name: Validate Unity project and story flow
         run: python3 scripts/validate_unity_prologue.py
+      - name: Package Unity project for the editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd bad-thef-auto-unity
+          zip -qr ../BadThefAuto-Unity-Project.zip Assets Packages ProjectSettings README.md
+          test -s ../BadThefAuto-Unity-Project.zip
+      - name: Upload Unity project archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: BadThefAuto-Unity-Project
+          path: BadThefAuto-Unity-Project.zip
+          if-no-files-found: error
+          retention-days: 30
