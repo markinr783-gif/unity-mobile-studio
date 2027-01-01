@@ -60,11 +60,11 @@ namespace BadThefAuto
                 speed *= sprintMultiplier;
 
             Vector3 targetVelocity = desiredDirection * speed;
-            Vector3 currentVelocity = body.velocity;
+            Vector3 currentVelocity = body.linearVelocity;
             Vector3 horizontal = Vector3.MoveTowards(
                 new Vector3(currentVelocity.x, 0f, currentVelocity.z),
                 targetVelocity, acceleration * Time.fixedDeltaTime);
-            body.velocity = new Vector3(horizontal.x, currentVelocity.y, horizontal.z);
+            body.linearVelocity = new Vector3(horizontal.x, currentVelocity.y, horizontal.z);
         }
     }
 
