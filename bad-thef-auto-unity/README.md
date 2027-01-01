@@ -1,32 +1,30 @@
 # Bad Theft Auto — Unity migration
 
-This is a **separate Unity project**. The existing Kotlin/OpenGL Android prototype remains untouched in the parent repository under `unreal-mobile/`.
+**Unity:** 6000.0.30f1  
+**Target:** Android ARM64 and Windows Editor  
+**Engine:** Unity 6, C#  
+**Rendering:** built-in renderer prototype
 
-## Editor
+## Playable North Yankton opening segment
 
-- Unity 6.0.30f1 (matches the installed editor version)
-- Target: Android
-- Language: C#
-- Rendering: built-in renderer (initial prototype)
-- Input: Android on-screen movement joystick plus WASD/arrow keys and Shift sprint in the Editor
+- Snow-covered road, pine trees, winter houses, street lights and a bank interior.
+- Player-controlled Michael with a third-person follow camera.
+- Separate low-poly stand-ins for Brad, Trevor, a bank guard and hostages.
+- Story sequence: speak to Brad → Trevor plants the charge → detonate the vault → collect three money bags → leave the bank → reach the getaway sedan → drive away.
+- Russian mission objectives and original dialogue captions.
+- Keyboard and Android joystick input; E/Space or the on-screen interaction button.
 
-Open this folder as a Unity project. On editor load, the editor setup script creates `Assets/Scenes/BadThefAuto.unity` and registers it as the startup scene. The runtime bootstrap then creates a temporary procedural city block, player capsule, follow camera, and the first prologue objective.
+## Controls
 
-## Current milestone
+**On foot:** WASD / arrows to move, Left Shift to sprint, E or Space to interact.  
+**Driving:** WASD / arrows to steer and accelerate, mobile joystick on Android.
 
-- Unity project skeleton and package manifest.
-- Runtime-generated city block for a quick first playable test.
-- Basic third-person movement and camera follow.
-- A visible pulsing green prototype waypoint and mission HUD.
+## Open and build
 
-## Important status
+Extract the archive, then in Unity Hub choose Add → Add project from disk and select this folder. Use Unity 6000.0.30f1.
 
-This is the **first migration foundation**, not a completed GTA-scale game. The existing campaign document remains the source of truth for the 69-mission original story. The current milestone does not yet contain final character models, vehicles, touch controls, voice acting, the full North Yankton sequence, or the full campaign.
+Install Android Build Support, Android SDK & NDK Tools and OpenJDK from Unity Hub to build for Android.
 
-## Next implementation stages
+## Honest status
 
-1. Replace the placeholder city block with optimized modular city assets and lighting.
-2. Add Android touch controls, vehicle controller, interaction system, and save data.
-3. Rebuild the prologue as a staged mission with dialogue, cinematic camera shots, objectives, and scripted events.
-4. Implement campaign missions incrementally from the existing 69-mission design.
-5. Use the Unity Android GitHub Actions workflow; it requires UNITY_LICENSE, UNITY_EMAIL, and UNITY_PASSWORD repository secrets.
+This is an early playable vertical slice of the opening bank sequence, not a finished prologue. Characters and vehicles are original low-poly procedural stand-ins made from Unity primitives. The police pursuit, train collision, FIB ambush, Trevor's escape, funeral sequence, polished character rigs, final assets, animation, sound, saves and the later campaign still need implementation and testing. No device build or complete editor playtest is claimed by this source update.
