@@ -403,20 +403,40 @@ namespace BadThefAuto
                 new Vector3(0f, 1.94f, 0.02f), new Vector3(0.48f, 0.55f, 0.44f), skin);
             CreatePart(PrimitiveType.Sphere, "Hair", root,
                 new Vector3(0f, 2.18f, -0.015f), new Vector3(0.49f, 0.22f, 0.45f), hair);
-            CreatePart(PrimitiveType.Capsule, "Left leg", root,
-                new Vector3(-0.19f, 0.48f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
-            CreatePart(PrimitiveType.Capsule, "Right leg", root,
-                new Vector3(0.19f, 0.48f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
-            CreatePart(PrimitiveType.Capsule, "Left arm", root,
-                new Vector3(-0.48f, 1.17f, 0.02f), new Vector3(0.22f, 0.48f, 0.23f), jacket)
-                .transform.localRotation = Quaternion.Euler(0f, 0f, -10f);
-            CreatePart(PrimitiveType.Capsule, "Right arm", root,
-                new Vector3(0.48f, 1.17f, 0.02f), new Vector3(0.22f, 0.48f, 0.23f), jacket)
-                .transform.localRotation = Quaternion.Euler(0f, 0f, 10f);
-            CreatePart(PrimitiveType.Cube, "Left winter boot", root,
-                new Vector3(-0.19f, 0.13f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
-            CreatePart(PrimitiveType.Cube, "Right winter boot", root,
-                new Vector3(0.19f, 0.13f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
+
+            // Move each limb mesh beneath a shoulder/hip pivot so walking animation
+            // swings from the joints instead of rotating the capsule around its centre.
+            Transform leftLeg = CreateLimbPivot("Left leg", root,
+                new Vector3(-0.19f, 0.89f, 0f), Quaternion.identity);
+            Transform rightLeg = CreateLimbPivot("Right leg", root,
+                new Vector3(0.19f, 0.89f, 0f), Quaternion.identity);
+            CreatePart(PrimitiveType.Capsule, "Left leg mesh", leftLeg,
+                new Vector3(0f, -0.39f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
+            CreatePart(PrimitiveType.Capsule, "Right leg mesh", rightLeg,
+                new Vector3(0f, -0.39f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
+            CreatePart(PrimitiveType.Cube, "Left winter boot", leftLeg,
+                new Vector3(0f, -0.76f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
+            CreatePart(PrimitiveType.Cube, "Right winter boot", rightLeg,
+                new Vector3(0f, -0.76f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
+
+            Transform leftArm = CreateLimbPivot("Left arm", root,
+                new Vector3(-0.35f, 1.42f, 0.02f), Quaternion.Euler(0f, 0f, -10f));
+            Transform rightArm = CreateLimbPivot("Right arm", root,
+                new Vector3(0.35f, 1.42f, 0.02f), Quaternion.Euler(0f, 0f, 10f));
+            CreatePart(PrimitiveType.Capsule, "Left arm mesh", leftArm,
+                new Vector3(-0.12f, -0.29f, 0f), new Vector3(0.22f, 0.48f, 0.23f), jacket);
+            CreatePart(PrimitiveType.Capsule, "Right arm mesh", rightArm,
+                new Vector3(0.12f, -0.29f, 0f), new Vector3(0.22f, 0.48f, 0.23f), jacket);
+        }
+
+        private Transform CreateLimbPivot(string title, Transform parent,
+            Vector3 localPosition, Quaternion localRotation)
+        {
+            var pivot = new GameObject(title).transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = localPosition;
+            pivot.localRotation = localRotation;
+            return pivot;
         }
 
         private void CreateCharacterLabel(string value, Transform parent)
