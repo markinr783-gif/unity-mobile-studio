@@ -133,7 +133,6 @@ namespace BadThefAuto
             velocity.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
             velocity.y = new ParticleSystem.MinMaxCurve(-0.8f, -0.25f);
             var renderer = particleObject.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
             Shader particleShader = Shader.Find("Particles/Standard Unlit");
             renderer.material = new Material(particleShader != null ? particleShader : Shader.Find("Standard"));
             ps.Play();
