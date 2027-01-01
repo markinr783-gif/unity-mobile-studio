@@ -34,6 +34,9 @@ namespace BadThefAuto
         {
             world = gameWorld;
             playerControls = world.Player != null ? world.Player.GetComponent<MobileJoystick>() : null;
+            // MissionDirector owns the single contextual action button. Hide the
+            // joystick's generic action button to avoid two overlapping controls.
+            if (playerControls != null) playerControls.SetInteractButtonVisible(false);
             objective = objectiveLabel;
             dialogue = dialogueLabel;
             step = PrologueStep.TalkToBrad;
