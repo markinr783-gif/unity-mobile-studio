@@ -88,6 +88,8 @@ try:
     manifest = json.loads(manifest_text)
     require("com.unity.ugui" in manifest.get("dependencies", {}),
             "Unity UI package com.unity.ugui is required by the HUD")
+    require("com.unity.modules.particlesystem" in manifest.get("dependencies", {}),
+            "built-in Particle System module is required by GameWorld snowfall")
 except json.JSONDecodeError as exc:
     errors.append(f"Packages/manifest.json is invalid JSON: {exc}")
 
