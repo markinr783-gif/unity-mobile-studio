@@ -17,7 +17,11 @@ namespace BadThefAuto
         public void Initialize(MobileJoystick control)
         {
             joystick = control;
-            if (joystick != null) joystick.SetSprintButtonVisible(false);
+            if (joystick != null)
+            {
+                joystick.SetSprintButtonVisible(false);
+                joystick.SetInteractButtonVisible(false);
+            }
             body = GetComponent<Rigidbody>();
             body.mass = 1350f;
             body.constraints = RigidbodyConstraints.FreezeRotationX |
