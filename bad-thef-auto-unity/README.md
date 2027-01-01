@@ -9,10 +9,11 @@
 
 - Snow-covered road, pine trees, winter houses, street lights and a bank interior.
 - Player-controlled Michael with a third-person follow camera.
-- Separate low-poly stand-ins for Brad, Trevor, a bank guard and hostages.
+- Separate low-poly stand-ins for Brad, Trevor, a bank guard and hostages; the three heist characters carry visible prop rifles.
 - Story sequence: speak to Brad → Trevor plants the charge → detonate the vault → collect three money bags → leave the bank → reach the getaway sedan → drive away.
 - Russian mission objectives and original dialogue captions.
 - Keyboard and Android joystick input; E/Space or the on-screen interaction button.
+- PlayerPrefs checkpoint saving, including current stage, collected bags and player/car positions; saves on pause and quit.
 
 ## Controls
 
@@ -27,4 +28,4 @@ Install Android Build Support, Android SDK & NDK Tools and OpenJDK from Unity Hu
 
 ## Honest status
 
-This is an early playable vertical slice of the opening bank sequence, not a finished prologue. Characters and vehicles are original low-poly procedural stand-ins made from Unity primitives. The police pursuit, train collision, FIB ambush, Trevor's escape, funeral sequence, polished character rigs, final assets, animation, sound, saves and the later campaign still need implementation and testing. No device build or complete editor playtest is claimed by this source update.
+This is an early playable vertical slice of the opening bank sequence, not a finished prologue. Characters and vehicles are original low-poly procedural stand-ins made from Unity primitives. The police pursuit, train collision, FIB ambush, Trevor's escape, funeral sequence, polished character rigs, final assets, full animation, sound design and the later campaign still need implementation and testing. Save/load code exists for this opening segment but needs in-editor playtesting. No device build or complete editor playtest is claimed by this source update.
