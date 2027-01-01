@@ -8,7 +8,7 @@ namespace BadThefAuto
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void StartGame()
         {
-            if (Object.FindObjectOfType<GameWorld>() != null) return;
+            if (Object.FindFirstObjectByType<GameWorld>() != null) return;
             var root = new GameObject("Bad Theft Auto - Runtime");
             root.AddComponent<GameWorld>();
         }
