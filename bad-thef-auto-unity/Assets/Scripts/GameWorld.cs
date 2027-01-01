@@ -304,6 +304,13 @@ namespace BadThefAuto
                 root.gameObject.AddComponent<MobileJoystick>();
                 root.gameObject.AddComponent<PlayerController>();
             }
+            else
+            {
+                var npcBody = root.gameObject.AddComponent<Rigidbody>();
+                npcBody.isKinematic = true;
+                npcBody.useGravity = false;
+                npcBody.constraints = RigidbodyConstraints.FreezeRotation;
+            }
 
             BuildHumanoid(root, jacket, trousers);
             CreateCharacterLabel(characterName, root);
@@ -423,8 +430,8 @@ namespace BadThefAuto
             for (int axle = -1; axle <= 1; axle += 2)
             {
                 var wheel = CreatePart(PrimitiveType.Cylinder, "Winter tire", root,
-                    new Vector3(side * 1.08f, 0.45f, axle * 1.42f),
-                    new Vector3(0.47f, 0.19f, 0.47f), dark);
+                    new Vector3(side * 1.08f, 0.54f, axle * 1.42f),
+                    new Vector3(0.42f, 0.18f, 0.42f), dark);
                 wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             }
             return root;
