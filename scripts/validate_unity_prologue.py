@@ -130,6 +130,8 @@ require("Input.GetKeyDown(KeyCode.E)" in mission, "keyboard interaction key E is
 require("Input.touchCount" in joystick, "Android touch joystick path is missing")
 require("OnApplicationPause" in mission, "mobile pause save hook is missing")
 require("OnApplicationQuit" in mission, "application shutdown save hook is missing")
+require("ParticleSystemRenderMode" not in world,
+        "use Unity default particle billboard mode; explicit enum causes a compile failure in this project")
 require("TEST SCENE" not in mission.upper(), "temporary test mission label remains")
 require("TestMarker" not in mission, "temporary waypoint mission remains")
 require("ОСТАЛОСЬ:" not in world + mission, "police remaining counter must not be shown")
