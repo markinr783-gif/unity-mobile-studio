@@ -319,8 +319,9 @@ namespace BadThefAuto
 
             float width = Mathf.Min(220f, Mathf.Max(150f, Screen.width * 0.34f));
             float height = 44f;
+            // Keep the action button above the separate sprint control.
             var rect = new Rect(Screen.width - width - 14f,
-                Screen.height - height - 14f, width, height);
+                Screen.height - height - 100f, width, height);
             if (interactionButtonStyle == null)
             {
                 interactionButtonStyle = new GUIStyle(GUI.skin.button);
