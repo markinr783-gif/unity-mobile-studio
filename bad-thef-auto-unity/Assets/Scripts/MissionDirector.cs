@@ -240,8 +240,40 @@ namespace BadThefAuto
             dialogueLine = "Сохранение Норт-Янктона загружено.";
         }
 
+        private void RefreshObjectiveMarker()
+        {
+            if (world == null) return;
+            Transform target = null;
+            switch (step)
+            {
+                case PrologueStep.TalkToBrad:
+                    target = world.Brad;
+                    break;
+                case PrologueStep.TrevorPlantsCharge:
+                    target = world.Trevor;
+                    break;
+                case PrologueStep.DetonateVault:
+                    target = world.Detonator;
+                    break;
+                case PrologueStep.CollectCash:
+                    target = world.GetNextCashBagTarget(world.Player.position);
+                    break;
+                case PrologueStep.LeaveBank:
+                    target = world.BankExitTarget;
+                    break;
+                case PrologueStep.ReachGetawayCar:
+                    target = world.GetawayCar;
+                    break;
+                case PrologueStep.DriveAway:
+                    target = world.EscapeRoadTarget;
+                    break;
+            }
+            world.SetObjectiveTarget(target);
+        }
+
         private void RefreshHud()
         {
+            RefreshObjectiveMarker();
             if (objective == null || dialogue == null) return;
             switch (step)
             {
