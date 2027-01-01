@@ -1,0 +1,624 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BadThefAuto
+{
+    public sealed class GameWorld : MonoBehaviour
+    {
+        private Material snow, asphalt, concrete, brick, dark, glass, steel, wood;
+        private Material michaelJacket, trevorJacket, bradJacket, pants, skin, hair, money, red, amber;
+        private Transform player, brad, trevor, vaultDoor, detonator, getawayCar;
+        private Transform[] bags;
+        private FollowCamera cameraRig;
+        private Text objectiveText, dialogueText;
+        private bool explosionPlayed;
+
+        public Transform Player => player;
+        public Transform Brad => brad;
+        public Transform Trevor => trevor;
+        public Transform Detonator => detonator;
+        public Transform GetawayCar => getawayCar;
+
+        private void Start()
+        {
+            Application.targetFrameRate = 60;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            CreateMaterials();
+            ConfigureWinterLighting();
+            BuildWinterTown();
+            BuildBank();
+            BuildStreetProps();
+
+            player = CreateCharacter("Michael", new Vector3(0f, 0.08f, 26f), michaelJacket, pants, true);
+            brad = CreateCharacter("Brad", new Vector3(-3.2f, 0.08f, 28.2f), bradJacket, pants, false);
+            trevor = CreateCharacter("Trevor", new Vector3(3.8f, 0.08f, 31.5f), trevorJacket, pants, false);
+            CreateCharacter("Bank guard", new Vector3(7.2f, 0.08f, 27.2f), dark, pants, false);
+            CreateCharacter("Hostage", new Vector3(-8.2f, 0.08f, 25.8f),
+                NewMaterial(new Color(0.55f, 0.18f, 0.12f)), pants, false);
+            CreateCharacter("Hostage", new Vector3(8.6f, 0.08f, 33f), concrete, pants, false);
+
+            BuildCashBags();
+            BuildDetonator();
+            getawayCar = CreateVehicle("Getaway sedan", new Vector3(3f, 0.05f, -8.5f),
+                Quaternion.Euler(0f, 180f, 0f), new Color(0.12f, 0.14f, 0.18f));
+
+            CreateCamera();
+            CreateHud();
+            var mission = gameObject.AddComponent<MissionDirector>();
+            mission.Initialize(this, objectiveText, dialogueText);
+        }
+
+        private Material NewMaterial(Color color, float smoothness = 0.12f)
+        {
+            Shader shader = Shader.Find("Standard");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+            var material = new Material(shader);
+            material.color = color;
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
+            return material;
+        }
+
+        private void CreateMaterials()
+        {
+            snow = NewMaterial(new Color(0.82f, 0.88f, 0.95f));
+            asphalt = NewMaterial(new Color(0.11f, 0.14f, 0.18f));
+            concrete = NewMaterial(new Color(0.42f, 0.48f, 0.55f));
+            brick = NewMaterial(new Color(0.29f, 0.23f, 0.22f));
+            dark = NewMaterial(new Color(0.055f, 0.07f, 0.09f));
+            glass = NewMaterial(new Color(0.12f, 0.23f, 0.31f), 0.72f);
+            steel = NewMaterial(new Color(0.22f, 0.27f, 0.32f), 0.65f);
+            wood = NewMaterial(new Color(0.24f, 0.16f, 0.12f));
+            michaelJacket = NewMaterial(new Color(0.12f, 0.24f, 0.39f));
+            trevorJacket = NewMaterial(new Color(0.48f, 0.39f, 0.25f));
+            bradJacket = NewMaterial(new Color(0.15f, 0.17f, 0.2f));
+            pants = NewMaterial(new Color(0.12f, 0.14f, 0.18f));
+            skin = NewMaterial(new Color(0.73f, 0.53f, 0.39f));
+            hair = NewMaterial(new Color(0.17f, 0.14f, 0.12f));
+            money = NewMaterial(new Color(0.19f, 0.37f, 0.24f));
+            red = NewMaterial(new Color(0.58f, 0.08f, 0.055f));
+            amber = NewMaterial(new Color(0.95f, 0.78f, 0.45f), 0.8f);
+        }
+
+        private void ConfigureWinterLighting()
+        {
+            RenderSettings.ambientLight = new Color(0.48f, 0.56f, 0.68f);
+            RenderSettings.fog = true;
+            RenderSettings.fogColor = new Color(0.66f, 0.75f, 0.84f);
+            RenderSettings.fogMode = FogMode.Exponential;
+            RenderSettings.fogDensity = 0.0038f;
+
+            var sunObject = new GameObject("Cold winter sun");
+            var sun = sunObject.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 0.9f;
+            sun.color = new Color(0.78f, 0.86f, 1f);
+            sun.shadows = LightShadows.Soft;
+            sunObject.transform.rotation = Quaternion.Euler(28f, -35f, 0f);
+
+            var fillObject = new GameObject("Bank interior fill");
+            var fill = fillObject.AddComponent<Light>();
+            fill.type = LightType.Point;
+            fill.range = 22f;
+            fill.intensity = 1.3f;
+            fill.color = new Color(1f, 0.82f, 0.63f);
+            fillObject.transform.position = new Vector3(0f, 7f, 29f);
+
+            CreateSnowfall();
+        }
+
+        private void CreateSnowfall()
+        {
+            var particleObject = new GameObject("Falling snow");
+            particleObject.transform.position = new Vector3(0f, 16f, 0f);
+            var ps = particleObject.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = 11f;
+            main.startSpeed = 0.6f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.09f);
+            main.maxParticles = 420;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = new Color(0.92f, 0.97f, 1f, 0.78f);
+            var emission = ps.emission;
+            emission.rateOverTime = 42f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(90f, 1f, 100f);
+            var velocity = ps.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
+            velocity.y = new ParticleSystem.MinMaxCurve(-0.8f, -0.25f);
+            var renderer = particleObject.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.material = NewMaterial(Color.white);
+            ps.Play();
+        }
+
+        private void BuildWinterTown()
+        {
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            ground.name = "Snow-covered North Yankton ground";
+            ground.transform.position = new Vector3(0f, -0.14f, 0f);
+            ground.transform.localScale = new Vector3(42f, 1f, 42f);
+            ground.GetComponent<Renderer>().sharedMaterial = snow;
+
+            CreateBox("Snowy main road", new Vector3(0f, 0.005f, -5f),
+                new Vector3(13f, 0.12f, 250f), asphalt);
+            for (int z = -120; z <= 110; z += 13)
+                CreateBox("Road centre dash", new Vector3(0f, 0.075f, z),
+                    new Vector3(0.16f, 0.025f, 5f), amber);
+
+            CreateBox("West snow bank", new Vector3(-7.8f, 0.32f, -7f),
+                new Vector3(2.1f, 0.65f, 235f), snow);
+            CreateBox("East snow bank", new Vector3(7.8f, 0.32f, -7f),
+                new Vector3(2.1f, 0.65f, 235f), snow);
+
+            for (int z = -105; z <= 85; z += 19)
+            {
+                CreatePine(new Vector3(-17f, 0f, z), 1.0f + Mathf.Abs((z / 19) % 3) * 0.12f);
+                CreatePine(new Vector3(17f, 0f, z + 7f), 0.95f + Mathf.Abs((z / 19 + 2) % 3) * 0.1f);
+            }
+
+            CreateTownHouse(new Vector3(-27f, 0f, -39f), new Vector3(13f, 8f, 13f), new Color(0.37f, 0.28f, 0.25f));
+            CreateTownHouse(new Vector3(28f, 0f, -67f), new Vector3(15f, 9f, 15f), new Color(0.32f, 0.37f, 0.43f));
+            CreateTownHouse(new Vector3(-29f, 0f, 42f), new Vector3(14f, 8f, 13f), new Color(0.38f, 0.34f, 0.28f));
+            CreateTownHouse(new Vector3(29f, 0f, 54f), new Vector3(13f, 7f, 15f), new Color(0.34f, 0.29f, 0.31f));
+
+            CreateStreetLight(-9f, -54f);
+            CreateStreetLight(9f, -29f);
+            CreateStreetLight(-9f, 9f);
+            CreateStreetLight(9f, 62f);
+            CreateStreetLight(-9f, 88f);
+
+            CreateBox("Bank snowy driveway", new Vector3(0f, 0.025f, 8f),
+                new Vector3(23f, 0.09f, 19f), concrete);
+            CreateWorldSign("LUDENDORFF  |  NORTH YANKTON", new Vector3(0f, 2.1f, -91f),
+                Quaternion.Euler(0f, 180f, 0f), 0.12f);
+        }
+
+        private void CreatePine(Vector3 position, float scale)
+        {
+            var root = new GameObject("Snow-covered pine").transform;
+            root.position = position;
+            CreatePart(PrimitiveType.Cylinder, "Pine trunk", root,
+                new Vector3(0f, 1.4f * scale, 0f), new Vector3(0.22f, 1.5f, 0.22f), wood);
+            CreatePart(PrimitiveType.Sphere, "Lower snow branches", root,
+                new Vector3(0f, 2.2f * scale, 0f), new Vector3(1.9f, 1.7f, 1.9f) * scale, snow);
+            CreatePart(PrimitiveType.Sphere, "Middle pine branches", root,
+                new Vector3(0f, 3.25f * scale, 0f), new Vector3(1.5f, 1.65f, 1.5f) * scale,
+                NewMaterial(new Color(0.17f, 0.27f, 0.27f)));
+            CreatePart(PrimitiveType.Sphere, "Upper pine branches", root,
+                new Vector3(0f, 4.25f * scale, 0f), new Vector3(1.05f, 1.4f, 1.05f) * scale,
+                NewMaterial(new Color(0.2f, 0.31f, 0.3f)));
+        }
+
+        private void CreateTownHouse(Vector3 position, Vector3 size, Color color)
+        {
+            var mat = NewMaterial(color);
+            CreateBox("North Yankton house", position + Vector3.up * (size.y * 0.5f), size, mat);
+            CreateBox("House roof snow", position + Vector3.up * (size.y + 0.22f),
+                new Vector3(size.x + 0.6f, 0.42f, size.z + 0.6f), snow);
+            for (int side = -1; side <= 1; side += 2)
+                CreateBox("House window", position + new Vector3(side * (size.x * 0.27f),
+                    size.y * 0.58f, -size.z * 0.505f),
+                    new Vector3(1.8f, 1.5f, 0.1f), glass);
+        }
+
+        private void CreateStreetLight(float x, float z)
+        {
+            CreateBox("Streetlight pole", new Vector3(x, 3.3f, z),
+                new Vector3(0.18f, 6.6f, 0.18f), dark);
+            CreateBox("Streetlight arm", new Vector3(x * 0.86f, 6.45f, z),
+                new Vector3(1.05f, 0.15f, 0.15f), dark);
+            var bulb = CreateBox("Street lamp", new Vector3(x * 0.78f, 6.15f, z),
+                new Vector3(0.5f, 0.18f, 0.48f), amber);
+            var light = bulb.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.range = 9f;
+            light.intensity = 0.75f;
+            light.color = new Color(1f, 0.78f, 0.52f);
+        }
+
+        private void BuildBank()
+        {
+            CreateBox("Bank floor", new Vector3(0f, -0.08f, 29f),
+                new Vector3(28f, 0.28f, 24f), concrete);
+            CreateBox("Bank west wall", new Vector3(-14f, 4.5f, 29f),
+                new Vector3(0.8f, 9f, 24f), brick);
+            CreateBox("Bank east wall", new Vector3(14f, 4.5f, 29f),
+                new Vector3(0.8f, 9f, 24f), brick);
+            CreateBox("Bank rear wall", new Vector3(0f, 4.5f, 41f),
+                new Vector3(28f, 9f, 0.8f), brick);
+            CreateBox("Bank front west wing", new Vector3(-10.2f, 4.5f, 17f),
+                new Vector3(7.6f, 9f, 0.8f), brick);
+            CreateBox("Bank front east wing", new Vector3(10.2f, 4.5f, 17f),
+                new Vector3(7.6f, 9f, 0.8f), brick);
+            CreateBox("Bank entrance lintel", new Vector3(0f, 8.35f, 17f),
+                new Vector3(13f, 1.3f, 0.9f), brick);
+            CreateBox("Bank roof snow", new Vector3(0f, 9.15f, 29f),
+                new Vector3(29f, 0.4f, 25f), snow);
+
+            CreateBox("Entrance left pillar", new Vector3(-3.2f, 4.1f, 16.45f),
+                new Vector3(0.55f, 8.2f, 0.75f), concrete);
+            CreateBox("Entrance right pillar", new Vector3(3.2f, 4.1f, 16.45f),
+                new Vector3(0.55f, 8.2f, 0.75f), concrete);
+            var glassDoor = CreateBox("Bank glass entrance", new Vector3(0f, 2.45f, 17.2f),
+                new Vector3(5.4f, 4.9f, 0.12f), glass);
+            Destroy(glassDoor.GetComponent<Collider>());
+
+            CreateBox("Bank counter", new Vector3(0f, 1.15f, 22.5f),
+                new Vector3(16f, 1.45f, 1.1f), wood);
+            CreateBox("Bank counter top", new Vector3(0f, 1.92f, 22.5f),
+                new Vector3(16.4f, 0.12f, 1.35f), steel);
+            for (int x = -10; x <= 10; x += 5)
+                CreateBox("Bank ceiling beam", new Vector3(x, 8.25f, 29f),
+                    new Vector3(0.22f, 0.25f, 22f), concrete);
+
+            CreateWorldSign("FLECCA COUNTY BANK", new Vector3(0f, 7.6f, 16.45f),
+                Quaternion.Euler(0f, 180f, 0f), 0.12f);
+
+            var pivot = new GameObject("Vault door hinge").transform;
+            pivot.position = new Vector3(-2.3f, 0.2f, 38.7f);
+            vaultDoor = pivot;
+            CreatePart(PrimitiveType.Cube, "Massive steel vault door", pivot,
+                new Vector3(2.3f, 3.25f, 0f), new Vector3(4.5f, 6.5f, 0.48f), steel);
+            for (int i = 0; i < 4; i++)
+                CreatePart(PrimitiveType.Cylinder, "Vault locking wheel", pivot,
+                    new Vector3(2.3f + (i % 2 == 0 ? -0.55f : 0.55f),
+                        3.25f + (i < 2 ? -0.7f : 0.7f), -0.28f),
+                    new Vector3(0.24f, 0.12f, 0.24f), amber);
+            CreateBox("Vault interior shadow", new Vector3(0f, 4.4f, 40.5f),
+                new Vector3(8f, 8.8f, 0.25f), dark);
+        }
+
+        private void BuildStreetProps()
+        {
+            CreateVehicle("Abandoned winter car", new Vector3(-4.8f, 0.05f, -48f),
+                Quaternion.identity, new Color(0.25f, 0.28f, 0.31f));
+            CreateVehicle("Old pickup", new Vector3(4.4f, 0.05f, -76f),
+                Quaternion.Euler(0f, 180f, 0f), new Color(0.34f, 0.25f, 0.18f));
+        }
+
+        private Transform CreateCharacter(string characterName, Vector3 position,
+            Material jacket, Material trousers, bool controllable)
+        {
+            var root = new GameObject(characterName).transform;
+            root.position = position;
+            var capsule = root.gameObject.AddComponent<CapsuleCollider>();
+            capsule.height = 1.85f;
+            capsule.radius = 0.34f;
+            capsule.center = new Vector3(0f, 0.92f, 0f);
+
+            if (controllable)
+            {
+                var body = root.gameObject.AddComponent<Rigidbody>();
+                body.mass = 78f;
+                body.constraints = RigidbodyConstraints.FreezeRotation;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                root.gameObject.AddComponent<MobileJoystick>();
+                root.gameObject.AddComponent<PlayerController>();
+            }
+
+            BuildHumanoid(root, jacket, trousers);
+            CreateCharacterLabel(characterName, root);
+            return root;
+        }
+
+        private void BuildHumanoid(Transform root, Material jacket, Material trousers)
+        {
+            CreatePart(PrimitiveType.Capsule, "Torso", root,
+                new Vector3(0f, 1.14f, 0f), new Vector3(0.69f, 0.58f, 0.42f), jacket);
+            CreatePart(PrimitiveType.Sphere, "Head", root,
+                new Vector3(0f, 1.94f, 0.02f), new Vector3(0.48f, 0.55f, 0.44f), skin);
+            CreatePart(PrimitiveType.Sphere, "Hair", root,
+                new Vector3(0f, 2.18f, -0.015f), new Vector3(0.49f, 0.22f, 0.45f), hair);
+            CreatePart(PrimitiveType.Capsule, "Left leg", root,
+                new Vector3(-0.19f, 0.48f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
+            CreatePart(PrimitiveType.Capsule, "Right leg", root,
+                new Vector3(0.19f, 0.48f, 0f), new Vector3(0.25f, 0.52f, 0.27f), trousers);
+            CreatePart(PrimitiveType.Capsule, "Left arm", root,
+                new Vector3(-0.48f, 1.17f, 0.02f), new Vector3(0.22f, 0.48f, 0.23f), jacket)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, -10f);
+            CreatePart(PrimitiveType.Capsule, "Right arm", root,
+                new Vector3(0.48f, 1.17f, 0.02f), new Vector3(0.22f, 0.48f, 0.23f), jacket)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 10f);
+            CreatePart(PrimitiveType.Cube, "Left winter boot", root,
+                new Vector3(-0.19f, 0.13f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
+            CreatePart(PrimitiveType.Cube, "Right winter boot", root,
+                new Vector3(0.19f, 0.13f, 0.12f), new Vector3(0.28f, 0.22f, 0.42f), dark);
+        }
+
+        private void CreateCharacterLabel(string value, Transform parent)
+        {
+            var labelObject = new GameObject("Character name");
+            labelObject.transform.SetParent(parent, false);
+            labelObject.transform.localPosition = new Vector3(0f, 2.55f, 0f);
+            labelObject.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            var label = labelObject.AddComponent<TextMesh>();
+            label.text = value;
+            label.fontSize = 34;
+            label.characterSize = 0.065f;
+            label.anchor = TextAnchor.MiddleCenter;
+            label.alignment = TextAlignment.Center;
+            label.color = new Color(0.12f, 0.16f, 0.2f);
+        }
+
+        private void BuildCashBags()
+        {
+            bags = new Transform[3];
+            for (int i = 0; i < bags.Length; i++)
+            {
+                float x = (i - 1) * 1.55f;
+                var root = new GameObject("Cash bag " + (i + 1)).transform;
+                root.position = new Vector3(x, 0.08f, 34.6f + (i % 2) * 1.2f);
+                CreatePart(PrimitiveType.Cube, "Canvas money bag", root,
+                    new Vector3(0f, 0.32f, 0f), new Vector3(0.75f, 0.58f, 0.62f), money);
+                CreatePart(PrimitiveType.Cylinder, "Bag neck", root,
+                    new Vector3(0f, 0.68f, 0f), new Vector3(0.16f, 0.12f, 0.16f), wood);
+                CreatePart(PrimitiveType.Cube, "Bag strap", root,
+                    new Vector3(0f, 0.61f, -0.325f), new Vector3(0.78f, 0.07f, 0.06f), amber);
+                root.gameObject.SetActive(false);
+                bags[i] = root;
+            }
+        }
+
+        private void BuildDetonator()
+        {
+            var root = new GameObject("Remote detonator").transform;
+            root.position = new Vector3(4f, 0.08f, 26.7f);
+            CreatePart(PrimitiveType.Cube, "Detonator casing", root,
+                new Vector3(0f, 0.92f, 0f), new Vector3(0.42f, 0.22f, 0.32f), dark);
+            CreatePart(PrimitiveType.Cylinder, "Detonator red button", root,
+                new Vector3(0f, 1.09f, 0f), new Vector3(0.11f, 0.08f, 0.11f), red);
+            CreatePart(PrimitiveType.Cylinder, "Detonator antenna", root,
+                new Vector3(0.16f, 1.19f, -0.06f), new Vector3(0.025f, 0.25f, 0.025f), steel)
+                .transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+            detonator = root;
+        }
+
+        private Transform CreateVehicle(string title, Vector3 position, Quaternion rotation, Color bodyColor)
+        {
+            var root = new GameObject(title).transform;
+            root.position = position;
+            root.rotation = rotation;
+            var collider = root.gameObject.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, 0.86f, 0f);
+            collider.size = new Vector3(2.25f, 1.45f, 4.45f);
+            var rb = root.gameObject.AddComponent<Rigidbody>();
+            rb.mass = 1350f;
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+
+            var bodyMaterial = NewMaterial(bodyColor, 0.62f);
+            CreatePart(PrimitiveType.Cube, "Vehicle chassis", root,
+                new Vector3(0f, 0.77f, 0f), new Vector3(2.15f, 0.62f, 4.25f), bodyMaterial);
+            CreatePart(PrimitiveType.Cube, "Vehicle bonnet", root,
+                new Vector3(0f, 1.05f, 1.35f), new Vector3(2.05f, 0.48f, 1.35f), bodyMaterial);
+            CreatePart(PrimitiveType.Cube, "Vehicle trunk", root,
+                new Vector3(0f, 1.02f, -1.45f), new Vector3(2.05f, 0.48f, 1.05f), bodyMaterial);
+            CreatePart(PrimitiveType.Cube, "Vehicle roof", root,
+                new Vector3(0f, 1.58f, -0.18f), new Vector3(1.68f, 0.72f, 2.15f), bodyMaterial);
+            CreatePart(PrimitiveType.Cube, "Front windshield", root,
+                new Vector3(0f, 1.54f, 0.91f), new Vector3(1.58f, 0.52f, 0.08f), glass)
+                .transform.localRotation = Quaternion.Euler(-22f, 0f, 0f);
+            CreatePart(PrimitiveType.Cube, "Rear windshield", root,
+                new Vector3(0f, 1.54f, -1.25f), new Vector3(1.58f, 0.52f, 0.08f), glass)
+                .transform.localRotation = Quaternion.Euler(22f, 0f, 0f);
+            CreatePart(PrimitiveType.Cube, "Front bumper", root,
+                new Vector3(0f, 0.47f, 2.14f), new Vector3(2.2f, 0.18f, 0.16f), steel);
+            CreatePart(PrimitiveType.Cube, "Rear bumper", root,
+                new Vector3(0f, 0.47f, -2.14f), new Vector3(2.2f, 0.18f, 0.16f), steel);
+            CreatePart(PrimitiveType.Cube, "Left headlight", root,
+                new Vector3(-0.72f, 0.99f, 2.14f), new Vector3(0.42f, 0.22f, 0.08f), amber);
+            CreatePart(PrimitiveType.Cube, "Right headlight", root,
+                new Vector3(0.72f, 0.99f, 2.14f), new Vector3(0.42f, 0.22f, 0.08f), amber);
+
+            for (int side = -1; side <= 1; side += 2)
+            for (int axle = -1; axle <= 1; axle += 2)
+            {
+                var wheel = CreatePart(PrimitiveType.Cylinder, "Winter tire", root,
+                    new Vector3(side * 1.08f, 0.45f, axle * 1.42f),
+                    new Vector3(0.47f, 0.19f, 0.47f), dark);
+                wheel.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            }
+            return root;
+        }
+
+        private GameObject CreateBox(string title, Vector3 position, Vector3 scale, Material material)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = title;
+            go.transform.position = position;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = material;
+            return go;
+        }
+
+        private GameObject CreatePart(PrimitiveType type, string title, Transform parent,
+            Vector3 localPosition, Vector3 localScale, Material material)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = title;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localScale = localScale;
+            var renderer = go.GetComponent<Renderer>();
+            if (renderer != null) renderer.sharedMaterial = material;
+            var partCollider = go.GetComponent<Collider>();
+            if (partCollider != null) Destroy(partCollider);
+            return go;
+        }
+
+        private void CreateWorldSign(string text, Vector3 position, Quaternion rotation, float size)
+        {
+            var sign = new GameObject("Town sign");
+            sign.transform.position = position;
+            sign.transform.rotation = rotation;
+            var mesh = sign.AddComponent<TextMesh>();
+            mesh.text = text;
+            mesh.fontSize = 46;
+            mesh.characterSize = size;
+            mesh.anchor = TextAnchor.MiddleCenter;
+            mesh.alignment = TextAlignment.Center;
+            mesh.color = new Color(0.12f, 0.2f, 0.28f);
+        }
+
+        private void CreateCamera()
+        {
+            var cameraObject = new GameObject("Third-person gameplay camera");
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.tag = "MainCamera";
+            camera.fieldOfView = 64f;
+            camera.nearClipPlane = 0.08f;
+            camera.farClipPlane = 260f;
+            cameraObject.AddComponent<AudioListener>();
+            cameraRig = cameraObject.AddComponent<FollowCamera>();
+            cameraRig.Target = player;
+            cameraObject.transform.position = player.position + new Vector3(0f, 5.2f, -7.5f);
+            cameraObject.transform.LookAt(player.position + Vector3.up * 1.2f);
+        }
+
+        private void CreateHud()
+        {
+            var canvasObject = new GameObject("North Yankton prologue HUD");
+            var canvas = canvasObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 20;
+            var scaler = canvasObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            canvasObject.AddComponent<GraphicRaycaster>();
+
+            var objectivePanel = new GameObject("Objective panel");
+            objectivePanel.transform.SetParent(canvasObject.transform, false);
+            var panelImage = objectivePanel.AddComponent<Image>();
+            panelImage.color = new Color(0.015f, 0.025f, 0.04f, 0.72f);
+            SetRect(panelImage.rectTransform, new Vector2(0.025f, 0.82f), new Vector2(0.55f, 0.98f));
+            objectiveText = CreateHudText("Objective", objectivePanel.transform,
+                new Vector2(0.045f, 0.12f), new Vector2(0.97f, 0.9f), 28,
+                new Color(0.94f, 0.96f, 1f));
+
+            var dialoguePanel = new GameObject("Dialogue panel");
+            dialoguePanel.transform.SetParent(canvasObject.transform, false);
+            var dialogueImage = dialoguePanel.AddComponent<Image>();
+            dialogueImage.color = new Color(0.015f, 0.025f, 0.04f, 0.68f);
+            SetRect(dialogueImage.rectTransform, new Vector2(0.025f, 0.035f), new Vector2(0.73f, 0.17f));
+            dialogueText = CreateHudText("Dialogue", dialoguePanel.transform,
+                new Vector2(0.025f, 0.08f), new Vector2(0.97f, 0.92f), 25,
+                new Color(0.95f, 0.93f, 0.87f));
+        }
+
+        private void SetRect(RectTransform rect, Vector2 min, Vector2 max)
+        {
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        private Text CreateHudText(string title, Transform parent, Vector2 anchorMin,
+            Vector2 anchorMax, int size, Color color)
+        {
+            var go = new GameObject(title);
+            go.transform.SetParent(parent, false);
+            var text = go.AddComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = size;
+            text.color = color;
+            text.alignment = TextAnchor.MiddleLeft;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            SetRect(text.rectTransform, anchorMin, anchorMax);
+            return text;
+        }
+
+        public void OpenVault()
+        {
+            if (vaultDoor != null)
+                vaultDoor.localRotation = Quaternion.Euler(0f, -104f, 0f);
+            if (bags != null)
+                foreach (var bag in bags)
+                    if (bag != null) bag.gameObject.SetActive(true);
+            if (!explosionPlayed)
+            {
+                explosionPlayed = true;
+                StartCoroutine(ExplosionFlash());
+            }
+        }
+
+        private IEnumerator ExplosionFlash()
+        {
+            var flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            flash.name = "Vault breaching blast";
+            flash.transform.position = new Vector3(0f, 3.2f, 37.8f);
+            flash.transform.localScale = Vector3.one * 0.7f;
+            var collider = flash.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            var mat = NewMaterial(new Color(1f, 0.42f, 0.08f));
+            mat.EnableKeyword("_EMISSION");
+            if (mat.HasProperty("_EmissionColor"))
+                mat.SetColor("_EmissionColor", new Color(1f, 0.28f, 0.04f) * 2.5f);
+            flash.GetComponent<Renderer>().sharedMaterial = mat;
+            var light = flash.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.35f, 0.08f);
+            light.range = 18f;
+            light.intensity = 5f;
+
+            float elapsed = 0f;
+            while (elapsed < 0.65f)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / 0.65f);
+                flash.transform.localScale = Vector3.one * Mathf.Lerp(0.7f, 8f, t);
+                light.intensity = Mathf.Lerp(5f, 0f, t);
+                yield return null;
+            }
+            Destroy(flash);
+            Destroy(mat);
+        }
+
+        public int CollectCashBags(Vector3 position)
+        {
+            int collected = 0;
+            if (bags == null) return collected;
+            foreach (var bag in bags)
+            {
+                if (bag == null || !bag.gameObject.activeSelf) continue;
+                if (Vector3.Distance(position, bag.position) <= 1.8f)
+                {
+                    bag.gameObject.SetActive(false);
+                    collected++;
+                }
+            }
+            return collected;
+        }
+
+        public void EnterGetawayCar()
+        {
+            var playerController = player.GetComponent<PlayerController>();
+            if (playerController != null) playerController.enabled = false;
+            var joystick = player.GetComponent<MobileJoystick>();
+            if (joystick != null) joystick.enabled = false;
+            var playerCollider = player.GetComponent<Collider>();
+            if (playerCollider != null) playerCollider.enabled = false;
+            var playerBody = player.GetComponent<Rigidbody>();
+            if (playerBody != null)
+            {
+                playerBody.isKinematic = true;
+                playerBody.linearVelocity = Vector3.zero;
+            }
+            foreach (var renderer in player.GetComponentsInChildren<Renderer>())
+                renderer.enabled = false;
+
+            var carJoystick = getawayCar.gameObject.AddComponent<MobileJoystick>();
+            var controller = getawayCar.gameObject.AddComponent<CarController>();
+            controller.Initialize(carJoystick);
+            cameraRig.Target = getawayCar;
+            cameraRig.SetOffset(new Vector3(0f, 5.3f, -8.5f));
+        }
+    }
+}
