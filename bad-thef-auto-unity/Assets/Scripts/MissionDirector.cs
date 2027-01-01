@@ -53,7 +53,7 @@ namespace BadThefAuto
                     int amount = world.CollectCashBags(world.Player.position);
                     if (amount > 0)
                     {
-                        collectedBags += amount;
+                        collectedBags = CountCollectedBits(world.CollectedCashBagMask);
                         if (collectedBags >= 3)
                         {
                             collectedBags = 3;
@@ -158,11 +158,24 @@ namespace BadThefAuto
             }
         }
 
+        private static int CountCollectedBits(int mask)
+        {
+            int count = 0;
+            while (mask != 0)
+            {
+                mask &= mask - 1;
+                count++;
+            }
+            return count;
+        }
+
         private void SaveCheckpoint()
         {
             if (world == null || world.Player == null || world.GetawayCar == null) return;
             PlayerPrefs.SetInt(SavePrefix + "step", (int)step);
+            collectedBags = CountCollectedBits(world.CollectedCashBagMask);
             PlayerPrefs.SetInt(SavePrefix + "bags", collectedBags);
+            PlayerPrefs.SetInt(SavePrefix + "bagMask", world.CollectedCashBagMask);
             SaveVector("player", world.Player.position);
             SaveVector("car", world.GetawayCar.position);
             PlayerPrefs.Save();
@@ -189,7 +202,12 @@ namespace BadThefAuto
 
             int savedStep = PlayerPrefs.GetInt(SavePrefix + "step", 0);
             step = (PrologueStep)Mathf.Clamp(savedStep, 0, (int)PrologueStep.EscapeSegmentComplete);
-            collectedBags = Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix + "bags", 0), 0, 3);
+            int legacyBagCount = Mathf.Clamp(PlayerPrefs.GetInt(SavePrefix + "bags", 0), 0, 3);
+            int savedBagMask = PlayerPrefs.HasKey(SavePrefix + "bagMask")
+                ? PlayerPrefs.GetInt(SavePrefix + "bagMask", 0)
+                : (1 << legacyBagCount) - 1;
+            savedBagMask &= (1 << 3) - 1;
+            collectedBags = CountCollectedBits(savedBagMask);
             Vector3 savedPlayer = LoadVector("player", world.Player.position);
             Vector3 savedCar = LoadVector("car", world.GetawayCar.position);
 
@@ -202,13 +220,13 @@ namespace BadThefAuto
             if ((int)step >= (int)PrologueStep.CollectCash)
             {
                 world.OpenVault();
-                world.RestoreCashBagProgress(collectedBags);
+                world.RestoreCashBagMask(savedBagMask);
             }
 
             if ((int)step >= (int)PrologueStep.LeaveBank)
             {
                 collectedBags = 3;
-                world.RestoreCashBagProgress(3);
+                world.RestoreCashBagMask((1 << 3) - 1);
             }
 
             if ((int)step < (int)PrologueStep.DriveAway)
