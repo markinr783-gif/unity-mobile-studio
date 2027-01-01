@@ -795,6 +795,20 @@ namespace BadThefAuto
             {
                 body.position = position;
                 body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+        }
+
+        public void RestorePlayerRotation(float yaw)
+        {
+            if (player == null) return;
+            Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            player.rotation = rotation;
+            var body = player.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.rotation = rotation;
+                body.angularVelocity = Vector3.zero;
             }
         }
 
@@ -807,6 +821,21 @@ namespace BadThefAuto
             {
                 body.position = position;
                 body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+                body.rotation = getawayCar.rotation;
+            }
+        }
+
+        public void RestoreGetawayCarRotation(float yaw)
+        {
+            if (getawayCar == null) return;
+            Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            getawayCar.rotation = rotation;
+            var body = getawayCar.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.rotation = rotation;
+                body.angularVelocity = Vector3.zero;
             }
         }
 
