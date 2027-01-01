@@ -24,7 +24,7 @@
 
 Extract the archive, then in Unity Hub choose Add → Add project from disk and select this folder. Use Unity 6000.0.30f1.
 
-Install Android Build Support, Android SDK & NDK Tools and OpenJDK from Unity Hub to build for Android.
+Install Android Build Support, Android SDK & NDK Tools and OpenJDK from Unity Hub. Then use **Bad Theft Auto → Build Android APK** in the Unity menu; the build is saved to `Build/BadTheftAuto.apk`.
 
 ## Honest status
 
