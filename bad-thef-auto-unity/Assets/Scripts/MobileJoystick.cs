@@ -14,6 +14,12 @@ namespace BadThefAuto
 
         public Vector2 Value => value;
         public bool IsSprinting { get; private set; }
+
+        public void SetSprintButtonVisible(bool visible)
+        {
+            showSprintButton = visible;
+            if (!visible) IsSprinting = false;
+        }
         private Rect StickRect => new Rect(18f, Screen.height - 130f, 112f, 112f);
         private Vector2 Center => new Vector2(74f, Screen.height - 74f);
 
