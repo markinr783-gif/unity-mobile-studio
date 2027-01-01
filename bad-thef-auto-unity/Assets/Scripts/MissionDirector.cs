@@ -20,6 +20,7 @@ namespace BadThefAuto
 
         private const string SavePrefix = "BadThefAuto.NorthYankton.";
         private GameWorld world;
+        private MobileJoystick playerControls;
         private Text objective;
         private Text dialogue;
         private PrologueStep step;
@@ -32,6 +33,7 @@ namespace BadThefAuto
         public void Initialize(GameWorld gameWorld, Text objectiveLabel, Text dialogueLabel)
         {
             world = gameWorld;
+            playerControls = world.Player != null ? world.Player.GetComponent<MobileJoystick>() : null;
             objective = objectiveLabel;
             dialogue = dialogueLabel;
             step = PrologueStep.TalkToBrad;
@@ -41,7 +43,8 @@ namespace BadThefAuto
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Space))
+            bool actionPressed = playerControls != null && playerControls.ConsumeInteractPressed();
+            if (actionPressed || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Space))
                 Interact();
 
             switch (step)
