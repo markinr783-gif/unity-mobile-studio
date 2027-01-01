@@ -146,6 +146,9 @@ for action in ["OpenVault()", "CollectCashBags", "EnterGetawayCar()",
 
 require("body.linearVelocity" in player and "body.MoveRotation" in player,
         "player must use Unity 6 Rigidbody movement and physics-driven turning")
+require("Physics.SphereCastNonAlloc" in player
+        and "hitTransform.IsChildOf(Target)" in player,
+        "third-person camera must ignore the player hierarchy during collision checks")
 require("RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ" in player
         and "RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ" in world,
         "player rigidbody must allow yaw rotation while keeping tilt locked")
