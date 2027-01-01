@@ -335,15 +335,15 @@ namespace BadThefAuto
                 step != PrologueStep.DetonateVault &&
                 step != PrologueStep.ReachGetawayCar) return;
 
-            float width = Mathf.Min(220f, Mathf.Max(150f, Screen.width * 0.34f));
-            float height = 44f;
+            float width = Mathf.Min(176f, Mathf.Max(124f, Screen.width * 0.27f));
+            float height = 40f;
             // Keep the action button above the separate sprint control.
             var rect = new Rect(Screen.width - width - 14f,
                 Screen.height - height - 100f, width, height);
             if (interactionButtonStyle == null)
             {
                 interactionButtonStyle = new GUIStyle(GUI.skin.button);
-                interactionButtonStyle.fontSize = Mathf.Clamp(Screen.width / 62, 11, 16);
+                interactionButtonStyle.fontSize = Mathf.Clamp(Screen.width / 80, 10, 14);
                 interactionButtonStyle.fontStyle = FontStyle.Bold;
             }
             if (GUI.Button(rect, "E  ДЕЙСТВИЕ", interactionButtonStyle))
