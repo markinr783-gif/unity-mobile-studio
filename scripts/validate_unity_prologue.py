@@ -198,6 +198,12 @@ require("particleShader == null" in world and "renderer.enabled = false" in worl
 require("SetSprintButtonVisible(false)" in car and "SetInteractButtonVisible(false)" in car
         and "joystick.enabled = false" not in car,
         "vehicle joystick must stay enabled while on-foot buttons are hidden")
+require("SetBrakeButtonVisible(true)" in car and "brakingDeceleration" in car
+        and "joystick.IsBraking" in car,
+        "vehicle controller must enable and consume the dedicated mobile brake")
+require("IsBraking" in joystick and "SetBrakeButtonVisible(bool visible)" in joystick
+        and 'GUI.RepeatButton(lowerButtonRect, "BRAKE")' in joystick,
+        "mobile joystick must expose a hold-to-brake control for driving")
 require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
 require("SpeedKmh" in car and '" KM/H"' in car and "GUI.Label(panel" in car,
         "getaway car must display a live speedometer")
