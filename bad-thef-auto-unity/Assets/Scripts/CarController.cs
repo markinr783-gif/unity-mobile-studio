@@ -10,6 +10,7 @@ namespace BadThefAuto
         [SerializeField] private float maximumSpeed = 22f;
         [SerializeField] private float steeringRate = 58f;
         [SerializeField] private float coastDeceleration = 1.8f;
+        [SerializeField] private float brakingDeceleration = 18f;
 
         private Rigidbody body;
         private MobileJoystick joystick;
@@ -25,6 +26,7 @@ namespace BadThefAuto
             {
                 joystick.SetSprintButtonVisible(false);
                 joystick.SetInteractButtonVisible(false);
+                joystick.SetBrakeButtonVisible(true);
             }
             body = GetComponent<Rigidbody>();
             body.mass = 1350f;
@@ -55,7 +57,13 @@ namespace BadThefAuto
             Vector3 planarVelocity = new Vector3(body.linearVelocity.x, 0f, body.linearVelocity.z);
             float forwardSpeed = Vector3.Dot(planarVelocity, transform.forward);
             float newSpeed;
-            if (Mathf.Abs(throttle) < 0.001f)
+            bool braking = joystick != null && joystick.IsBraking;
+            if (braking)
+            {
+                newSpeed = Mathf.MoveTowards(
+                    forwardSpeed, 0f, brakingDeceleration * Time.fixedDeltaTime);
+            }
+            else if (Mathf.Abs(throttle) < 0.001f)
             {
                 newSpeed = Mathf.MoveTowards(
                     forwardSpeed, 0f, coastDeceleration * Time.fixedDeltaTime);
