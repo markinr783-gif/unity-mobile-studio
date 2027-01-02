@@ -54,6 +54,20 @@ namespace BadThefAuto
             return null;
         }
 
+        // Keep the physics body and the controller's cached facing direction in
+        // sync when a saved checkpoint is restored.
+        public void SetFacingRotation(Quaternion rotation)
+        {
+            desiredRotation = rotation;
+            if (body == null) body = GetComponent<Rigidbody>();
+            transform.rotation = rotation;
+            if (body != null)
+            {
+                body.rotation = rotation;
+                body.angularVelocity = Vector3.zero;
+            }
+        }
+
         private void Update()
         {
             Vector2 input = mobileJoystick != null ? mobileJoystick.Value : Vector2.zero;
