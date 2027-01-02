@@ -14,6 +14,10 @@ namespace BadThefAuto
         private Rigidbody body;
         private MobileJoystick joystick;
 
+        public float SpeedKmh => body != null ? body.linearVelocity.magnitude * 3.6f : 0f;
+
+        private GUIStyle speedometerStyle;
+
         public void Initialize(MobileJoystick control)
         {
             joystick = control;
@@ -71,6 +75,28 @@ namespace BadThefAuto
             body.MoveRotation(body.rotation * turn);
             Vector3 velocity = transform.forward * newSpeed;
             body.linearVelocity = new Vector3(velocity.x, body.linearVelocity.y, velocity.z);
+        }
+
+        private void OnGUI()
+        {
+            if (body == null) return;
+
+            if (speedometerStyle == null)
+            {
+                speedometerStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = Mathf.Clamp(Screen.width / 72, 14, 24)
+                };
+                speedometerStyle.normal.textColor = Color.white;
+            }
+
+            float width = Mathf.Clamp(Screen.width * 0.16f, 122f, 170f);
+            float height = Mathf.Clamp(Screen.height * 0.075f, 48f, 60f);
+            Rect panel = new Rect(Screen.width - width - 18f, 18f, width, height);
+            GUI.Box(panel, GUIContent.none);
+            GUI.Label(panel, Mathf.RoundToInt(SpeedKmh) + " KM/H", speedometerStyle);
         }
     }
 }
