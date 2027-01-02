@@ -23,7 +23,7 @@
 
 **On foot (Editor):** WASD / arrows to move, Left Shift to sprint, E or Space to interact.  
 **On foot (Android):** left MOVE stick, ACTION button to talk/use/interact, SPRINT button to run.  
-**Driving:** WASD / arrows or the left MOVE stick to steer and accelerate; on-foot ACTION and SPRINT buttons are hidden while driving.
+**Driving:** WASD / arrows or the left MOVE stick to steer and accelerate; a dedicated BRAKE button is shown on Android, and on-foot ACTION and SPRINT buttons are hidden while driving. The car displays a live km/h speedometer; the camera widens slightly as speed increases.
 
 ## Open and build
 
