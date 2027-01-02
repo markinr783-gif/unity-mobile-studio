@@ -46,6 +46,11 @@ namespace BadThefAuto
 
         private void Update()
         {
+            // The world is generated at runtime. Guard the mission loop against a
+            // partially initialized or destroyed scene instead of throwing null refs.
+            if (world == null || world.Player == null || world.GetawayCar == null)
+                return;
+
             bool actionPressed = playerControls != null && playerControls.ConsumeInteractPressed();
             if (actionPressed || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Space))
                 Interact();
@@ -123,7 +128,13 @@ namespace BadThefAuto
         {
             if (step == PrologueStep.TalkToBrad)
             {
-                if (Vector3.Distance(world.Player.position, world.Brad.position) > 4.2f) return;
+                if (world.Brad == null) return;
+                if (Vector3.Distance(world.Player.position, world.Brad.position) > 4.2f)
+                {
+                    dialogueLine = "Подойди ближе к Брэду, чтобы поговорить.";
+                    RefreshHud();
+                    return;
+                }
                 dialogueLine = "Брэд: «Я прикрою вход. Тревор, приготовь заряд.»";
                 step = PrologueStep.TrevorPlantsCharge;
                 plantTimer = 0f;
@@ -134,6 +145,7 @@ namespace BadThefAuto
 
             if (step == PrologueStep.DetonateVault)
             {
+                if (world.Detonator == null) return;
                 if (Vector3.Distance(world.Player.position, world.Detonator.position) > 4.2f)
                 {
                     dialogueLine = "Нужно подойти к пульту детонатора.";
@@ -152,7 +164,7 @@ namespace BadThefAuto
             {
                 if (Vector3.Distance(world.Player.position, world.GetawayCar.position) > 5.2f)
                 {
-                    dialogueLine = "Машина для отхода стоит у дороги.";
+                    dialogueLine = "Подойди ближе к машине, чтобы сесть за руль.";
                     RefreshHud();
                     return;
                 }
@@ -346,7 +358,20 @@ namespace BadThefAuto
                 interactionButtonStyle.fontSize = Mathf.Clamp(Screen.width / 80, 10, 14);
                 interactionButtonStyle.fontStyle = FontStyle.Bold;
             }
-            if (GUI.Button(rect, "E  ДЕЙСТВИЕ", interactionButtonStyle))
+            string actionLabel = "E  ДЕЙСТВИЕ";
+            switch (step)
+            {
+                case PrologueStep.TalkToBrad:
+                    actionLabel = "E  ПОГОВОРИТЬ";
+                    break;
+                case PrologueStep.DetonateVault:
+                    actionLabel = "E  ДЕТОНАТОР";
+                    break;
+                case PrologueStep.ReachGetawayCar:
+                    actionLabel = "E  СЕСТЬ В МАШИНУ";
+                    break;
+            }
+            if (GUI.Button(rect, actionLabel, interactionButtonStyle))
                 Interact();
         }
 
