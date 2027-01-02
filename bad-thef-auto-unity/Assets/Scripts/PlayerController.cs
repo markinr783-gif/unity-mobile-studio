@@ -129,6 +129,10 @@ namespace BadThefAuto
 
     public sealed class FollowCamera : MonoBehaviour
     {
+        // Reused non-alloc buffer prevents per-frame camera collision garbage.
+        // This declaration is required by SphereCastNonAlloc below.
+        private readonly RaycastHit[] cameraHits = new RaycastHit[16];
+
         public Transform Target { get; set; }
         [SerializeField] private Vector3 offset = new Vector3(0f, 5.2f, -7.5f);
         [SerializeField] private float followSharpness = 7f;
