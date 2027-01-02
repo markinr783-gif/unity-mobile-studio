@@ -155,6 +155,8 @@ require("Screen.width * 0.13f, 92f, 142f" in joystick and
 require("Physics.SphereCastNonAlloc" in player
         and "hitTransform.IsChildOf(Target)" in player,
         "third-person camera must ignore the player hierarchy during collision checks")
+require("private readonly RaycastHit[] cameraHits = new RaycastHit[16]" in player,
+        "third-person camera collision buffer must be declared before SphereCastNonAlloc use")
 require("RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ" in player
         and "RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ" in world,
         "player rigidbody must allow yaw rotation while keeping tilt locked")
