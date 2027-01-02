@@ -970,6 +970,15 @@ namespace BadThefAuto
         {
             if (player == null) return;
             Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            PlayerController controller = player.GetComponent<PlayerController>();
+            if (controller != null)
+            {
+                // Update desiredRotation as well as the Rigidbody. Without this,
+                // the next FixedUpdate would turn the player back to the old heading.
+                controller.SetFacingRotation(rotation);
+                return;
+            }
+
             player.rotation = rotation;
             var body = player.GetComponent<Rigidbody>();
             if (body != null)
