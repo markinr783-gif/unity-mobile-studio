@@ -205,8 +205,12 @@ namespace BadThefAuto
             shape.scale = new Vector3(90f, 1f, 100f);
             var velocity = ps.velocityOverLifetime;
             velocity.enabled = true;
+            // Assign all three axes explicitly with the same TwoConstants mode.
+            // Leaving Z untouched keeps its default Constant mode and can trigger:
+            // "Particle Velocity curves must all be in the same mode".
             velocity.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f);
             velocity.y = new ParticleSystem.MinMaxCurve(-0.8f, -0.25f);
+            velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
             var renderer = particleObject.GetComponent<ParticleSystemRenderer>();
             if (renderer == null)
             {
