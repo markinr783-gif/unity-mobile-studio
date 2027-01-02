@@ -195,6 +195,10 @@ require("coastDeceleration" in car and "reverseFactor" in car,
         "car coasting and reverse steering must be configured")
 require("particleShader == null" in world and "renderer.enabled = false" in world,
         "snowfall must fail safely when no supported particle shader is available")
+require("velocity.x = new ParticleSystem.MinMaxCurve(-0.35f, 0.35f)" in world
+        and "velocity.y = new ParticleSystem.MinMaxCurve(-0.8f, -0.25f)" in world
+        and "velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f)" in world,
+        "snowfall velocity X/Y/Z curves must all be explicitly assigned in TwoConstants mode")
 require("SetSprintButtonVisible(false)" in car and "SetInteractButtonVisible(false)" in car
         and "joystick.enabled = false" not in car,
         "vehicle joystick must stay enabled while on-foot buttons are hidden")
