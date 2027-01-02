@@ -15,6 +15,8 @@
 - A pulsing world-space objective beacon follows the current target through the bank sequence and getaway drive.
 - Keyboard and Android joystick input; E/Space or the on-screen interaction button. The interaction button names the current action (talk, detonate or enter the car), and displays a proximity hint when the player is too far away.
 - Analog movement speed from the mobile stick, compact touch buttons and a camera collision buffer that ignores the player hierarchy.
+- Checkpoint restoration synchronizes the player's physics rotation and movement controller, preventing the character from snapping back to an old heading.
+- The getaway car has a live km/h speedometer, and the follow camera widens its field of view subtly as speed increases.
 - PlayerPrefs checkpoint saving, including current stage, collected bags and player/car positions; saves on pause and quit.
 
 ## Controls
