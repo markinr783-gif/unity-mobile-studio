@@ -201,6 +201,14 @@ require('[MenuItem("Bad Theft Auto/Build Android APK")]' in android_build,
 require("Directory.CreateDirectory(\"Build\")" in android_build,
         "Android APK output directory must be created before building")
 require("Input.GetKeyDown(KeyCode.E)" in mission, "keyboard interaction key E is missing")
+require("if (world == null || world.Player == null || world.GetawayCar == null)" in mission,
+        "mission Update must guard against missing runtime world references")
+require("Подойди ближе к Брэду, чтобы поговорить." in mission
+        and "Подойди ближе к машине, чтобы сесть за руль." in mission,
+        "out-of-range interactions must explain how to reach their target")
+require("E  ПОГОВОРИТЬ" in mission and "E  ДЕТОНАТОР" in mission
+        and "E  СЕСТЬ В МАШИНУ" in mission,
+        "contextual interaction button labels must match the current mission action")
 require("Input.touchCount" in joystick, "Android touch joystick path is missing")
 require("OnApplicationPause" in mission, "mobile pause save hook is missing")
 require("OnApplicationQuit" in mission, "application shutdown save hook is missing")
