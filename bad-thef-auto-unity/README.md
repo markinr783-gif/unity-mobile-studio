@@ -13,7 +13,8 @@
 - Story sequence: speak to Brad → Trevor plants the charge → detonate the vault → collect three money bags → leave the bank → reach the getaway sedan → drive away.
 - Russian mission objectives and original dialogue captions.
 - A pulsing world-space objective beacon follows the current target through the bank sequence and getaway drive.
-- Keyboard and Android joystick input; E/Space or the on-screen interaction button.
+- Keyboard and Android joystick input; E/Space or the on-screen interaction button. The interaction button names the current action (talk, detonate or enter the car), and displays a proximity hint when the player is too far away.
+- Analog movement speed from the mobile stick, compact touch buttons and a camera collision buffer that ignores the player hierarchy.
 - PlayerPrefs checkpoint saving, including current stage, collected bags and player/car positions; saves on pause and quit.
 
 ## Controls
