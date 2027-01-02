@@ -183,6 +183,9 @@ require("RestoreVaultOpen()" in world and "world.RestoreVaultOpen()" in mission,
         "checkpoint loading must restore the vault without replaying its breach effect")
 require("RestorePlayerRotation(float yaw)" in world and "RestoreGetawayCarRotation(float yaw)" in world,
         "checkpoint loading must restore player and car heading")
+require("SetFacingRotation(Quaternion rotation)" in player
+        and "controller.SetFacingRotation(rotation)" in world,
+        "checkpoint restore must synchronize player physics and cached facing direction")
 require('SaveFloat("playerYaw"' in mission and 'SaveFloat("carYaw"' in mission
         and 'LoadFloat("playerYaw"' in mission and 'LoadFloat("carYaw"' in mission,
         "checkpoint must persist player and car heading")
@@ -196,6 +199,11 @@ require("SetSprintButtonVisible(false)" in car and "SetInteractButtonVisible(fal
         and "joystick.enabled = false" not in car,
         "vehicle joystick must stay enabled while on-foot buttons are hidden")
 require("body.linearVelocity" in car, "car controller must use Unity 6 Rigidbody API")
+require("SpeedKmh" in car and '" KM/H"' in car and "GUI.Label(panel" in car,
+        "getaway car must display a live speedometer")
+require("vehicleFovBoost" in player and "vehicle.SpeedKmh" in player
+        and "viewCamera.fieldOfView" in player,
+        "driving camera must respond smoothly to vehicle speed")
 require('[MenuItem("Bad Theft Auto/Build Android APK")]' in android_build,
         "Android APK build menu command is missing")
 require("Directory.CreateDirectory(\"Build\")" in android_build,
