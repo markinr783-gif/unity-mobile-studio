@@ -151,6 +151,16 @@ namespace BadThefAuto
         [SerializeField] private Vector3 offset = new Vector3(0f, 5.2f, -7.5f);
         [SerializeField] private float followSharpness = 7f;
         [SerializeField] private float collisionPadding = 0.28f;
+        [SerializeField] private float vehicleFovBoost = 5f;
+
+        private Camera viewCamera;
+        private float defaultFieldOfView = 64f;
+
+        private void Awake()
+        {
+            viewCamera = GetComponent<Camera>();
+            if (viewCamera != null) defaultFieldOfView = viewCamera.fieldOfView;
+        }
 
         public void SetOffset(Vector3 newOffset)
         {
@@ -199,6 +209,18 @@ namespace BadThefAuto
                 transform.position, desired,
                 1f - Mathf.Exp(-followSharpness * Time.deltaTime));
             transform.LookAt(focus);
+
+            if (viewCamera != null)
+            {
+                CarController vehicle = Target.GetComponent<CarController>();
+                float speedBlend = vehicle != null
+                    ? Mathf.Clamp01(vehicle.SpeedKmh / 110f)
+                    : 0f;
+                float targetFov = defaultFieldOfView + speedBlend * vehicleFovBoost;
+                viewCamera.fieldOfView = Mathf.Lerp(
+                    viewCamera.fieldOfView, targetFov,
+                    1f - Mathf.Exp(-3.5f * Time.deltaTime));
+            }
         }
     }
 }
