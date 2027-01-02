@@ -9,6 +9,7 @@ namespace BadThefAuto
         [SerializeField] private float deadZone = 0.12f;
         [SerializeField] private bool showSprintButton = true;
         [SerializeField] private bool showInteractButton = true;
+        [SerializeField] private bool showBrakeButton;
         private int activeFingerId = -1;
         private bool mouseActive;
         private bool interactPressed;
@@ -16,6 +17,13 @@ namespace BadThefAuto
 
         public Vector2 Value => value;
         public bool IsSprinting { get; private set; }
+        public bool IsBraking { get; private set; }
+
+        public void SetBrakeButtonVisible(bool visible)
+        {
+            showBrakeButton = visible;
+            if (!visible) IsBraking = false;
+        }
 
         public void SetSprintButtonVisible(bool visible)
         {
@@ -105,13 +113,14 @@ namespace BadThefAuto
             }
 
             IsSprinting = false;
+            IsBraking = false;
+            var lowerButtonRect = new Rect(
+                buttonX, Screen.height - buttonHeight - 18f,
+                buttonWidth, buttonHeight);
             if (showSprintButton)
-            {
-                var sprintRect = new Rect(
-                    buttonX, Screen.height - buttonHeight - 18f,
-                    buttonWidth, buttonHeight);
-                IsSprinting = GUI.RepeatButton(sprintRect, "SPRINT");
-            }
+                IsSprinting = GUI.RepeatButton(lowerButtonRect, "SPRINT");
+            else if (showBrakeButton)
+                IsBraking = GUI.RepeatButton(lowerButtonRect, "BRAKE");
         }
     }
 }
